@@ -13,7 +13,8 @@
   const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const RANGES = {
     "30d": { tab: "30 Days", label: "Last 30 Days", title: "over the last 30 days", cmp: "previous 30 days" },
-    "this_month": { tab: "This Month", label: "This Month", title: "so far this month", cmp: "same days last month" }
+    "this_month": { tab: "This Month", label: "This Month", title: "so far this month", cmp: "same days last month" },
+    "all": { tab: "All Time", label: "All Time", title: "since you started", cmp: "the period before" }
   };
 
   const $ = (s, r = document) => r.querySelector(s);
