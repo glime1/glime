@@ -12,7 +12,6 @@
   const SB_KEY = "sb_publishable_BRqfs9ElsX5mPJgrIxdFrQ_884V2SwA";
   const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const RANGES = {
-    "7d": { tab: "7 Days", label: "Last 7 Days", title: "over the last 7 days", cmp: "previous 7 days" },
     "30d": { tab: "30 Days", label: "Last 30 Days", title: "over the last 30 days", cmp: "previous 30 days" },
     "this_month": { tab: "This Month", label: "This Month", title: "so far this month", cmp: "same days last month" }
   };
@@ -56,7 +55,7 @@
   const ANAYA_IMG = "glime-library/anaya-avatar-primary.webp";
 
   const GI = window.GI = { RANGES, $, $$, esc, isNum, num, sum, cnt, dayLabel, fullLabel, stamp, clock, human, I, IC, ANAYA_IMG, reduceMotion,
-    S: { key: "7d", q: "", cur: null, sb: null, session: null }, defs: [], st: {}, ev: {}, cache: {} };
+    S: { key: "30d", q: "", cur: null, sb: null, session: null }, defs: [], st: {}, ev: {}, cache: {} };
 
   /* ---------- tiny event bus ---------- */
   GI.on = (e, fn) => { (GI.ev[e] = GI.ev[e] || []).push(fn); };
