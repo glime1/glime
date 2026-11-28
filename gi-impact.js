@@ -1,135 +1,55 @@
-/* GI section 2 — GLIME Action Impact.
- * get_client_action_impact_cards(p_limit) -> approved GLIME actions with before/after numbers.
- *
- * Goal: show the impact directly. Many actions are the same kind of message and are measured over the same
- * window, so they share the same before/after business numbers. We group them by that window and show ONE card
- * per window: "9 Nov -> 16 Nov, after 3 WhatsApp messages: leads +7, customers +5, paid orders 0, revenue 0".
- * Only the four numbers a client understands are shown. "newCustomers30d" is a rolling 30-day count that falls
- * on its own when old customers age out, so it is never used to call a result bad.
- * The numbers are for the whole business in that window. We never add them across windows (windows overlap)
- * and never claim an action caused a change. */
+/* GI section 2 — GLIME Impact.
+ * Three plain numbers for the selected date range, nothing else:
+ *   1. People   - new leads that came in through GLIME's channels (WhatsApp, Instagram, Voice AI)
+ *   2. Time     - estimated time saved = AI replies x MIN_PER_REPLY minutes (an estimate, always labelled so)
+ *   3. Revenue  - payments collected on orders that came through those same channels
+ * Source: get_growth_channel_roi(p_range) -> { meta:{currency}, channels:[{ channel, leads, revenue|null, ai_messages|null, ... }] }
+ * Revenue stays "Not tracked" when the client has no payment records. We never claim GLIME alone caused a sale. */
 (() => {
   "use strict";
-  const { $, $$, esc, isNum, cnt, stamp, dayLabel, IC } = GI;
-  const SHOW = [["leads", "Leads"], ["customers", "Customers"], ["paidOrders", "Paid orders"], ["revenue", "Revenue"]];
-  const NOUN = { leads: "new leads", customers: "new customers", paidOrders: "paid orders", revenue: "revenue" };
-  const CH = {
-    instagram: { icon: IC.ig, bg: "linear-gradient(135deg,#f9a03f,#e1306c 55%,#833ab4)", name: "Instagram" },
-    whatsapp: { icon: IC.wa, bg: "#1fb66a", name: "WhatsApp" }, email: { icon: IC.mail, bg: "#2f7df6", name: "Email" }, other: { icon: IC.spark, bg: "#5b6b7d", name: "Other" }
-  };
-  const TARGET = { lead: "to a lead", whatsapp_conversation: "in a chat", recipient_snapshot: "to a broadcast list" };
-  const F = { all: false };
-  const SHOWN = 4;
-  const plural = (n, one, many) => n + " " + (n === 1 ? one : many);
-  const day = v => (v ? String(v).slice(0, 10) : "");
-  const chKey = a => { const c = String(a.channel || a.executor_module_slug || "").toLowerCase(); return c.startsWith("instagram") ? "instagram" : c.startsWith("whatsapp") ? "whatsapp" : c.startsWith("email") ? "email" : "other"; };
-  const fmt = (k, v) => (!isNum(v) ? "—" : k === "revenue" ? GI.money(v) : cnt(v));
-  const signed = (k, v) => (v > 0 ? "+" : v < 0 ? "−" : "") + fmt(k, Math.abs(v));
+  const { esc, isNum, num, sum, cnt, IC, RANGES } = GI;
+  const MIN_PER_REPLY = 2;
+  const CH = { whatsapp: "WhatsApp", instagram: "Instagram", voice: "Voice AI" };
+  const own = d => ((d && d.channels) || []).filter(c => CH[String(c.channel).toLowerCase()]);
+  const nameOf = c => CH[String(c.channel).toLowerCase()];
+  const dur = m => (m < 60 ? Math.round(m) + " min" : Math.floor(m / 60) + " h" + (Math.round(m) % 60 ? " " + (Math.round(m) % 60) + " min" : ""));
+  const parts = (rows, f) => rows.filter(r => isNum(r[1]) && r[1] > 0).map(r => `${r[0]} ${f(r[1])}`).join(" · ");
 
-  /* before / after / change of one metric for one action */
-  const dm = (a, k) => (a.metric_deltas && typeof a.metric_deltas[k] === "object" && a.metric_deltas[k]) || null;
-  const rawBase = (a, k) => (a.baseline_metrics && isNum(a.baseline_metrics[k]) ? a.baseline_metrics[k] : null);
-  const rawAfter = (a, k) => (a.after_metrics && isNum(a.after_metrics[k]) ? a.after_metrics[k] : null);
-  const before = (a, k) => { const d = dm(a, k); return d && isNum(d.before) ? d.before : rawBase(a, k); };
-  const after = (a, k) => { const d = dm(a, k); return d && isNum(d.after) ? d.after : rawAfter(a, k); };
-  const deltaOf = (a, k) => { const d = dm(a, k); if (d && isNum(d.delta)) return d.delta; const b = before(a, k), af = after(a, k); return isNum(b) && isNum(af) ? af - b : null; };
-
-  /* what one action was, in plain words */
-  const label = a => (a.executor_action === "message" ? ((a.channel || CH[chKey(a)].name) + " message " + (TARGET[a.target_type] || "")).trim() : a.title || "GLIME action");
-
-  /* actions that share a before/after window share the same numbers -> one group */
-  function groupsOf(list) {
-    const map = new Map();
-    list.filter(a => a.impact_status === "measured").forEach(a => {
-      const start = (a.baseline_metrics && a.baseline_metrics.captured_at) || a.job_completed_at || a.created_at;
-      const end = (a.after_metrics && a.after_metrics.captured_at) || a.measured_at;
-      const key = day(start) + "|" + day(end);
-      if (!map.has(key)) map.set(key, { key, start, end, list: [] });
-      map.get(key).list.push(a);
-    });
-    return Array.from(map.values()).sort((x, y) => new Date(y.end) - new Date(x.end));
+  function calc(d) {
+    const chs = own(d), cur = (d && d.meta && d.meta.currency) || undefined;
+    const people = chs.map(c => [nameOf(c), num(c.leads) || 0]);
+    const replies = chs.map(c => [nameOf(c), num(c.ai_messages) || 0]);
+    const rev = chs.map(c => [nameOf(c), num(c.revenue)]);
+    const nPeople = sum(people.map(r => r[1])), nReplies = sum(replies.map(r => r[1]));
+    return { cur, people, replies, rev, nPeople, nReplies, minutes: nReplies * MIN_PER_REPLY, revKnown: ((d && d.channels) || []).some(c => isNum(num(c.revenue))), nRev: sum(rev.map(r => (isNum(r[1]) ? r[1] : 0))) };
   }
-  const who = g => {
-    const c = {}; g.list.forEach(a => { const k = chKey(a); c[k] = (c[k] || 0) + 1; });
-    const msg = g.list.every(a => a.executor_action === "message"), n = g.list.length;
-    return Object.keys(c).map(k => `${c[k]} ${CH[k].name}`).join(" + ") + (msg ? (n === 1 ? " message" : " messages") : (n === 1 ? " action" : " actions"));
-  };
-  const range = g => `${dayLabel(g.start)} → ${dayLabel(g.end)}`;
-  /* the channel used most in a group (for the card logo) */
-  const mainCh = g => { const c = {}; g.list.forEach(a => { const k = chKey(a); c[k] = (c[k] || 0) + 1; }); return Object.keys(c).sort((x, y) => c[y] - c[x])[0] || "other"; };
 
-  /* one plain sentence for the result of a window */
-  function line(a) {
-    const up = [], down = [];
-    SHOW.forEach(([k]) => {
-      const v = deltaOf(a, k);
-      if (!isNum(v) || v === 0) return;
-      (v > 0 ? up : down).push(k === "revenue" ? `${fmt(k, Math.abs(v))} ${NOUN[k]}` : `${cnt(Math.abs(v))} ${NOUN[k]}`);
-    });
-    const bits = [];
-    if (up.length) bits.push(up.join(", ").replace(/^./, c => c.toUpperCase()) + ".");
-    if (down.length) bits.push("Down: " + down.join(", ") + ".");
-    if (!up.length && !down.length) bits.push("No visible change in leads, customers, paid orders or revenue.");
-    else if (deltaOf(a, "paidOrders") === 0 && deltaOf(a, "revenue") === 0) bits.push("No paid orders or revenue yet.");
-    return bits.join(" ");
-  }
-  const stat = (a, k, l) => { const v = deltaOf(a, k); return `<div>${v === null ? `<b class="nil">—</b>` : `<b class="${v > 0 ? "pos" : v < 0 ? "neg" : "nil"}">${v === 0 ? "0" : signed(k, v)}</b>`}<small>${l}</small></div>`; };
-
-  /* actions still being watched */
-  function waitingNote(all) {
-    const w = all.filter(a => a.impact_status !== "measured");
-    if (!w.length) return "";
-    const soon = w.filter(a => a.awaiting_measurement).length;
-    const next = w.filter(a => !a.awaiting_measurement && a.observation_until).map(a => a.observation_until).sort()[0];
-    return plural(w.length, "action is", "actions are") + " still being watched" + (soon ? ` (${soon} will be measured soon)` : "") + (next ? ". Next result expected by " + stamp(next) : "") + ".";
-  }
+  const deco = `<svg class="deco" width="30" height="24" viewBox="0 0 30 24" fill="currentColor" opacity=".85"><rect x="2" y="12" width="5" height="10" rx="1.5"/><rect x="12" y="6" width="5" height="16" rx="1.5"/><rect x="22" y="1" width="5" height="21" rx="1.5"/></svg>`;
+  const tile = (cls, icon, value, label, sub) => `<div class="gi-kpi ${cls}"><div class="ic">${icon}</div>${value}<div class="l">${label}</div><div class="d"><small>${esc(sub)}</small></div>${deco}</div>`;
 
   function render(b, st) {
-    const all = st.data || [];
-    if (!all.length) { b.innerHTML = `<div class="gi-state">No approved actions have been measured yet. Results appear here after a GLIME action runs and its observation window ends.</div>`; return; }
-    const q = GI.S.q.toLowerCase(), gs = groupsOf(all), wn = waitingNote(all);
-    const list = gs.filter(g => !q || (who(g) + " " + range(g)).toLowerCase().includes(q)), shown = F.all || q ? list : list.slice(0, SHOWN);
-    const cards = shown.map(g => {
-      const a = g.list[0], first = gs[0] && gs[0].key === g.key, c = CH[mainCh(g)];
-      return `<article class="gi-imp measured"><div class="gi-imp-h"><span class="lg" style="background:${c.bg}">${c.icon}</span><b>${first ? "Latest · " : ""}${esc(range(g))}</b></div>
-        <p class="gi-sum">${esc(line(a))}</p>
-        <div class="gi-stats four">${SHOW.map(([k, l]) => stat(a, k, l)).join("")}</div>
-        <div class="gi-imp-f">After ${esc(who(g))}</div>
-        <button class="gi-btn" type="button" data-g="${esc(g.key)}">View details →</button></article>`;
-    }).join("");
-    b.innerHTML = `${wn ? `<div class="gi-advice" style="margin:0 0 12px"><span>${esc(wn)}</span></div>` : ""}
-      ${gs.length ? (shown.length ? `<div class="gi-imp-grid" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))">${cards}</div>` : `<div class="gi-state">No results match your search.</div>`)
-        : `<div class="gi-state">No action has been measured yet. The first result appears here when its watching period ends.</div>`}
-      ${!q && list.length > SHOWN ? `<button class="gi-link gi-more-btn" type="button" id="giImpAll">${F.all ? "Show fewer results" : `Show earlier results (${list.length - SHOWN} more)`} →</button>` : ""}
-      <p class="gi-hint">Numbers are for your whole business in that period. They show what happened after GLIME's messages, not proof that the messages caused it. Leads are new contacts and are not verified.</p>`;
-    const all2 = $("#giImpAll", b); if (all2) all2.onclick = () => { F.all = !F.all; GI.redraw("impact"); };
-    $$(".gi-btn[data-g]", b).forEach(x => { x.onclick = () => modal(gs.find(g => g.key === x.dataset.g)); });
+    const c = calc(st.data), R = RANGES[GI.S.key];
+    const tiles = [
+      tile("k-purple", IC.users, `<div class="v">${cnt(c.nPeople)}</div>`, "People GLIME chatted with", parts(c.people, cnt) || "No new people in this range"),
+      tile("k-orange", IC.clock, `<div class="v">${c.nReplies ? dur(c.minutes) : "0 min"}</div>`, "Time saved (estimate)", c.nReplies ? `${cnt(c.nReplies)} AI replies × ${MIN_PER_REPLY} min each` : "No AI replies in this range"),
+      tile("k-green", IC.rupee, c.revKnown ? `<div class="v">${esc(GI.money(c.nRev, c.cur))}</div>` : `<div class="v small">Not tracked</div>`, "Revenue made", c.revKnown ? (parts(c.rev, v => GI.money(v, c.cur, true)) || "No payments collected in this range") : "Payment tracking is not set up yet")
+    ].join("");
+    const none = !c.nPeople && !c.nReplies && !(c.nRev > 0);
+    b.innerHTML = `<div class="gi-kpis" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))">${tiles}</div>
+      ${none ? `<p class="gi-note">Nothing recorded ${esc(R.title)} yet. Try a longer date range.</p>` : ""}
+      <p class="gi-hint">People = new leads from WhatsApp, Instagram and Voice AI. Time saved is an estimate: AI replies × ${MIN_PER_REPLY} minutes each. Revenue = payments collected on orders that came through these channels; it does not prove GLIME alone made the sale.</p>`;
   }
 
-  function modal(g) {
-    if (!g) return; const a = g.list[0];
-    const rows = SHOW.map(([k, l]) => { const d = deltaOf(a, k);
-      return `<div class="row"><span>${l}</span><b>${fmt(k, before(a, k))} → ${fmt(k, after(a, k))} <em class="${d > 0 ? "" : d < 0 ? "neg" : ""}">${d === null || d === 0 ? "" : signed(k, d)}</em></b></div>`; }).join("");
-    const acts = g.list.slice(0, 8).map(x => `<li><span>${esc(label(x))}</span><span>${x.job_completed_at ? "Sent " + esc(stamp(x.job_completed_at)) : ""}</span></li>`).join("");
-    const md = GI.modal(`<h3>${esc(range(g))}</h3><p>${esc(line(a))}</p>${rows}
-      <h4 class="gi-h3">Actions in this result (${g.list.length})</h4><ul class="gi-plain">${acts}</ul>${g.list.length > 8 ? `<p class="gi-hint">and ${g.list.length - 8} more</p>` : ""}
-      <p class="gi-hint">Before → after numbers are for your whole business between ${esc(stamp(g.start))} and ${esc(stamp(g.end))}, not only for these messages.</p>
-      <p class="gi-hint">${esc(a.causality_note || "Observed change after an action does not by itself prove the action caused it.")}</p>
-      <button class="gi-ask wide" type="button" id="giImpAsk"><img class="gi-av" src="${GI.ANAYA_IMG}" alt="" width="20" height="20"><span>Ask Anaya about this result</span></button>`);
-    $("#giImpAsk", md).onclick = () => {
-      GI.closeModal();
-      GI.askAnaya("impact", { question: `Explain this result (${range(g)}, after ${who(g)}) and tell me what to do next.`, lines: [`Period: ${range(g)}`, `After: ${who(g)}`].concat(SHOW.map(([k, l]) => `${l}: ${fmt(k, before(a, k))} before, ${fmt(k, after(a, k))} after`)) });
-    };
-  }
-
-  GI.on("search", () => { if (GI.st.impact.s === "ok") GI.redraw("impact"); });
   GI.register({
-    id: "impact", order: 2, short: "Action Impact", icon: IC.target, title: "GLIME Action Impact", sub: "What changed in your business after GLIME's approved actions", rpc: "get_client_action_impact_cards",
-    load: async () => { const d = await GI.rpc("get_client_action_impact_cards", { p_limit: 50 }); return Array.isArray(d) ? d : []; },
+    id: "impact", order: 2, short: "GLIME Impact", icon: IC.target, title: "GLIME Impact", ranged: true,
+    sub: () => `What GLIME did for your business ${RANGES[GI.S.key].title}`,
+    rpc: "get_growth_channel_roi",
+    load: async key => { const d = await GI.rpc("get_growth_channel_roi", { p_range: key }); return d && typeof d === "object" ? d : { channels: [] }; },
     render,
     context: st => {
-      const all = st.data || [], gs = groupsOf(all), wn = waitingNote(all);
-      return [`Approved actions tracked: ${all.length}`].concat(wn ? [wn] : [], gs.slice(0, 3).map(g => `${range(g)} after ${who(g)}: ${line(g.list[0])}`));
+      const c = calc(st.data);
+      return [`People GLIME chatted with (new leads from WhatsApp, Instagram, Voice AI): ${cnt(c.nPeople)}`, `Estimated time saved: ${c.nReplies ? dur(c.minutes) : "0 min"} (${cnt(c.nReplies)} AI replies × ${MIN_PER_REPLY} min)`,
+        `Revenue from these channels: ${c.revKnown ? GI.money(c.nRev, c.cur) : "not tracked"}`];
     }
   });
 })();
