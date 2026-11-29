@@ -7,15 +7,18 @@
    Tabs:  Behaviour | Knowledge | Channels | Handoff | Health
 
    Knowledge is kept small on purpose (fewer tokens per reply):
-   Business Profile, Services (read-only), Lead Capture and
-   Customer Support. Language lives only in Behaviour.
+   Business Profile (read-only, managed in Settings > Profile) with
+   Holidays, Services (read-only), Lead Capture and Customer Support.
+   Language lives only in Behaviour.
 
    Data sources (all client-scoped, resolved from the signed-in user):
    - client_ai_brains               AI behaviour, handoff rules (+ how the team is
                                     reached), lead capture config
    - client_knowledge_items         Customer Support
                                     (through the client-storage-knowledge Edge Function)
-   - client_business_profiles       central business profile
+   - client_profile_details         business details shown read-only
+                                    (edited in Settings > Profile)
+   - client_business_profiles       holidays only (edited here)
    - lead_custom_field_definitions  custom lead-capture fields
    - offers / offer_versions        read-only counts (managed in Services)
    - client_ai_brain_channels, client_channel_settings,
@@ -47,6 +50,10 @@
     'id,client_id,brain_key,name,status,language,tone,sales_instructions,' +
     'knowledge_enabled,conversation_memory_enabled,lead_context_enabled,' +
     'goal,greeting,handoff_rules,lead_capture_config,created_at,updated_at';
+
+  const DETAIL_COLS =
+    'business_display_name,business_category,business_description,website,' +
+    'contact_phone,contact_email,address_line1,address_line2,city,state,postal_code,country';
 
   const GOALS = [
     ['generate_leads', 'Generate Leads'],
@@ -136,16 +143,6 @@
     ]
   ];
 
-  const DAYS = [
-    ['monday', 'Monday'],
-    ['tuesday', 'Tuesday'],
-    ['wednesday', 'Wednesday'],
-    ['thursday', 'Thursday'],
-    ['friday', 'Friday'],
-    ['saturday', 'Saturday'],
-    ['sunday', 'Sunday']
-  ];
-
   const CORE_FIELDS = [
     // key, default label, type, enabled by default, required by default
     ['name', 'Name', 'text', true, true],
@@ -201,7 +198,7 @@
   ];
 
   const KB_SECTIONS = [
-    { key: 'profile', label: 'Business Profile', owner: 'Managed here' },
+    { key: 'profile', label: 'Business Profile', owner: 'Managed in Profile' },
     { key: 'services', label: 'Services & Offers', owner: 'Managed in Services' },
     { key: 'lead', label: 'Lead Capture', owner: 'Managed here' },
     { key: 'support', label: 'Customer Support', owner: 'Managed here', scope: 'support' }
@@ -219,6 +216,8 @@
     brain: null,
     brainError: null,
     identity: null,
+    details: null,
+    detailsError: null,
     profile: null,
     profileError: null,
     items: [],
@@ -247,6 +246,7 @@
   const val = sel => (q(sel)?.value ?? '').toString().trim();
   const checked = sel => q(sel)?.checked === true;
   const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
+  const txt = v => String(v == null ? '' : v).trim();
 
   function sw(id, on, attrs = '') {
     return `<label class="sw"><input type="checkbox" id="${esc(id)}" ${on ? 'checked' : ''} ${attrs}><span></span></label>`;
@@ -346,10 +346,22 @@
     return data || {};
   }
 
+  /* Business details come from Settings > Profile (read-only here). */
+  async function fetchDetails() {
+    const { data, error } = await db
+      .from('client_profile_details')
+      .select(DETAIL_COLS)
+      .eq('client_id', clientId())
+      .maybeSingle();
+    if (error) throw error;
+    return data || null;
+  }
+
+  /* Holidays (and the saved WhatsApp number used as a handoff default). */
   async function fetchProfile() {
     const { data, error } = await db
       .from('client_business_profiles')
-      .select('client_id,business_type,description,location,whatsapp,website,instagram,working_hours,holidays,updated_at')
+      .select('client_id,whatsapp,holidays,updated_at')
       .eq('client_id', clientId())
       .maybeSingle();
     if (error) throw error;
@@ -407,10 +419,11 @@
       }
     };
 
-    const [brain, channels, identity, profile, items, offers, leadDefs] = await Promise.all([
+    const [brain, channels, identity, details, profile, items, offers, leadDefs] = await Promise.all([
       attempt(fetchBrain),
       attempt(fetchBrainChannels),
       attempt(fetchIdentity),
+      attempt(fetchDetails),
       attempt(fetchProfile),
       attempt(fetchItems),
       attempt(fetchOffers),
@@ -421,6 +434,8 @@
     M.brainError = brain.ok ? null : errMsg(brain.e);
     M.brainChannels = channels.ok ? channels.v : [];
     M.identity = identity.ok ? identity.v : null;
+    M.details = details.ok ? details.v : null;
+    M.detailsError = details.ok ? null : errMsg(details.e);
     M.profile = profile.ok ? profile.v : null;
     M.profileError = profile.ok ? null : errMsg(profile.e);
     M.items = items.ok ? items.v : [];
@@ -468,18 +483,13 @@
   /* ---------------------------------------------------------
      PROFILE / LEAD CONFIG HELPERS
   --------------------------------------------------------- */
-  function hasHours(wh) {
-    return isObj(wh) && DAYS.some(([d]) => isObj(wh[d]) && wh[d].enabled === true);
-  }
-
   function profileScore() {
-    const p = M.profile;
-    if (!p) return 0;
+    const d = M.details || {};
     let n = 0;
-    if (String(p.business_type || '').trim()) n += 1;
-    if (String(p.description || '').trim()) n += 1;
-    if (String(p.location || '').trim()) n += 1;
-    if (hasHours(p.working_hours)) n += 1;
+    if (txt(d.business_category)) n += 1;
+    if (txt(d.business_description)) n += 1;
+    if (txt(d.city) || txt(d.address_line1)) n += 1;
+    if (txt(d.contact_phone) || txt(M.identity?.phone)) n += 1;
     return n;
   }
 
@@ -513,7 +523,6 @@
     const n = isObj(h.notify) ? h.notify : null;
 
     const savedNumber = n && typeof n.whatsapp_number === 'string' ? n.whatsapp_number : '';
-    const savedEmail = n && typeof n.email_address === 'string' ? n.email_address : '';
 
     return {
       configured: Object.keys(h).length > 0,
@@ -524,8 +533,7 @@
         dashboard: n ? n.dashboard !== false : true,
         whatsapp: n ? n.whatsapp === true : false,
         whatsapp_number: savedNumber || M.profile?.whatsapp || M.identity?.phone || '',
-        email: n ? n.email === true : false,
-        email_address: savedEmail || state.session?.user?.email || ''
+        telegram: n ? n.telegram === true : false
       },
       after: HANDOFF_AFTER.some(x => x[0] === h.after_handoff) ? h.after_handoff : 'pause',
       response: HANDOFF_RESPONSE.some(x => x[0] === h.response_time) ? h.response_time : '1_hour'
@@ -559,9 +567,9 @@
     rows.push({
       key: 'profile',
       label: 'Business Profile',
-      owner: 'Managed here',
-      state: M.profileError ? 'warn' : ps >= 4 ? 'ok' : ps > 0 ? 'warn' : 'miss',
-      detail: M.profileError ? 'Could not load profile.' : ps >= 4 ? 'Type, description, location and hours set.' : ps > 0 ? 'Add the missing profile details.' : 'No business profile yet.',
+      owner: 'Managed in Profile',
+      state: M.detailsError ? 'warn' : ps >= 4 ? 'ok' : ps > 0 ? 'warn' : 'miss',
+      detail: M.detailsError ? 'Could not load profile.' : ps >= 4 ? 'Category, description, city and phone set.' : ps > 0 ? 'Add the missing details in Profile.' : 'No business profile yet.',
       go: ['knowledge', 'profile']
     });
 
@@ -608,7 +616,7 @@
       const behaviourOk = behaviour[0] === 'ok';
       const noneCritical = !M.itemsError;
       overall = behaviourOk && profileOk && sources > 0 && noneCritical ? 'READY' : 'NEEDS_ATTENTION';
-      if (!profileOk) notes.push('Add at least some Business Profile details.');
+      if (!profileOk) notes.push('Add at least some business details in Settings > Profile.');
       if (sources === 0) notes.push('Add at least one service.');
       if (M.itemsError) notes.push('Knowledge could not be loaded: ' + M.itemsError);
     }
@@ -665,7 +673,7 @@
       .ai-input,.ai-select,.ai-textarea{width:100%;background:var(--surf2);color:#fff;border:1px solid var(--bd);border-radius:12px;padding:12px;font-size:16px;outline:none;font-family:inherit}
       .ai-input::placeholder,.ai-textarea::placeholder{color:rgba(255,255,255,.42)}
       .ai-input:focus,.ai-select:focus,.ai-textarea:focus{border-color:rgba(255,255,255,.6)}
-      .ai-input[readonly]{opacity:.75}
+      .ai-input[readonly],.ai-textarea[readonly]{opacity:.75}
       .ai-textarea{min-height:110px;resize:vertical;line-height:1.5}
       .ai-select option{background:#0b1520;color:#fff}
       .ai-toggle-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px 0;border-top:1px solid var(--bd)}
@@ -707,10 +715,6 @@
       .ai-stat div{background:var(--surf2);border:1px solid var(--bd);border-radius:14px;padding:12px;text-align:center}
       .ai-stat b{display:block;font-size:1.25rem}
       .ai-stat span{font-size:.68rem;color:rgba(255,255,255,.72)}
-      .ai-hours{display:grid;gap:8px}
-      .ai-hour{display:grid;grid-template-columns:minmax(92px,1fr) auto minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center}
-      .ai-hour span.day{font-size:.78rem;font-weight:700}
-      .ai-hour .ai-input{padding:9px}
       .ai-hol{display:grid;grid-template-columns:150px minmax(0,1fr) auto;gap:8px;margin-bottom:8px;align-items:center}
       .ai-core{border:1px solid var(--bd);background:var(--surf2);border-radius:14px;padding:12px;margin-bottom:10px}
       .ai-core-top{display:flex;gap:8px;align-items:center;margin-bottom:10px}
@@ -749,8 +753,6 @@
       @media(max-width:640px){
         .ai-grid{grid-template-columns:1fr}
         .ai-head{flex-direction:column}
-        .ai-hour{grid-template-columns:1fr auto;grid-template-areas:"day sw" "open close"}
-        .ai-hour span.day{grid-area:day}
         .ai-hol{grid-template-columns:1fr auto}
         .ai-hol input[type=date]{grid-column:1/-1}
         .ai-btn{flex:1}
@@ -986,98 +988,80 @@
     return collectionHtml(section);
   }
 
-  /* ---- Business Profile ---- */
+  /* ---- Business Profile (read-only from Settings > Profile) + Holidays ---- */
   function profileHtml() {
-    if (M.profileError) {
-      return `<div class="ai-err"><b>Could not load the business profile.</b>${esc(M.profileError)}
-        <div style="margin-top:10px"><button class="ai-btn small" data-act="retry">Try again</button></div></div>`;
-    }
-
-    const p = M.profile || {};
+    const d = M.details || {};
     const idn = M.identity || {};
-    const wh = isObj(p.working_hours) ? p.working_hours : {};
-    const hasSavedHours = Object.keys(wh).length > 0;
-    const hols = Array.isArray(p.holidays) ? p.holidays : [];
 
-    return `
-      <div data-form="profile">
+    const name = txt(d.business_display_name) || txt(idn.business_name) || txt(idn.name);
+    const phone = txt(d.contact_phone) || txt(idn.phone);
+    const location = [d.address_line1, d.address_line2, d.city, d.state, d.postal_code, d.country]
+      .map(txt)
+      .filter(Boolean)
+      .join(', ');
+
+    const hols = Array.isArray(M.profile?.holidays) ? M.profile.holidays : [];
+
+    const detailsCard = M.detailsError
+      ? `<div class="ai-err"><b>Could not load the business profile.</b>${esc(M.detailsError)}
+          <div style="margin-top:10px"><button class="ai-btn small" data-act="retry">Try again</button></div></div>`
+      : `
         <div class="ai-card">
           <h3>Business Profile</h3>
-          <p class="ai-sub">The facts about your business that AI shares with customers on every channel.</p>
+          <p class="ai-sub">AI uses the details from your Settings &gt; Profile. To change anything, edit it in Profile.</p>
 
           <div class="ai-grid">
             <div class="ai-field">
               <label class="ai-label">Business name</label>
-              <input class="ai-input" value="${esc(idn.business_name || idn.name || '')}" readonly>
-              <span class="ai-hint">Taken from your account details.</span>
+              <input class="ai-input" value="${esc(name)}" readonly>
+            </div>
+            <div class="ai-field">
+              <label class="ai-label">Category</label>
+              <input class="ai-input" value="${esc(d.business_category || '')}" readonly>
+            </div>
+            <div class="ai-field ai-full">
+              <label class="ai-label">Description</label>
+              <textarea class="ai-textarea" style="min-height:80px" readonly>${esc(d.business_description || '')}</textarea>
             </div>
             <div class="ai-field">
               <label class="ai-label">Phone</label>
-              <input class="ai-input" value="${esc(idn.phone || '')}" readonly>
-              <span class="ai-hint">Taken from your account details.</span>
+              <input class="ai-input" value="${esc(phone)}" readonly>
             </div>
             <div class="ai-field">
-              <label class="ai-label" for="bpType">Business type</label>
-              <input class="ai-input" id="bpType" list="bpTypeList" maxlength="120" placeholder="e.g. Salon, Clothing store, Clinic" value="${esc(p.business_type || '')}">
-              <datalist id="bpTypeList">
-                ${['Retail store', 'Clothing & fashion', 'Salon & beauty', 'Restaurant & food', 'Clinic & healthcare', 'Education & coaching', 'Real estate', 'Fitness & wellness', 'Travel & hospitality', 'Services & agency'].map(t => `<option value="${esc(t)}">`).join('')}
-              </datalist>
-            </div>
-            <div class="ai-field">
-              <label class="ai-label" for="bpLocation">Location</label>
-              <input class="ai-input" id="bpLocation" maxlength="300" placeholder="Area, city" value="${esc(p.location || '')}">
+              <label class="ai-label">Website</label>
+              <input class="ai-input" value="${esc(d.website || '')}" readonly>
             </div>
             <div class="ai-field ai-full">
-              <label class="ai-label" for="bpDesc">Description</label>
-              <textarea class="ai-textarea" id="bpDesc" style="min-height:90px" maxlength="1500" placeholder="What your business does, who it serves and what makes it special.">${esc(p.description || '')}</textarea>
-            </div>
-            <div class="ai-field">
-              <label class="ai-label" for="bpWhatsapp">WhatsApp number</label>
-              <input class="ai-input" id="bpWhatsapp" inputmode="tel" maxlength="40" placeholder="+91…" value="${esc(p.whatsapp || '')}">
-            </div>
-            <div class="ai-field">
-              <label class="ai-label" for="bpWebsite">Website</label>
-              <input class="ai-input" id="bpWebsite" inputmode="url" maxlength="200" placeholder="https://" value="${esc(p.website || '')}">
-            </div>
-            <div class="ai-field ai-full">
-              <label class="ai-label" for="bpInstagram">Instagram</label>
-              <input class="ai-input" id="bpInstagram" maxlength="100" placeholder="@yourbusiness" value="${esc(p.instagram || '')}">
+              <label class="ai-label">Location</label>
+              <input class="ai-input" value="${esc(location)}" readonly>
             </div>
           </div>
-        </div>
 
-        <div class="ai-card">
-          <h3>Working hours</h3>
-          <p class="ai-sub">AI uses these when customers ask if you are open.</p>
-          <div class="ai-hours">
-            ${DAYS.map(([k, l]) => {
-              const d = isObj(wh[k]) ? wh[k] : null;
-              const enabled = d ? d.enabled === true : hasSavedHours ? false : k !== 'sunday';
-              return `
-                <div class="ai-hour" data-day="${k}">
-                  <span class="day">${esc(l)}</span>
-                  ${sw('bpDay_' + k, enabled)}
-                  <input class="ai-input" type="time" id="bpOpen_${k}" value="${esc((d && d.open) || '09:00')}" aria-label="${esc(l)} opening time">
-                  <input class="ai-input" type="time" id="bpClose_${k}" value="${esc((d && d.close) || '18:00')}" aria-label="${esc(l)} closing time">
-                </div>`;
-            }).join('')}
+          <div class="ai-actions" style="position:static;background:none;padding:0;margin-top:14px">
+            <button type="button" class="ai-btn primary" data-act="goto-profile">Edit in Profile →</button>
           </div>
-        </div>
+        </div>`;
 
-        <div class="ai-card">
-          <h3>Holidays</h3>
-          <p class="ai-sub">Days your business is closed.</p>
-          <div id="aiHolidayList">
-            ${hols.map(h => holidayRowHtml(h.date, h.name)).join('')}
+    const holidaysCard = M.profileError
+      ? `<div class="ai-err"><b>Could not load holidays.</b>${esc(M.profileError)}
+          <div style="margin-top:10px"><button class="ai-btn small" data-act="retry">Try again</button></div></div>`
+      : `
+        <div data-form="profile">
+          <div class="ai-card">
+            <h3>Holidays</h3>
+            <p class="ai-sub">Days your business is closed. AI replies automatically on all other days, day and night.</p>
+            <div id="aiHolidayList">
+              ${hols.map(h => holidayRowHtml(h.date, h.name)).join('')}
+            </div>
+            <button type="button" class="ai-btn small" data-act="hol-add">+ Add holiday</button>
           </div>
-          <button type="button" class="ai-btn small" data-act="hol-add">+ Add holiday</button>
-        </div>
 
-        <div class="ai-actions">
-          <button class="ai-btn primary" data-act="save-profile">Save Changes</button>
-        </div>
-      </div>
-    `;
+          <div class="ai-actions">
+            <button class="ai-btn primary" data-act="save-holidays">Save Changes</button>
+          </div>
+        </div>`;
+
+    return detailsCard + holidaysCard;
   }
 
   function holidayRowHtml(date, name) {
@@ -1089,18 +1073,7 @@
       </div>`;
   }
 
-  async function saveProfile(btn) {
-    const working_hours = {};
-    for (const [k, l] of DAYS) {
-      const enabled = checked('#bpDay_' + k);
-      const open = val('#bpOpen_' + k) || '09:00';
-      const close = val('#bpClose_' + k) || '18:00';
-      if (enabled && open >= close) {
-        return ui.toast(`${l}: closing time must be after opening time.`, true);
-      }
-      working_hours[k] = { enabled, open, close };
-    }
-
+  async function saveHolidays(btn) {
     const holidays = [];
     for (const row of qa('[data-hol]')) {
       const date = row.querySelector('[data-hol-date]')?.value?.trim() || '';
@@ -1113,13 +1086,6 @@
 
     const payload = {
       client_id: clientId(),
-      business_type: val('#bpType').slice(0, 120) || null,
-      description: val('#bpDesc').slice(0, 1500) || null,
-      location: val('#bpLocation').slice(0, 300) || null,
-      whatsapp: val('#bpWhatsapp').slice(0, 40) || null,
-      website: val('#bpWebsite').slice(0, 200) || null,
-      instagram: val('#bpInstagram').slice(0, 100) || null,
-      working_hours,
       holidays,
       updated_by: state.session.user.id,
       updated_at: new Date().toISOString()
@@ -1130,7 +1096,7 @@
         const { data, error } = await db
           .from('client_business_profiles')
           .upsert(payload, { onConflict: 'client_id' })
-          .select('client_id,business_type,description,location,whatsapp,website,instagram,working_hours,holidays,updated_at')
+          .select('client_id,whatsapp,holidays,updated_at')
           .single();
         if (error) throw error;
         M.profile = data;
@@ -1139,7 +1105,7 @@
         renderShell();
         ui.toast('AI settings saved successfully.');
       } catch (e) {
-        console.error('[GLIME AI Settings] save profile:', e);
+        console.error('[GLIME AI Settings] save holidays:', e);
         ui.toast(errMsg(e), true);
       }
     });
@@ -1822,12 +1788,8 @@
           </div>
 
           <div class="ai-toggle-row">
-            <div><b>Email</b><small>Sends an email alert with the customer's details.</small></div>
-            ${sw('hoNotifyEmail', n.email)}
-          </div>
-          <div class="ai-subfield ${n.email ? '' : 'hidden'}" id="hoEmailWrap">
-            <label class="ai-label" for="hoEmailAddr" style="display:block;font-size:.74rem;font-weight:800;margin-bottom:6px">Team email</label>
-            <input class="ai-input" id="hoEmailAddr" type="email" inputmode="email" maxlength="120" placeholder="team@yourbusiness.com" value="${esc(n.email_address)}">
+            <div><b>Telegram message</b><small>Sends a short alert to the Telegram connected in Connector.</small></div>
+            ${sw('hoNotifyTg', n.telegram)}
           </div>
         </div>
 
@@ -1877,12 +1839,11 @@
       dashboard: checked('#hoNotifyApp'),
       whatsapp: checked('#hoNotifyWa'),
       whatsapp_number: val('#hoWaNumber').slice(0, 20),
-      email: checked('#hoNotifyEmail'),
-      email_address: val('#hoEmailAddr').slice(0, 120)
+      telegram: checked('#hoNotifyTg')
     };
 
     if (enabled) {
-      if (!notify.dashboard && !notify.whatsapp && !notify.email) {
+      if (!notify.dashboard && !notify.whatsapp && !notify.telegram) {
         return ui.toast('Choose at least one way to reach your team.', true);
       }
       if (notify.whatsapp) {
@@ -1890,9 +1851,6 @@
         if (digits.length < 10 || digits.length > 15) {
           return ui.toast('Enter a valid team WhatsApp number with country code.', true);
         }
-      }
-      if (notify.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(notify.email)) {
-        return ui.toast('Enter a valid team email address.', true);
       }
     }
 
@@ -2016,11 +1974,17 @@
         if (nav) nav.click();
         break;
       }
+      case 'goto-profile': {
+        const nav = document.querySelector('[data-module="profile"]');
+        if (nav) nav.click();
+        else ui.toast('Open Settings > Profile to edit your business details.', true);
+        break;
+      }
       case 'save-behaviour':
         saveBehaviour(el);
         break;
-      case 'save-profile':
-        saveProfile(el);
+      case 'save-holidays':
+        saveHolidays(el);
         break;
       case 'save-lead':
         saveLead(el);
@@ -2113,9 +2077,6 @@
     }
     if (t.id === 'hoNotifyWa') {
       q('#hoWaWrap')?.classList.toggle('hidden', !t.checked);
-    }
-    if (t.id === 'hoNotifyEmail') {
-      q('#hoEmailWrap')?.classList.toggle('hidden', !t.checked);
     }
     if (t.matches && t.matches('[data-cf-type]')) {
       const wrap = t.closest('[data-cf]')?.querySelector('[data-cf-options-wrap]');
