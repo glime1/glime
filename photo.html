@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>GLIME Photo</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:#0f0f0f;color:#fff;font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center}
+img{display:block;width:100%;height:auto;max-width:900px}
+p{padding:24px;text-align:center;color:#bbb}
+[hidden]{display:none}
+</style>
+</head>
+<body>
+<main>
+  <p id="msg">Loading photo…</p>
+  <img id="photo" alt="Product photo" hidden>
+</main>
+<script>
+(function () {
+  var msg = document.getElementById('msg');
+  var img = document.getElementById('photo');
+  function fail() {
+    img.hidden = true;
+    msg.hidden = false;
+    msg.textContent = 'This photo link has expired or is not valid. Please ask for the catalogue again.';
+  }
+  var url;
+  try { url = new URL(new URLSearchParams(location.search).get('f') || ''); } catch (e) { fail(); return; }
+  // Only photos from GLIME's own storage are shown.
+  if (url.protocol !== 'https:' ||
+      url.hostname !== 'ufoulgbiqgjriwapuopc.supabase.co' ||
+      url.pathname.indexOf('/storage/v1/object/sign/client-assets/') !== 0) { fail(); return; }
+  img.onload = function () { msg.hidden = true; img.hidden = false; };
+  img.onerror = fail;
+  img.src = url.href;
+})();
+</script>
+</body>
+</html>
