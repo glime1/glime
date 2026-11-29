@@ -22,6 +22,11 @@
    - Save draft and Publish wait for any pending background save.
    - The Category dropdown keeps the chosen category when the
      catalogue is redrawn (it used to jump back to "No category").
+   - Publish service always finishes: once the version is
+     published in the database the wizard closes, even if a later
+     refresh step failed or an earlier tap is still running. A
+     publish error is scrolled into view (it used to stay hidden at
+     the top of Step 5).
 
    Load order: LAST, after every other services-*.js file.
    No backend changes.
@@ -158,7 +163,101 @@
     });
   }
 
-  /* ---------- buttons ---------- */
+  /* ---------- publish that always finishes ---------- */
+
+  function wizardIsOpen() {
+    var w = byId('wizardOverlay');
+    return !!w && !w.classList.contains('hidden');
+  }
+
+  var closing = false;
+
+  /* If the version this wizard is working on is already published in the
+     database, the job is done: close the wizard and refresh the catalogue.
+     Returns true when it did so. */
+  async function finishIfPublished() {
+    if (closing || !wizardIsOpen() || !state.versionId) return false;
+
+    var vid = state.versionId;
+
+    try {
+      var r = await supabaseClient
+        .from('offer_versions')
+        .select('status')
+        .eq('id', vid)
+        .maybeSingle();
+
+      if (r.error || !r.data || r.data.status !== 'published') return false;
+    } catch (_) {
+      return false;
+    }
+
+    if (closing || !wizardIsOpen()) return true;
+
+    closing = true;
+
+    try {
+      state.publishPending = false;
+      showAlert('');
+      closeWizard();
+      toast('Service published successfully.', 'ok');
+    } finally {
+      closing = false;
+    }
+
+    try {
+      await loadServices();
+      renderAll();
+    } catch (e) {
+      console.warn('[GLIME FAST NAV] catalog refresh after publish failed:', e);
+    }
+
+    return true;
+  }
+
+  /* A publish error is shown in the alert at the top of the wizard.
+     On Step 5 the person is scrolled far below it, so bring it into view. */
+  function revealAlert() {
+    var a = byId('wizardAlert');
+    if (!a || a.classList.contains('hidden') || !a.textContent) return;
+
+    try { a.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (_) { /* old browser */ }
+  }
+
+  function onPublish() {
+    /* While a publish is running, check now and then whether it already
+       reached "published" in the database (a slow or failed refresh step
+       must not leave the wizard open). */
+    var polls = 0;
+
+    var watcher = setInterval(function () {
+      polls++;
+
+      if (polls > 12 || !wizardIsOpen()) {
+        clearInterval(watcher);
+        return;
+      }
+
+      finishIfPublished();
+    }, 2500);
+
+    chain
+      .then(function () { return finishIfPublished(); })
+      .then(function (done) {
+        if (done) return undefined;
+
+        return Promise.resolve(submitPublish())
+          .then(function () { return finishIfPublished(); })
+          .then(function (finished) {
+            if (!finished) revealAlert();
+          });
+      })
+      .catch(function (e) {
+        console.error(e);
+        revealAlert();
+      })
+      .then(function () { clearInterval(watcher); });
+  }
 
   function onNext() {
     var err = validateStep(state.step);
@@ -189,12 +288,6 @@
 
   function onSaveDraft() {
     runSave(false, 0, false);
-  }
-
-  function onPublish() {
-    chain
-      .then(function () { return submitPublish(); })
-      .catch(function (e) { console.error(e); });
   }
 
   /* Capture phase on the wizard: the original click handlers on these
