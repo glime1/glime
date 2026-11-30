@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Create Account | GLIME AI Automation</title>
+<link rel="icon" type="image/svg+xml" href="glime_logo_clean.svg">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--bg:#05080c;--card:#111827;--green:#00ff88;--cyan:#00f0ff;--text:#fff;--muted:#9ca3af;--border:rgba(255,255,255,.08)}*{box-sizing:border-box;margin:0;padding:0;font-family:Poppins,sans-serif}body{min-height:100vh;background:radial-gradient(circle at 50% 0,rgba(0,240,255,.09),transparent 34%),radial-gradient(circle at 0 100%,rgba(0,255,136,.07),transparent 30%),var(--bg);color:var(--text);padding:28px 18px 55px}.page{width:100%;max-width:500px;margin:auto}.brand{display:flex;justify-content:center;margin-bottom:22px}.brand a{display:flex;align-items:center;gap:11px;color:#fff;text-decoration:none}.brand img{width:48px;height:48px;object-fit:contain}.brand span{font-size:1.15rem;font-weight:700;letter-spacing:4px}.card{background:rgba(17,24,39,.94);border:1px solid var(--border);border-radius:20px;padding:32px;box-shadow:0 18px 45px rgba(0,0,0,.4)}.logo{width:72px;height:72px;display:block;margin:0 auto 16px;object-fit:contain}h1{text-align:center;font-size:1.65rem;margin-bottom:7px}.subtitle{text-align:center;color:var(--muted);font-size:.9rem;margin-bottom:26px}.group{margin-bottom:16px}label{display:block;color:#dbe3ea;font-size:.82rem;font-weight:600;margin-bottom:7px}input{width:100%;padding:12px 13px;border-radius:10px;border:1px solid var(--border);background:#0a111a;color:#fff;outline:none;font-size:.92rem}input:focus{border-color:rgba(0,240,255,.55);box-shadow:0 0 0 3px rgba(0,240,255,.08)}.hint{font-size:.7rem;color:var(--muted);margin-top:6px;line-height:1.5}button{width:100%;border:0;border-radius:11px;padding:13px 16px;background:linear-gradient(135deg,rgba(0,255,136,.18),rgba(0,240,255,.16));border:1px solid rgba(0,240,255,.42);color:#fff;font-weight:700;cursor:pointer;margin-top:5px}button.secondary{margin-top:8px;background:transparent;border-color:var(--border);font-weight:600}button:disabled{opacity:.55;cursor:not-allowed}.message{display:none;margin-top:15px;padding:11px 12px;border-radius:10px;font-size:.82rem;line-height:1.55}.error{background:rgba(255,82,99,.08);border:1px solid rgba(255,82,99,.28);color:#ff9aa6}.error a{color:#fff;font-weight:600}.success{background:rgba(0,255,136,.07);border:1px solid rgba(0,255,136,.25);color:#8dffc5}.hidden{display:none!important}.login{text-align:center;color:var(--muted);font-size:.82rem;margin-top:20px}.login a,.footer a,.terms a{color:var(--cyan);text-decoration:none}.footer{text-align:center;color:#697586;font-size:.72rem;margin-top:20px;line-height:1.8}.terms{color:var(--muted);font-size:.72rem;line-height:1.55;margin:5px 0 16px}.otp-box input{text-align:center;letter-spacing:8px;font-size:1.15rem;font-weight:700}.otp-note{text-align:center;color:var(--muted);font-size:.72rem;margin-top:8px}.step-title{font-size:1rem;font-weight:700;text-align:center;margin-bottom:8px}.opt{color:var(--muted);font-weight:400}#referralCode,#gReferral{text-transform:uppercase}#referralCode::placeholder,#gReferral::placeholder{text-transform:none}.or-line{text-align:center;color:var(--muted);font-size:.72rem;margin:14px 0 4px}.link-help{background:rgba(0,240,255,.05);border:1px solid rgba(0,240,255,.18);border-radius:10px;padding:10px 12px;color:#cfd8e3;font-size:.74rem;line-height:1.6;margin-top:6px;text-align:center}
+.gbtn{display:flex;align-items:center;justify-content:center;gap:10px;background:#fff;color:#1f2937;border:1px solid #fff;margin-top:0}.gbtn svg{width:18px;height:18px;flex:0 0 auto}.divider{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:.72rem;margin:18px 0}.divider::before,.divider::after{content:"";flex:1;height:1px;background:var(--border)}.who{text-align:center;color:var(--muted);font-size:.78rem;margin-bottom:16px;word-break:break-all}.who b{color:#fff}
+@media(max-width:520px){.card{padding:24px 20px}h1{font-size:1.45rem}}
+</style>
+</head>
+<body><div class="page">
+<div class="brand"><a href="index.html" aria-label="GLIME Home"><img src="glime_logo_clean.svg" alt="GLIME"><span>GLIME</span></a></div>
+
+<main class="card">
+<img src="glime_logo_clean.svg" alt="GLIME logo" class="logo">
+<h1 id="pageTitle">Create your GLIME account</h1>
+<p class="subtitle" id="pageSubtitle">Create your account and verify your email to get started.</p>
+
+<form id="signupForm">
+
+<div id="detailsStep">
+<button type="button" id="googleBtn" class="gbtn"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg><span>Continue with Google</span></button>
+<div class="divider">or sign up with email</div>
+<div class="group"><label for="fullName">Full Name</label><input id="fullName" type="text" autocomplete="name" placeholder="Your full name" maxlength="100" required></div>
+<div class="group"><label for="businessName">Business Name</label><input id="businessName" type="text" autocomplete="organization" placeholder="Your business name" maxlength="150" required></div>
+<div class="group"><label for="phone">Mobile Number</label><input id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+91 9876543210" maxlength="20" required></div>
+<div class="group"><label for="email">Email Address</label><input id="email" type="email" autocomplete="email" placeholder="you@company.com" maxlength="254" required></div>
+<div class="group"><label for="password">Password</label><input id="password" type="password" autocomplete="new-password" placeholder="Minimum 8 characters" minlength="8" required></div>
+<div class="group"><label for="confirmPassword">Confirm Password</label><input id="confirmPassword" type="password" autocomplete="new-password" placeholder="Re-enter your password" minlength="8" required></div>
+<div class="group"><label for="referralCode">Referral code <span class="opt">(optional)</span></label><input id="referralCode" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Referral or offer code" maxlength="12"><div class="hint">Got a code from a GLIME partner, or an offer code from GLIME? Enter it here. If you came through a partner's link, it is filled in for you.</div></div>
+<div class="terms">By creating an account, you agree to GLIME's <a href="terms.html">Terms</a> and <a href="privacy.html">Privacy Policy</a>.</div>
+<button type="submit" id="startBtn">Create Account &amp; Send Email</button>
+</div>
+
+<div id="emailVerificationStep" class="hidden">
+<div class="step-title">Verify your email</div>
+<div class="otp-note">We sent an email to your address. Use <b>either</b> option below.</div>
+
+<div class="group otp-box" style="margin-top:16px">
+<label for="emailOtp">Option 1: 6-digit code (if your email has one)</label>
+<input id="emailOtp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="123456">
+</div>
+<button type="button" id="verifyEmailBtn">Verify Email &amp; Continue</button>
+
+<div class="or-line">— or —</div>
+<div class="link-help"><b>Option 2:</b> Open the email and tap the <b>Confirm Email</b> button. After it says confirmed, come back to this page and press the button below.</div>
+<button type="button" id="confirmedBtn">I have confirmed my email &mdash; Continue</button>
+
+<button type="button" id="resendEmailBtn" class="secondary">Resend Email</button>
+<button type="button" id="changeDetailsBtn" class="secondary">Change Details</button>
+</div>
+</form>
+
+<form id="profileForm" class="hidden" novalidate>
+<div class="step-title">Complete your profile</div>
+<div class="who">Signed in as <b id="profileEmail"></b></div>
+<div class="group"><label for="gFullName">Full Name</label><input id="gFullName" type="text" autocomplete="name" placeholder="Your full name" maxlength="100"></div>
+<div class="group"><label for="gBusinessName">Business Name</label><input id="gBusinessName" type="text" autocomplete="organization" placeholder="Your business name" maxlength="150"></div>
+<div class="group"><label for="gPhone">Mobile Number</label><input id="gPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+91 9876543210" maxlength="20"></div>
+<div class="group"><label for="gReferral">Referral code <span class="opt">(optional)</span></label><input id="gReferral" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Referral or offer code" maxlength="12"></div>
+<div class="terms">By creating an account, you agree to GLIME's <a href="terms.html">Terms</a> and <a href="privacy.html">Privacy Policy</a>.</div>
+<button type="submit" id="profileBtn">Create My Account</button>
+<button type="button" id="profileCancelBtn" class="secondary">Use a different account</button>
+</form>
+
+<div id="errorMessage" class="message error"></div>
+<div id="successMessage" class="message success"></div>
+
+<div class="login">Already have an account? <a href="login.html">Log in</a></div>
+</main>
+
+<div class="footer">© 2026 Glime AI Automation.<br><a href="index.html">Home</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a></div>
+</div>
+
+<script src="partner-referral.js"></script>
+<script>
+const SUPABASE_URL='https://ufoulgbiqgjriwapuopc.supabase.co';
+const SUPABASE_KEY='sb_publishable_BRqfs9ElsX5mPJgrIxdFrQ_884V2SwA';
+/* Google sign-in returns to this page. This address must be listed under
+   Supabase > Authentication > URL Configuration > Redirect URLs. */
+const SIGNUP_REDIRECT_URL='https://glime.online/signup.html';
+const GOOGLE_FLAG='glime_google_signup';
+const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+
+const form=document.getElementById('signupForm');
+const profileForm=document.getElementById('profileForm');
+const detailsStep=document.getElementById('detailsStep');
+const emailVerificationStep=document.getElementById('emailVerificationStep');
+const startBtn=document.getElementById('startBtn');
+const resendEmailBtn=document.getElementById('resendEmailBtn');
+const googleBtn=document.getElementById('googleBtn');
+const profileBtn=document.getElementById('profileBtn');
+const errorMessage=document.getElementById('errorMessage');
+const successMessage=document.getElementById('successMessage');
+const pageTitle=document.getElementById('pageTitle');
+const pageSubtitle=document.getElementById('pageSubtitle');
+
+/* Partner referral: the page keeps working even if partner-referral.js is blocked. */
+const PR=window.GlimePartnerReferral||null;
+const referralInput=document.getElementById('referralCode');
+const gReferralInput=document.getElementById('gReferral');
+if(PR){
+ PR.ready.then(()=>{const r=PR.get();if(r&&r.code){if(referralInput&&!referralInput.value)referralInput.value=r.code;if(gReferralInput&&!gReferralInput.value)gReferralInput.value=r.code}}).catch(()=>{});
+}
+
+function showError(m){errorMessage.textContent=m;errorMessage.style.display='block';successMessage.style.display='none'}
+/* Only fixed text written in this file is ever passed to showErrorHtml (never user input). */
+function showErrorHtml(h){errorMessage.innerHTML=h;errorMessage.style.display='block';successMessage.style.display='none'}
+function showSuccess(m){successMessage.textContent=m;successMessage.style.display='block';errorMessage.style.display='none'}
+function hideMessages(){errorMessage.style.display='none';successMessage.style.display='none'}
+function normalizePhone(v){let p=v.trim().replace(/[^\d+]/g,'');if(p.startsWith('0')&&!p.startsWith('+'))p='+91'+p.slice(1);if(/^\d{10}$/.test(p))p='+91'+p;return p}
+
+const LOGIN_LINK='<a href="login.html">Log in</a>';
+const PROFILE_CODES=['FULL_NAME_REQUIRED','BUSINESS_NAME_REQUIRED','PHONE_REQUIRED'];
+
+function getDetails(){
+ const fullName=document.getElementById('fullName').value.trim();
+ const businessName=document.getElementById('businessName').value.trim();
+ const phone=normalizePhone(document.getElementById('phone').value);
+ const email=document.getElementById('email').value.trim().toLowerCase();
+ const password=document.getElementById('password').value;
+ const confirmPassword=document.getElementById('confirmPassword').value;
+ const referralRaw=document.getElementById('referralCode').value.trim().toUpperCase();
+ if(fullName.length<2)throw new Error('Please enter your full name.');
+ if(businessName.length<2)throw new Error('Please enter your business name.');
+ if(!/^\+[1-9]\d{9,14}$/.test(phone))throw new Error('Please enter a valid mobile number, for example +919876543210.');
+ if(!/^\S+@\S+\.\S+$/.test(email))throw new Error('Please enter a valid email address.');
+ if(password.length<8)throw new Error('Password must be at least 8 characters.');
+ if(password!==confirmPassword)throw new Error('Passwords do not match.');
+ if(referralRaw&&!/^[A-Z0-9]{4,12}$/.test(referralRaw))throw new Error('Please enter a valid referral code, or leave that box empty.');
+ return {fullName,businessName,phone,email,password,referralCode:referralRaw};
+}
+
+async function sendEmailOtp(email){
+ const {error}=await supabaseClient.auth.resend({type:'signup',email});
+ if(error)throw error;
+}
+
+async function provisionClient(){
+ const {data:sessionData,error:sessionError}=await supabaseClient.auth.getSession();
+ if(sessionError)throw sessionError;
+ const token=sessionData?.session?.access_token;
+ if(!token)throw new Error('Verification succeeded, but the login session is missing.');
+ const response=await fetch(SUPABASE_URL+'/functions/v1/glime-provision-self',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token,'apikey':SUPABASE_KEY},body:'{}'});
+ const body=await response.json().catch(()=>({}));
+ if(!response.ok||!body.ok){
+  const err=new Error(body.message||body.error||'GLIME account setup could not be completed.');
+  err.code=body.error||'';
+  throw err;
+ }
+ return body;
+}
+
+/* Turns internal error codes into clear English. Internal codes are never shown to the visitor. */
+function friendlyError(error){
+ const code=String(error?.code||'');
+ const msg=String(error?.message||'');
+ if(code==='PHONE_ALREADY_USED')return 'This mobile number is already linked to another GLIME account. Please log in with that account, or use a different mobile number.';
+ if(code==='EMAIL_ALREADY_LINKED_TO_ANOTHER_ACCOUNT')return 'This email is already linked to another GLIME account. Please log in with that account.';
+ if(code)return 'Your GLIME account setup could not be completed. Please try again, or contact GLIME support.';
+ return msg||'Something went wrong. Please try again.';
+}
+
+/* Checks, before anything is created, whether the email or mobile number is already registered.
+   If this check itself cannot run, signup continues and the server still blocks duplicates. */
+async function checkAvailability(email,phone){
+ try{
+  const {data,error}=await supabaseClient.rpc('glime_signup_check',{p_email:email||null,p_phone:phone||null});
+  if(error)throw error;
+  if(data&&data.ok===false&&data.error==='RATE_LIMITED')throw new Error('Too many attempts. Please wait a minute and try again.');
+  return data&&data.ok?data:null;
+ }catch(e){
+  if(String(e?.message||'').startsWith('Too many'))throw e;
+  console.warn('Availability check skipped:',e);
+  return null;
+ }
+}
+function alreadyRegisteredHtml(av){
+ if(!av)return '';
+ if(av.email_registered&&av.phone_registered)return 'This email and mobile number are already registered with GLIME. '+LOGIN_LINK+' to continue.';
+ if(av.email_registered&&av.email_google_only)return 'This email is already registered with Google. Please tap <b>Continue with Google</b> above to sign in.';
+ if(av.email_registered)return 'An account with this email already exists. '+LOGIN_LINK+', or use <b>Forgot Password</b> on the login page if you do not remember your password.';
+ if(av.phone_registered)return 'This mobile number is already linked to another GLIME account. Please <a href="login.html">log in</a> with that account, or use a different mobile number.';
+ return '';
+}
+
+/* A referral code typed into the box becomes a tracked click, unless it is the code already saved from the partner's link. */
+async function resolveTypedReferral(code){
+ if(!PR||!code)return;
+ await PR.ready;
+ const saved=PR.get();
+ if(saved&&saved.code===code)return;
+ const res=await PR.trackCode(code);
+ if(!res.ok&&res.error==='REFERRAL_CODE_NOT_FOUND')throw new Error('This referral code was not found. Please check it, or clear the box to continue without one.');
+ if(!res.ok)console.warn('Referral code could not be checked:',res.error);
+}
+
+/* Offer (promo) codes share the same box. The code is checked as an offer code first;
+   anything that is not an offer code follows the partner referral path above. */
+let pendingPromo='';
+const PROMO_MSG={PROMO_FULL:'This offer code has reached its limit.',PROMO_EXPIRED:'This offer code has expired.',PROMO_PAUSED:'This offer code is not active right now.'};
+async function checkPromo(code){
+ try{
+  const {data,error}=await supabaseClient.rpc('promo_code_check',{p_code:code});
+  if(error)return null;
+  return data&&typeof data==='object'?data:null;
+ }catch(e){return null}
+}
+async function resolveCode(code){
+ pendingPromo='';
+ if(!code)return;
+ const p=await checkPromo(code);
+ if(p&&p.found===true){
+  if(p.valid!==true)throw new Error(PROMO_MSG[p.reason]||'This offer code cannot be used.');
+  pendingPromo=code;
+  return;
+ }
+ await resolveTypedReferral(code);
+}
+/* Runs only after provisionClient() succeeded. A failure here never blocks signup. */
+async function redeemPromo(){
+ if(!pendingPromo)return;
+ const code=pendingPromo;pendingPromo='';
+ try{
+  const {data,error}=await supabaseClient.rpc('redeem_promo_code',{p_code:code});
+  if(error)throw error;
+  if(data&&data.ok){showSuccess('Offer code applied. '+Number(data.tokens||0).toLocaleString('en-IN')+' tokens added to your account.');await new Promise(r=>setTimeout(r,1400))}
+ }catch(error){console.warn('Offer code could not be applied:',error)}
+}
+
+/* Runs only after provisionClient() succeeded. A failure here never blocks signup; dashboard.html retries once. */
+async function attributeReferral(){
+ if(!PR)return;
+ try{
+  const {data}=await supabaseClient.auth.getSession();
+  const token=data?.session?.access_token;
+  if(token)await PR.attribute(token);
+ }catch(error){console.warn('Referral attribution skipped:',error)}
+}
+
+async function finishAccount(){
+ await redeemPromo();
+ await attributeReferral();
+ window.location.replace('dashboard.html');
+}
+
+/* ---------- Email + password signup ---------- */
+form.addEventListener('submit',async e=>{
+ e.preventDefault(); hideMessages();
+ try{
+  const d=getDetails(); startBtn.disabled=true; startBtn.textContent='Checking...';
+  const av=await checkAvailability(d.email,d.phone);
+  const taken=alreadyRegisteredHtml(av);
+  if(taken){showErrorHtml(taken);return}
+  startBtn.textContent='Creating account...';
+  await resolveCode(d.referralCode);
+  const {data,error}=await supabaseClient.auth.signUp({email:d.email,password:d.password,options:{data:{full_name:d.fullName,business_name:d.businessName,phone:d.phone}}});
+  if(error)throw error;
+  /* Supabase hides "already registered" by returning a user with no identities. Show it clearly. */
+  if(!data?.session&&data?.user&&Array.isArray(data.user.identities)&&data.user.identities.length===0){
+   showErrorHtml('An account with this email already exists. '+LOGIN_LINK+', or use <b>Forgot Password</b> on the login page if you do not remember your password.');
+   return;
+  }
+  if(data?.session){
+   detailsStep.classList.add('hidden'); emailVerificationStep.classList.remove('hidden');
+   showSuccess('Account created. Preparing your GLIME dashboard...');
+   await provisionClient(); await finishAccount(); return;
+  }
+  detailsStep.classList.add('hidden'); emailVerificationStep.classList.remove('hidden');
+  document.getElementById('emailOtp').focus();
+  showSuccess('Email sent. Enter the 6-digit code from the email, or tap the Confirm Email button in it.');
+ }catch(error){
+  console.error('Signup error:',error); const m=String(error?.message||'').toLowerCase();
+  if(m.includes('already registered')||m.includes('already been registered'))showErrorHtml('An account with this email already exists. '+LOGIN_LINK+' instead.');
+  else if(m.includes('rate limit'))showError('Too many attempts. Please wait and try again.');
+  else showError(friendlyError(error)||'Could not create your account. Please try again.');
+ }finally{startBtn.disabled=false;startBtn.textContent='Create Account & Send Email';}
+});
+
+/* Option 1: 6-digit code typed by the person. */
+document.getElementById('verifyEmailBtn').addEventListener('click',async()=>{
+ hideMessages();
+ const verifyBtn=document.getElementById('verifyEmailBtn');
+ try{
+  const email=document.getElementById('email').value.trim().toLowerCase();
+  const token=document.getElementById('emailOtp').value.trim();
+  if(!/^\S+@\S+\.\S+$/.test(email))throw new Error('Please enter a valid email address.');
+  if(!/^\d{6}$/.test(token))throw new Error('Please enter the 6-digit code from the email. If your email has no code, tap the Confirm Email button in it instead.');
+  verifyBtn.disabled=true; verifyBtn.textContent='Verifying...';
+  const {data,error}=await supabaseClient.auth.verifyOtp({email,token,type:'email'});
+  if(error)throw error;
+  if(!data?.session)throw new Error('Email verification succeeded, but no login session was returned.');
+  showSuccess('Email verified. Setting up your GLIME dashboard...');
+  const provisioned=await provisionClient();
+  if(!provisioned?.client)throw new Error('GLIME client account could not be prepared.');
+  await finishAccount();
+ }catch(error){
+  console.error('Email OTP verification error:',error); showError(friendlyError(error)||'Could not verify the email code.');
+  verifyBtn.disabled=false; verifyBtn.textContent='Verify Email & Continue';
+ }
+});
+
+/* Option 2: the person tapped Confirm Email in the email (it opens login.html in another tab),
+   then comes back here. Signing in with the same email and password proves the email is confirmed,
+   and then the normal account setup, offer code and referral steps run exactly as in Option 1. */
+document.getElementById('confirmedBtn').addEventListener('click',async()=>{
+ hideMessages();
+ const btn=document.getElementById('confirmedBtn');
+ try{
+  const email=document.getElementById('email').value.trim().toLowerCase();
+  const password=document.getElementById('password').value;
+  if(!/^\S+@\S+\.\S+$/.test(email))throw new Error('Please enter a valid email address.');
+  if(!password)throw new Error('Please press "Change Details" and enter your details again.');
+  btn.disabled=true; btn.textContent='Checking...';
+  const {data,error}=await supabaseClient.auth.signInWithPassword({email,password});
+  if(error){
+   const m=String(error.message||'').toLowerCase();
+   if(m.includes('not confirmed'))throw new Error('Your email is not confirmed yet. Open the email we sent and tap the Confirm Email button, then press this button again.');
+   throw error;
+  }
+  if(!data?.session)throw new Error('Could not start your login session. Please try again.');
+  showSuccess('Email confirmed. Setting up your GLIME dashboard...');
+  const provisioned=await provisionClient();
+  if(!provisioned?.client)throw new Error('GLIME client account could not be prepared.');
+  await finishAccount();
+ }catch(error){
+  console.error('Confirmed-email check error:',error); showError(friendlyError(error)||'Could not continue. Please try again.');
+  btn.disabled=false; btn.innerHTML='I have confirmed my email &mdash; Continue';
+ }
+});
+
+resendEmailBtn.addEventListener('click',async()=>{
+ hideMessages();
+ try{
+  const email=document.getElementById('email').value.trim().toLowerCase();
+  if(!/^\S+@\S+\.\S+$/.test(email))throw new Error('Please enter a valid email address.');
+  resendEmailBtn.disabled=true; resendEmailBtn.textContent='Sending...';
+  await sendEmailOtp(email); showSuccess('A new email has been sent. Please check your inbox and spam folder.');
+ }catch(error){console.error('Email resend error:',error);showError(error.message||'Could not resend the email.');}
+ finally{resendEmailBtn.disabled=false;resendEmailBtn.textContent='Resend Email';}
+});
+
+document.getElementById('changeDetailsBtn').addEventListener('click',async()=>{
+ await supabaseClient.auth.signOut({scope:'local'}); pendingPromo=''; emailVerificationStep.classList.add('hidden'); detailsStep.classList.remove('hidden'); document.getElementById('emailOtp').value=''; showSuccess('You can change your signup details and start again.');
+});
+
+/* ---------- Google signup ---------- */
+googleBtn.addEventListener('click',async()=>{
+ hideMessages(); googleBtn.disabled=true;
+ try{
+  sessionStorage.setItem(GOOGLE_FLAG,'1');
+  const {error}=await supabaseClient.auth.signInWithOAuth({provider:'google',options:{redirectTo:SIGNUP_REDIRECT_URL,queryParams:{prompt:'select_account'}}});
+  if(error)throw error;
+ }catch(error){
+  console.error('Google sign-in error:',error);
+  try{sessionStorage.removeItem(GOOGLE_FLAG)}catch(e){}
+  showError('Could not start Google sign-in. Please try again.');
+  googleBtn.disabled=false;
+ }
+});
+
+/* After Google (or after login.html finds a signed-in person with no GLIME account yet),
+   the person only has to add the business details Google does not give us. */
+function showProfileStep(user){
+ form.classList.add('hidden');
+ profileForm.classList.remove('hidden');
+ pageTitle.textContent='Almost done';
+ pageSubtitle.textContent='Add your business details to finish creating your GLIME account.';
+ document.getElementById('profileEmail').textContent=user?.email||'';
+ const meta=user?.user_metadata||{};
+ const nm=String(meta.full_name||meta.name||'').trim();
+ const nameInput=document.getElementById('gFullName');
+ if(nm&&!nameInput.value)nameInput.value=nm;
+ const bn=String(meta.business_name||'').trim();
+ if(bn)document.getElementById('gBusinessName').value=bn;
+ const ph=String(meta.phone||'').trim();
+ if(ph)document.getElementById('gPhone').value=ph;
+ hideMessages();
+ (nm?document.getElementById('gBusinessName'):nameInput).focus();
+}
+
+profileForm.addEventListener('submit',async e=>{
+ e.preventDefault(); hideMessages();
+ try{
+  const fullName=document.getElementById('gFullName').value.trim();
+  const businessName=document.getElementById('gBusinessName').value.trim();
+  const phone=normalizePhone(document.getElementById('gPhone').value);
+  const referralRaw=document.getElementById('gReferral').value.trim().toUpperCase();
+  if(fullName.length<2)throw new Error('Please enter your full name.');
+  if(businessName.length<2)throw new Error('Please enter your business name.');
+  if(!/^\+[1-9]\d{9,14}$/.test(phone))throw new Error('Please enter a valid mobile number, for example +919876543210.');
+  if(referralRaw&&!/^[A-Z0-9]{4,12}$/.test(referralRaw))throw new Error('Please enter a valid referral code, or leave that box empty.');
+  profileBtn.disabled=true; profileBtn.textContent='Checking...';
+  const {data:sd}=await supabaseClient.auth.getSession();
+  if(!sd?.session)throw new Error('Your sign-in has expired. Please tap "Use a different account" and sign in again.');
+  const av=await checkAvailability(null,phone);
+  if(av&&av.phone_registered){showErrorHtml(alreadyRegisteredHtml({phone_registered:true}));return}
+  profileBtn.textContent='Creating account...';
+  await resolveCode(referralRaw);
+  const {error:upError}=await supabaseClient.auth.updateUser({data:{full_name:fullName,business_name:businessName,phone}});
+  if(upError)throw upError;
+  showSuccess('Setting up your GLIME dashboard...');
+  await provisionClient();
+  await finishAccount();
+ }catch(error){
+  console.error('Profile step error:',error);
+  if(String(error?.code||'')==='PHONE_ALREADY_USED')showErrorHtml(alreadyRegisteredHtml({phone_registered:true}));
+  else showError(friendlyError(error));
+ }finally{profileBtn.disabled=false;profileBtn.textContent='Create My Account'}
+});
+
+document.getElementById('profileCancelBtn').addEventListener('click',async()=>{
+ try{await supabaseClient.auth.signOut({scope:'local'})}catch(e){}
+ pendingPromo=''; profileForm.classList.add('hidden'); form.classList.remove('hidden');
+ pageTitle.textContent='Create your GLIME account';
+ pageSubtitle.textContent='Create your account and verify your email to get started.';
+ hideMessages();
+});
+
+/* ---------- Page start: returning from Google, or sent here by login.html ---------- */
+(async function init(){
+ const params=new URLSearchParams(window.location.search);
+ const hashParams=new URLSearchParams((window.location.hash||'').replace(/^#/,''));
+ const oauthError=params.get('error_description')||hashParams.get('error_description');
+ let flagged=false;
+ try{flagged=sessionStorage.getItem(GOOGLE_FLAG)==='1'}catch(e){}
+ if(oauthError){
+  try{sessionStorage.removeItem(GOOGLE_FLAG)}catch(e){}
+  showError(decodeURIComponent(oauthError).replace(/\+/g,' '));
+  return;
+ }
+ if(!flagged&&params.get('complete')!=='1')return;
+ try{sessionStorage.removeItem(GOOGLE_FLAG)}catch(e){}
+ showSuccess('Checking your sign-in...');
+ try{
+  const {data}=await supabaseClient.auth.getSession();
+  const session=data?.session;
+  if(!session){showError('Your sign-in was not completed. Please try again.');return}
+  try{
+   /* Someone who already has a GLIME account goes straight to the dashboard. */
+   await provisionClient();
+   await finishAccount();
+  }catch(error){
+   if(PROFILE_CODES.includes(String(error?.code||'')))showProfileStep(session.user);
+   else throw error;
+  }
+ }catch(error){
+  console.error('Sign-in return error:',error);
+  showError(friendlyError(error));
+ }
+})();
+</script>
+</body></html>
