@@ -1,0 +1,155 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" role="img" aria-label="GLIME Export Agent talking with a distributor in Dubai, UAE, in Arabic, while the business owner reads it in English.">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#050b10"/><stop offset=".6" stop-color="#08151d"/><stop offset="1" stop-color="#0b1c26"/></linearGradient>
+<radialGradient id="gC" cx=".18" cy=".2" r=".6"><stop offset="0" stop-color="#52e8ff" stop-opacity=".22"/><stop offset="1" stop-color="#52e8ff" stop-opacity="0"/></radialGradient>
+<radialGradient id="gV" cx=".9" cy=".25" r=".55"><stop offset="0" stop-color="#b9a6ff" stop-opacity=".2"/><stop offset="1" stop-color="#b9a6ff" stop-opacity="0"/></radialGradient>
+<radialGradient id="gA" cx=".8" cy="1" r=".5"><stop offset="0" stop-color="#ffb86b" stop-opacity=".30"/><stop offset="1" stop-color="#ffb86b" stop-opacity="0"/></radialGradient>
+<linearGradient id="gT" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#50f5a8"/><stop offset="1" stop-color="#52e8ff"/></linearGradient>
+<linearGradient id="gW" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#a6c4cf"/></linearGradient>
+<linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#12303f"/><stop offset="1" stop-color="#091820"/></linearGradient>
+<linearGradient id="card" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#182e3c" stop-opacity=".92"/><stop offset="1" stop-color="#09131b" stop-opacity=".95"/></linearGradient>
+<path id="arc" d="M300 78 Q 620 -22 940 78"/>
+<style>
+text{font-family:Manrope,"Segoe UI",Arial,Helvetica,sans-serif}
+.mono{font-family:"DM Mono","Courier New",monospace}
+.ar{font-family:"Noto Naskh Arabic","Noto Sans Arabic","Segoe UI",Tahoma,"DejaVu Sans",Arial,sans-serif}
+.m1,.m2,.m3,.ty{opacity:0}
+.m1{animation:m1 12s ease infinite}
+.m2{animation:m2 12s ease infinite}
+.m3{animation:m3 12s ease infinite}
+.ty{animation:ty 12s ease infinite}
+@keyframes m1{0%,2%{opacity:0;transform:translateY(14px)}7%,90%{opacity:1;transform:translateY(0)}96%,100%{opacity:0;transform:translateY(-6px)}}
+@keyframes m2{0%,34%{opacity:0;transform:translateY(14px)}40%,90%{opacity:1;transform:translateY(0)}96%,100%{opacity:0;transform:translateY(-6px)}}
+@keyframes m3{0%,60%{opacity:0;transform:translateY(14px)}66%,90%{opacity:1;transform:translateY(0)}96%,100%{opacity:0;transform:translateY(-6px)}}
+@keyframes ty{0%,18%{opacity:0}21%,31%{opacity:1}34%,100%{opacity:0}}
+.d{animation:bn .9s ease-in-out infinite}.d2{animation-delay:.15s}.d3{animation-delay:.3s}
+@keyframes bn{0%,100%{transform:translateY(0);opacity:.5}50%{transform:translateY(-5px);opacity:1}}
+.pulse{animation:pl 1.8s ease-in-out infinite}
+@keyframes pl{0%,100%{opacity:.35}50%{opacity:1}}
+.tw1{animation:tw 4s ease-in-out infinite}.tw2{animation:tw 5.5s ease-in-out infinite}.tw3{animation:tw 7s ease-in-out infinite}
+@keyframes tw{0%,100%{opacity:.25}50%{opacity:1}}
+.st{animation:tw 3.5s ease-in-out infinite}
+.dash{stroke-dasharray:3 7;animation:ds 1.4s linear infinite}
+@keyframes ds{to{stroke-dashoffset:-20}}
+.drift{animation:dr 16s ease-in-out infinite alternate}
+@keyframes dr{from{transform:translateX(-30px)}to{transform:translateX(30px)}}
+.ring{transform-box:fill-box;transform-origin:center;animation:rg 2.6s ease-out infinite}
+@keyframes rg{0%{transform:scale(1);opacity:.8}100%{transform:scale(3.2);opacity:0}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}.m1,.m2,.m3{opacity:1}.ty{opacity:0}}
+</style>
+</defs>
+<rect width="1200" height="630" fill="url(#bg)"/>
+<g class="drift"><rect x="-60" width="1320" height="630" fill="url(#gC)"/><rect x="-60" width="1320" height="630" fill="url(#gV)"/></g>
+<rect width="1200" height="630" fill="url(#gA)"/>
+<path class="tw1" stroke="#dff7ff" stroke-width="2.4" stroke-linecap="round" d="M683 95h0M908 232h0M832 43h0M404 208h0M948 203h0M609 55h0M662 192h0M654 246h0M608 84h0M1146 160h0M393 152h0M1165 218h0"/>
+<path class="tw2" stroke="#dff7ff" stroke-width="2.4" stroke-linecap="round" d="M168 292h0M1148 235h0M292 166h0M148 48h0M388 142h0M357 193h0M954 53h0M730 29h0M1036 59h0M799 136h0M878 291h0"/>
+<path class="tw3" stroke="#dff7ff" stroke-width="2.4" stroke-linecap="round" d="M138 277h0M273 132h0M261 175h0M1108 236h0M1095 271h0M883 38h0M990 51h0M259 270h0M1145 160h0M329 136h0M672 82h0"/>
+<g stroke="#52e8ff" stroke-opacity=".05"><path d="M0 60H1200"/><path d="M0 120H1200"/><path d="M0 180H1200"/><path d="M0 240H1200"/><path d="M0 300H1200"/><path d="M0 360H1200"/><path d="M0 420H1200"/><path d="M0 480H1200"/><path d="M0 540H1200"/><path d="M0 600H1200"/><path d="M100 0V630"/><path d="M200 0V630"/><path d="M300 0V630"/><path d="M400 0V630"/><path d="M500 0V630"/><path d="M600 0V630"/><path d="M700 0V630"/><path d="M800 0V630"/><path d="M900 0V630"/><path d="M1000 0V630"/><path d="M1100 0V630"/></g>
+<g fill="url(#sk)" stroke="#52e8ff" stroke-opacity=".28">
+<path d="M560 630V518L567 510H599L606 518V630Z"/>
+<path d="M612 630V488L618 480H646L652 488V630Z"/>
+<path d="M658 630V508L666 500H702L710 508V630Z"/>
+<path d="M716 630V468L721 460H747L752 468V630Z"/>
+<path d="M760 630V488L769 480H811L820 488V630Z"/>
+<path d="M826 630V538L831 530H857L862 538V630Z"/>
+<path d="M1040 630V438L1047 430H1081L1088 438V630Z"/>
+<path d="M1150 630V408L1158 400H1192L1200 408V630Z"/>
+<path d="M500 630V528L506 520H534L540 528V630Z"/>
+<path d="M450 630V548L458 540H492L500 548V630Z"/>
+<path d="M400 630V568L407 560H437L444 568V630Z"/>
+<path d="M340 630V578L348 570H382L390 578V630Z"/>
+<path d="M880 630V480Q946 520 946 630Z"/>
+<path d="M996 630V470H1008V404H1018V342H1026V270L1032 168L1038 270V342H1046V404H1056V470H1068V630Z" transform="translate(1110 630) scale(0.62 0.63) translate(-1032 -630)"/>
+</g>
+<path class="tw3" fill="#9fefff" style="animation-delay:-0.0s" d="M569 532h3.5v5h-3.5zM589 596h3.5v5h-3.5zM631 502h3.5v5h-3.5zM631 534h3.5v5h-3.5zM667 586h3.5v5h-3.5zM677 586h3.5v5h-3.5zM687 554h3.5v5h-3.5zM687 570h3.5v5h-3.5zM725 546h3.5v5h-3.5zM725 562h3.5v5h-3.5zM799 502h3.5v5h-3.5zM799 534h3.5v5h-3.5zM1069 468h3.5v5h-3.5zM1179 534h3.5v5h-3.5z"/>
+<path class="tw1" fill="#9fefff" style="animation-delay:-0.9s" d="M569 548h3.5v5h-3.5zM569 580h3.5v5h-3.5zM579 580h3.5v5h-3.5zM631 518h3.5v5h-3.5zM667 538h3.5v5h-3.5zM677 570h3.5v5h-3.5zM735 498h3.5v5h-3.5zM735 546h3.5v5h-3.5zM735 562h3.5v5h-3.5zM735 594h3.5v5h-3.5zM789 566h3.5v5h-3.5zM845 552h3.5v5h-3.5zM1059 516h3.5v5h-3.5zM1059 548h3.5v5h-3.5zM1059 580h3.5v5h-3.5zM519 542h3.5v5h-3.5zM369 592h3.5v5h-3.5z"/>
+<path class="tw1" fill="#ffd9a0" style="animation-delay:-1.8s" d="M569 564h3.5v5h-3.5zM569 596h3.5v5h-3.5zM589 564h3.5v5h-3.5zM589 580h3.5v5h-3.5zM621 566h3.5v5h-3.5zM667 522h3.5v5h-3.5zM687 538h3.5v5h-3.5zM725 514h3.5v5h-3.5zM779 502h3.5v5h-3.5zM789 518h3.5v5h-3.5zM789 534h3.5v5h-3.5zM799 566h3.5v5h-3.5zM1049 484h3.5v5h-3.5zM1049 516h3.5v5h-3.5zM1059 484h3.5v5h-3.5zM1069 548h3.5v5h-3.5zM1159 422h3.5v5h-3.5zM1159 454h3.5v5h-3.5zM1179 438h3.5v5h-3.5zM429 582h3.5v5h-3.5z"/>
+<path class="tw2" fill="#9fefff" style="animation-delay:-2.7s" d="M579 596h3.5v5h-3.5zM769 566h3.5v5h-3.5zM835 568h3.5v5h-3.5zM1159 438h3.5v5h-3.5zM1159 486h3.5v5h-3.5zM459 562h3.5v5h-3.5zM459 578h3.5v5h-3.5zM479 562h3.5v5h-3.5zM349 592h3.5v5h-3.5z"/>
+<path class="tw2" fill="#ffd9a0" style="animation-delay:-3.6s" d="M589 532h3.5v5h-3.5zM621 534h3.5v5h-3.5zM735 578h3.5v5h-3.5zM769 502h3.5v5h-3.5zM769 534h3.5v5h-3.5zM779 582h3.5v5h-3.5zM789 502h3.5v5h-3.5zM789 550h3.5v5h-3.5zM799 518h3.5v5h-3.5zM799 550h3.5v5h-3.5zM1049 564h3.5v5h-3.5zM1069 452h3.5v5h-3.5zM1069 516h3.5v5h-3.5zM1159 470h3.5v5h-3.5zM1169 438h3.5v5h-3.5zM1179 470h3.5v5h-3.5zM1179 502h3.5v5h-3.5zM1179 550h3.5v5h-3.5zM1179 582h3.5v5h-3.5zM519 590h3.5v5h-3.5zM469 562h3.5v5h-3.5zM469 578h3.5v5h-3.5zM409 582h3.5v5h-3.5zM359 592h3.5v5h-3.5z"/>
+<path class="tw3" fill="#ffd9a0" style="animation-delay:-4.5s" d="M621 550h3.5v5h-3.5zM677 522h3.5v5h-3.5zM687 586h3.5v5h-3.5zM725 482h3.5v5h-3.5zM725 530h3.5v5h-3.5zM735 482h3.5v5h-3.5zM789 582h3.5v5h-3.5zM1049 452h3.5v5h-3.5zM1049 532h3.5v5h-3.5zM1059 452h3.5v5h-3.5zM1059 564h3.5v5h-3.5zM1069 500h3.5v5h-3.5zM1069 532h3.5v5h-3.5zM1069 564h3.5v5h-3.5zM1159 502h3.5v5h-3.5zM1159 534h3.5v5h-3.5zM1159 550h3.5v5h-3.5zM1169 422h3.5v5h-3.5zM1169 470h3.5v5h-3.5zM1169 518h3.5v5h-3.5zM1169 550h3.5v5h-3.5zM1179 486h3.5v5h-3.5zM1179 518h3.5v5h-3.5zM1179 566h3.5v5h-3.5zM519 574h3.5v5h-3.5zM479 594h3.5v5h-3.5z"/>
+<circle class="pulse" cx="1110" cy="339" r="3" fill="#ff5d6c"/><circle class="ring" cx="1110" cy="339" r="3" fill="none" stroke="#ff5d6c"/>
+<rect y="622" width="1200" height="8" fill="#52e8ff" opacity=".18"/>
+<use href="#arc" fill="none" stroke="#52e8ff" stroke-opacity=".5" stroke-width="1.6" class="dash"/>
+<circle r="6" fill="#50f5a8"><animateMotion dur="3.2s" repeatCount="indefinite" path="M300 78 Q 620 -22 940 78"/></circle>
+<circle r="14" fill="#50f5a8" opacity=".25"><animateMotion dur="3.2s" repeatCount="indefinite" path="M300 78 Q 620 -22 940 78"/></circle>
+<g><circle cx="300" cy="78" r="5" fill="#52e8ff"/><circle class="ring" cx="300" cy="78" r="5" fill="none" stroke="#52e8ff"/><text x="300" y="104" text-anchor="middle" class="mono" font-size="12" fill="#9cabb9" letter-spacing="2">INDIA</text></g>
+<g><circle cx="940" cy="78" r="5" fill="#50f5a8"/><circle class="ring" cx="940" cy="78" r="5" fill="none" stroke="#50f5a8" style="animation-delay:1.3s"/><text x="940" y="104" text-anchor="middle" class="mono" font-size="12" fill="#9cabb9" letter-spacing="2">DUBAI · UAE</text></g>
+<g transform="translate(1000 62)"><rect width="34" height="22" rx="3" fill="#fff"/><rect width="10" height="22" fill="#e4002b"/><rect x="10" width="24" height="7.4" fill="#00732f"/><rect x="10" y="14.6" width="24" height="7.4" fill="#000"/><rect width="34" height="22" rx="3" fill="none" stroke="#ffffff" stroke-opacity=".25"/></g>
+<svg x="36" y="14" width="104" height="114" viewBox="180 40 700 770"><defs>
+<linearGradient id="gl-sheen" gradientUnits="objectBoundingBox" x1="0" y1="0" x2="1" y2="0" gradientTransform="translate(-1.4 0)"> <stop offset="0" stop-color="#0b8f8c"/> <stop offset="0.36" stop-color="#0b8f8c"/> <stop offset="0.46" stop-color="#43e0c4"/> <stop offset="0.5" stop-color="#d9fff4"/> <stop offset="0.54" stop-color="#43e0c4"/> <stop offset="0.64" stop-color="#0b8f8c"/> <stop offset="1" stop-color="#0b8f8c"/> <animateTransform attributeName="gradientTransform" type="translate" values="-1.4 0;1.4 0;1.4 0" keyTimes="0;0.78;1" dur="2.6s" begin="1.2s" repeatCount="indefinite"/>
+</linearGradient>
+<style>
+.gl-path { stroke-dasharray: 1; stroke-dashoffset: 0; }
+.gl-p2 { animation: gl-draw .8s cubic-bezier(.65,0,.35,1) 0s both; }
+.gl-p1 { animation: gl-draw .8s cubic-bezier(.65,0,.35,1) .15s both; }
+.gl-p3 { animation: gl-draw .5s cubic-bezier(.65,0,.35,1) .4s both; }
+.gl-glow { animation: gl-breathe 4s ease-in-out 1.4s infinite; }
+.gl-node, .gl-ring { transform-box: fill-box; transform-origin: center; }
+.gl-n1 { animation: gl-pop .4s cubic-bezier(.34,1.56,.64,1) .7s both, gl-ping 4s ease-in-out 1.6s infinite; }
+.gl-n2 { animation: gl-pop .4s cubic-bezier(.34,1.56,.64,1) .8s both, gl-ping 4s ease-in-out 2.3s infinite; }
+.gl-n3 { animation: gl-pop .4s cubic-bezier(.34,1.56,.64,1) .9s both, gl-ping 4s ease-in-out 3s infinite; }
+.gl-ring { fill: none; stroke: #7dffc4; stroke-width: 7; opacity: 0; }
+.gl-r1 { animation: gl-ripple 4s ease-out 1.6s infinite; }
+.gl-r2 { animation: gl-ripple 4s ease-out 2.3s infinite; }
+.gl-r3 { animation: gl-ripple 4s ease-out 3s infinite; }
+.gl-word { animation: gl-rise .6s cubic-bezier(.22,.8,.3,1) .8s both; }
+@keyframes gl-draw { 0%   { stroke-dashoffset: 1; opacity: 0; } 2%   { stroke-dashoffset: 1; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 1; }
+}
+@keyframes gl-pop { 0%   { transform: scale(0); opacity: 0; } 100% { transform: scale(1); opacity: 1; }
+}
+@keyframes gl-rise { 0%   { transform: translateY(14px); opacity: 0; } 100% { transform: translateY(0); opacity: 1; }
+}
+@keyframes gl-ping { 0%   { transform: scale(1);    fill: #0b8f8c; } 4%   { transform: scale(1.45); fill: #7dffc4; } 14%  { transform: scale(1);    fill: #0b8f8c; } 100% { transform: scale(1); fill: #0b8f8c; }
+}
+@keyframes gl-ripple { 0%   { opacity: 0; transform: scale(1); } 1%   { opacity: 1; transform: scale(1); } 16%  { opacity: 0; transform: scale(3); } 100% { opacity: 0; transform: scale(3); }
+}
+@keyframes gl-breathe { 0%, 100% { filter: drop-shadow(0 0 0 rgba(67,224,196,0)); } 50%      { filter: drop-shadow(0 0 60px rgba(67,224,196,.55)); }
+}
+@media (prefers-reduced-motion: reduce) { .gl-path, .gl-node, .gl-word, .gl-ring, .gl-glow { animation: none !important; } .gl-ring { opacity: 0; }
+}
+</style>
+</defs>
+<g class="gl-glow">
+<g transform="matrix(1.3043 0 0 1.3394 598.3093 282.0332)">
+<path class="gl-path gl-p1" pathLength="1" style="stroke: rgb(11,143,140); stroke-width: 52; stroke-linecap: square; stroke-dashoffset: 0; stroke-linejoin: miter; stroke-miterlimit: 4; fill: none; fill-rule: nonzero; opacity: 1;" transform=" translate(-372.5, -160)" d="M 245 0 L 390 0 L 500 110 L 350 110 L 245 215 L 350 320 L 500 320 L 500 205" stroke-linecap="round" />
+</g>
+<g transform="matrix(1.3043 0 0 1.3394 529.0886 326.8545)">
+<path class="gl-path gl-p2" pathLength="1" style="stroke: rgb(11,143,140); stroke-width: 52; stroke-linecap: square; stroke-dashoffset: 0; stroke-linejoin: miter; stroke-miterlimit: 4; fill: none; fill-rule: nonzero; opacity: 1;" transform=" translate(-322.5, -182.5)" d="M 255 0 L 145 110 L 145 255 L 255 365 L 400 365 L 500 265" stroke-linecap="round" />
+</g>
+<g transform="matrix(1.3043 0 0 1.3394 604.8308 355.7059)">
+<path class="gl-path gl-p3" pathLength="1" style="stroke: rgb(11,143,140); stroke-width: 52; stroke-linecap: square; stroke-dashoffset: 0; stroke-linejoin: miter; stroke-miterlimit: 4; fill: none; fill-rule: nonzero; opacity: 1;" transform=" translate(-377.5, -215)" d="M 255 215 L 500 215" stroke-linecap="round" />
+</g>
+<g transform="matrix(1.3043 0 0 1.3394 465.9229 102.5543)">
+<rect class="gl-node gl-n3" style="stroke: none; fill: rgb(11,143,140); fill-rule: nonzero; opacity: 1;" x="-26" y="-26" rx="0" ry="0" width="52" height="52" />
+<rect class="gl-ring gl-r3" x="-26" y="-26" rx="0" ry="0" width="52" height="52" />
+</g>
+<g transform="matrix(1.3043 0 0 1.3394 791.9998 249.8912)">
+<rect class="gl-node gl-n2" style="stroke: none; fill: rgb(11,143,140); fill-rule: nonzero; opacity: 1;" x="-26" y="-26" rx="0" ry="0" width="52" height="52" />
+<rect class="gl-ring gl-r2" x="-26" y="-26" rx="0" ry="0" width="52" height="52" />
+</g>
+<g transform="matrix(1.3043 0 0 1.3394 465.9229 524.4737)">
+<rect class="gl-node gl-n1" style="stroke: none; fill: rgb(11,143,140); fill-rule: nonzero; opacity: 1;" x="-26" y="-26" rx="0" ry="0" width="52" height="52" />
+<rect class="gl-ring gl-r1" x="-26" y="-26" rx="0" ry="0" width="52" height="52" />
+</g>
+</g>
+<g transform="matrix(1.3043 0 0 1.3394 523.3107 749.0241)">
+<text class="gl-word" xml:space="preserve" font-family="Montserrat, Poppins, Arial, Helvetica, sans-serif" font-size="132" font-style="normal" font-weight="700" style="stroke: none; fill: url(#gl-sheen); fill-rule: nonzero; opacity: 1; white-space: pre;"><tspan x="-252.9893" y="41.4665">G</tspan><tspan x="-128.3154" y="41.4665">L</tspan><tspan x="-25.6846" y="41.4665">I</tspan><tspan x="32.9893" y="41.4665">M</tspan><tspan x="164.9463" y="41.4665">E</tspan></text>
+</g>
+</svg>
+<rect x="50" y="150" width="590" height="350" rx="22" fill="url(#card)" stroke="#52e8ff" stroke-opacity=".28"/>
+<rect x="50" y="150" width="590" height="350" rx="22" fill="none" stroke="#fff" stroke-opacity=".06"/>
+<circle cx="76" cy="176" r="5" fill="#ff6b6b"/><circle cx="94" cy="176" r="5" fill="#ffd166"/><circle cx="112" cy="176" r="5" fill="#50f5a8"/>
+<text x="136" y="181" class="mono" font-size="13" fill="#9cabb9">GLIME · Export Agent</text>
+<rect x="478" y="163" width="140" height="26" rx="13" fill="#50f5a8" fill-opacity=".1" stroke="#50f5a8" stroke-opacity=".4"/><circle class="pulse" cx="496" cy="176" r="4" fill="#50f5a8"/><text x="508" y="181" font-size="12" font-weight="800" fill="#50f5a8">Agent active</text>
+<path d="M50 206H640" stroke="#b8deea" stroke-opacity=".12"/>
+<text x="76" y="232" font-size="13" font-weight="800" fill="#f4fbfd">Gulf Trading LLC</text><text x="76" y="249" font-size="11" fill="#6f818c">Dubai, UAE · speaks Arabic</text>
+<g class="m1"><rect x="76" y="262" width="360" height="66" rx="14" fill="#13293a" stroke="#52e8ff" stroke-opacity=".2"/><text class="ar" x="422" y="289" text-anchor="start" direction="rtl" font-size="19" fill="#f4fbfd">مرحباً، ما هو الحد الأدنى للطلب؟</text><text x="92" y="314" font-size="13" fill="#9cabb9"><tspan fill="#52e8ff" font-weight="800">English · </tspan>Hello, what is the minimum order?</text></g>
+<g class="ty"><rect x="440" y="344" width="84" height="34" rx="17" fill="#0e2c28" stroke="#50f5a8" stroke-opacity=".35"/><circle class="d" cx="466" cy="361" r="3.4" fill="#50f5a8"/><circle class="d d2" cx="482" cy="361" r="3.4" fill="#50f5a8"/><circle class="d d3" cx="498" cy="361" r="3.4" fill="#50f5a8"/></g>
+<g class="m2"><rect x="214" y="340" width="400" height="76" rx="14" fill="#0e2c28" stroke="#50f5a8" stroke-opacity=".4"/><text class="ar" x="598" y="368" text-anchor="start" direction="rtl" font-size="17" fill="#f4fbfd">أنا المساعد الذكي لشركتنا. الحد الأدنى ٥٠٠ كجم.</text><text x="230" y="397" font-size="13" fill="#9cabb9"><tspan fill="#50f5a8" font-weight="800">English · </tspan>AI assistant here. Minimum is 500 kg.</text></g>
+<g class="m3"><rect x="76" y="430" width="538" height="48" rx="12" fill="#2a2108" stroke="#ffd166" stroke-opacity=".5"/><text x="94" y="451" font-size="12" font-weight="800" fill="#ffd166" letter-spacing="1">NEEDS YOU</text><text x="94" y="468" font-size="13" fill="#f0e3b8">Asked for 8% extra. Your limit is 3%, so nothing was sent.</text></g>
+<text x="690" y="212" class="mono" font-size="14" fill="#52e8ff" letter-spacing="3">EXPORT AGENT</text>
+<text x="688" y="268" font-size="46" font-weight="800" fill="url(#gW)" letter-spacing="-1.5">Talks to Dubai.</text>
+<text x="688" y="324" font-size="46" font-weight="800" fill="url(#gT)" letter-spacing="-1.5">You read it in yours.</text>
+<text x="690" y="362" font-size="18" fill="#c0cdd6">Your business. Their language.</text>
+<rect x="690" y="382" width="150" height="38" rx="19" fill="#0a1f1b" stroke="#50f5a8" stroke-opacity=".5"/><text x="765" y="406" text-anchor="middle" font-size="14" font-weight="800" fill="#50f5a8">glime.online</text>
+</svg>

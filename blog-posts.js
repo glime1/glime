@@ -37,7 +37,7 @@ window.GLIME_POSTS = [
     date: "2026-11-30",
     tag: "Export",
     summary: "A small Indian business can talk to overseas distributors in their own language while reading everything in its own. How the Export Agent works, and where it always stops.",
-    image: "",
+    image: "glime-library/blog-export-agent-cover.svg",
     minutes: 5
   }
 ];
