@@ -7,14 +7,16 @@
    Data (existing backend, nothing new created):
    - client_channel_limits  (one row per client + channel)
        daily_message_limit, daily_ai_token_budget, monthly_ai_token_budget,
-       minimum_message_delay_seconds, budget_exhaustion_behavior,
-       limit_exhaustion_behavior
+       minimum_message_delay_seconds, max_ai_replies_per_person_per_day,
+       budget_exhaustion_behavior, limit_exhaustion_behavior
    - client_control_settings (one row per client)
        emergency_stop_enabled
 
    Rules:
    - Limits are per DAY or per MONTH only. There is no hourly limit.
-   - A value of 0 in the database means "no limit".
+   - A value of 0 in the database means "no limit" (this is also the default).
+   - max_ai_replies_per_person_per_day is enforced in the database function
+     evaluate_client_ai_generation_policy (WhatsApp + Instagram).
    ========================================================= */
 (function(){
 'use strict';
@@ -32,13 +34,24 @@ const CHANNELS = [
 
 const LIMIT_COLUMNS =
   'client_id,channel,daily_message_limit,daily_ai_token_budget,monthly_ai_token_budget,' +
-  'minimum_message_delay_seconds,budget_exhaustion_behavior,limit_exhaustion_behavior';
+  'minimum_message_delay_seconds,max_ai_replies_per_person_per_day,' +
+  'budget_exhaustion_behavior,limit_exhaustion_behavior';
 
 const RANGE = {
-  daily_message_limit:           {min:1,    max:100000,    label:'Daily message limit'},
-  daily_ai_token_budget:         {min:1000, max:100000000, label:'Daily AI token budget'},
-  monthly_ai_token_budget:       {min:1000, max:1000000000, label:'Monthly AI token budget'},
-  minimum_message_delay_seconds: {min:1,    max:300,       label:'Gap between automated messages'}
+  daily_message_limit:               {min:1,    max:100000,    label:'Daily message limit'},
+  max_ai_replies_per_person_per_day: {min:1,    max:100000,    label:'AI replies per person per day'},
+  daily_ai_token_budget:             {min:1000, max:100000000, label:'Daily AI token budget'},
+  monthly_ai_token_budget:           {min:1000, max:1000000000, label:'Monthly AI token budget'},
+  minimum_message_delay_seconds:     {min:1,    max:300,       label:'Gap between automated messages'}
+};
+
+/* Value filled in when the client switches a limit ON (every limit is OFF = unlimited by default). */
+const ON_DEFAULTS = {
+  daily_message_limit: 200,
+  max_ai_replies_per_person_per_day: 30,
+  daily_ai_token_budget: 50000,
+  monthly_ai_token_budget: 50000,
+  minimum_message_delay_seconds: 30
 };
 
 /* Rough planning aid only, shown as "approx." in the UI. */
@@ -133,6 +146,12 @@ function channelCard(esc, ch, row){
         title:'Maximum messages per day',
         help:'Total messages GLIME may send on this channel in one day.',
         unit:'per day'
+      })}
+
+      ${numberRow(esc, ch.key, 'max_ai_replies_per_person_per_day', row.max_ai_replies_per_person_per_day, {
+        title:'Maximum AI replies per person per day',
+        help:'How many replies the AI may send to one single person in a day. Stops endless chats, for example two AI agents talking to each other, and saves tokens. Resets every day.',
+        unit:'per person'
       })}
 
       ${numberRow(esc, ch.key, 'daily_ai_token_budget', row.daily_ai_token_budget, {
@@ -278,7 +297,7 @@ S.register({
         const input = card.querySelector(`[data-gau-num][data-field="${sw.dataset.field}"]`);
         input.disabled = !sw.checked;
         if(sw.checked){
-          if(!input.value) input.value = String(RANGE[sw.dataset.field].min === 1 ? (sw.dataset.field === 'daily_message_limit' ? 200 : 30) : 50000);
+          if(!input.value) input.value = String(ON_DEFAULTS[sw.dataset.field] || 50000);
           input.focus();
         }else{
           input.value = '';
@@ -309,6 +328,7 @@ S.register({
 
         const payload = {
           daily_message_limit: values.daily_message_limit,
+          max_ai_replies_per_person_per_day: values.max_ai_replies_per_person_per_day,
           daily_ai_token_budget: values.daily_ai_token_budget,
           monthly_ai_token_budget: values.monthly_ai_token_budget,
           minimum_message_delay_seconds: values.minimum_message_delay_seconds,
