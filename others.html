@@ -4,6 +4,16 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Others | GLIME</title>
+<script>
+/* YouTube and X connect moved to Creator > Accounts (creator.html#social).
+   An old OAuth return that still lands here is forwarded there. */
+(function(){
+  var s = location.search || '';
+  if (/[?&](youtube|x)_(connected|error|channel|username)=/.test(s)) {
+    location.replace('creator.html' + s + '#social');
+  }
+})();
+</script>
 <link rel="icon" type="image/svg+xml" href="glime_logo_clean.svg">
 <link rel="stylesheet" href="glime-app-shell.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -139,9 +149,7 @@ const OTHERS_ADDONS = [
   'others-website-addon.js',
   'others-upi-addon.js',
   'others-export-addon.js',
-  'others-export-agent-addon.js',
-  'others-x-addon.js',
-  'others-youtube-addon.js'
+  'others-export-agent-addon.js'
 ];
 
 const sb = supabase.createClient(
