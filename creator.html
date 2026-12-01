@@ -328,6 +328,11 @@ input:focus,select:focus,textarea:focus{border-color:rgba(0,240,255,.6)}
         </ul>
       </section>
     </section>
+
+    <!-- ACCOUNTS (YouTube, X) -->
+    <section class="pane" data-pane="social" role="tabpanel">
+      <div id="socialMount"></div>
+    </section>
   </div>
 </main>
 
@@ -372,6 +377,7 @@ input:focus,select:focus,textarea:focus{border-color:rgba(0,240,255,.6)}
 </div>
 <div class="toast" id="toast" role="status"></div>
 
+<script src="creator-social-addon.js"></script>
 <script>
 const SUPABASE_URL='https://ufoulgbiqgjriwapuopc.supabase.co';
 const SUPABASE_KEY='sb_publishable_BRqfs9ElsX5mPJgrIxdFrQ_884V2SwA';
@@ -409,7 +415,8 @@ const IC={
   plus:svg('<path d="M12 5v14M5 12h14"/>'),
   search:svg('<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>'),
   down:svg('<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>'),
-  trend:svg('<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>')
+  trend:svg('<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>'),
+  plug:svg('<path d="M9 7V3M15 7V3M6 7h12v4a6 6 0 0 1-12 0z"/><path d="M12 17v4"/>')
 };
 
 const state={ctx:null,data:null,ed:null,busyUploads:0,tab:'overview',q:''};
@@ -483,7 +490,7 @@ function copy(text,msg){(navigator.clipboard?navigator.clipboard.writeText(text)
 /* ------------------------------------------------------------------
    Tabs
 ------------------------------------------------------------------- */
-const TABS=[['overview','Overview','home'],['courses','Courses','book'],['students','Students','users'],['earnings','Earnings','coin'],['sell','Sell','share']];
+const TABS=[['overview','Overview','home'],['courses','Courses','book'],['students','Students','users'],['earnings','Earnings','coin'],['sell','Sell','share'],['social','Accounts','plug']];
 function paintTabs(){
   const d=state.data;
   const count={courses:d.courses.length,students:d.buyers.length};
@@ -604,7 +611,7 @@ function renderStudents(){
 function csv(){
   const rows=[['Name','Mobile','Course','Paid (INR)','Date','Access till','Channel']].concat(state.data.buyers.map(b=>[b.name,b.phone,b.course,b.amount,fmtDate(b.at),b.until?fmtDate(b.until):'Lifetime',b.channel]));
   const txt=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+txt],{type:'text/csv'}));a.download='students.csv';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\uFEFF'+txt],{type:'text/csv'}));a.download='students.csv';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);
 }
 
 function renderEarnings(){
@@ -869,6 +876,8 @@ async function init(){
     state.data=await API.overview();
     $('loading').classList.add('hide');$('app').classList.remove('hide');
     render();
+    /* Accounts tab (YouTube, X): built by creator-social-addon.js, mounted once. */
+    if(window.GLIME_CREATOR_SOCIAL)window.GLIME_CREATOR_SOCIAL.mount($('socialMount'),{sb:sb,toast:toast});
   }catch(e){
     console.error('[GLIME] creator load failed',e);
     $('loading').textContent='Could not load your creator page. Please refresh.';
