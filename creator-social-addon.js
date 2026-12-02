@@ -8,7 +8,7 @@
      Each provider uses three backend pieces (see YOUTUBE_X_CREATOR_BACKEND_SPEC.md):
        - status RPC       -> returns { connected, ... }  (never exposes tokens)
        - start function   -> returns { url } to send the browser to the provider's consent page
-       - disconnect func  -> removes the saved tokens
+       - disconnect func  -> removes the saved tokens (optional disconnectBody is sent as the request body)
      The provider's callback function brings the browser back to creator.html#social with ?<key>_connected=1 or ?<key>_error=...
      This page is only reachable for approved creators (creator.html checks it, and the backend must check it again).
 
@@ -36,8 +36,10 @@
       logoBg: '#1877f2',
       logo: '<span style="font-weight:800;font-size:1.25rem;color:#fff;line-height:1">f</span>',
       rpc: 'get_my_facebook_connection',
+      /* One backend function serves Facebook start, callback, webhook and disconnect (the project is at its function limit). */
       start: 'facebook-oauth-start',
-      disconnect: 'facebook-disconnect',
+      disconnect: 'facebook-oauth-start',
+      disconnectBody: { action: 'disconnect' },
       keys: { ok: 'facebook_connected', err: 'facebook_error', name: 'facebook_page' },
       intro: 'Sign in with Facebook and choose the Page or Pages GLIME may manage. You will be sent back here after approving.',
       bullets: ['GLIME reads comments on your Page posts', 'GLIME AI replies on your behalf'],
@@ -209,7 +211,7 @@
       off.disabled = true;
       say('Disconnecting\u2026');
       try {
-        var r = await sb.functions.invoke(p.disconnect, { body: {} });
+        var r = await sb.functions.invoke(p.disconnect, { body: p.disconnectBody || {} });
         if (r.error) {
           var status = r.error.context && r.error.context.status;
           if (status === 404) {
