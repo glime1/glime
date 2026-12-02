@@ -3,14 +3,16 @@
   if (window.GLIME_CREATOR_SOCIAL) return;
 
   /* Creator > Accounts tab: connect / disconnect the creator's own social accounts.
-     Providers today: YouTube and X (Twitter). LinkedIn can be added later by adding one more entry to PROVIDERS.
+     Providers today: YouTube and Facebook Page. LinkedIn (or any other platform) can be added later by adding one more entry to PROVIDERS.
 
      Each provider uses three backend pieces (see YOUTUBE_X_CREATOR_BACKEND_SPEC.md):
        - status RPC       -> returns { connected, ... }  (never exposes tokens)
        - start function   -> returns { url } to send the browser to the provider's consent page
        - disconnect func  -> removes the saved tokens
      The provider's callback function brings the browser back to creator.html#social with ?<key>_connected=1 or ?<key>_error=...
-     This page is only reachable for approved creators (creator.html checks it, and the backend must check it again). */
+     This page is only reachable for approved creators (creator.html checks it, and the backend must check it again).
+
+     If a provider's status RPC does not exist yet (PostgREST error PGRST202), its card shows "Coming soon" instead of an error. */
 
   var PROVIDERS = [
     {
@@ -29,18 +31,23 @@
       }
     },
     {
-      id: 'x',
-      name: 'X (Twitter)',
-      logoBg: '#000',
-      logo: '<span style="font-weight:900;font-size:1rem;color:#fff">X</span>',
-      rpc: 'get_my_x_connection',
-      start: 'x-oauth-start',
-      disconnect: 'x-disconnect',
-      keys: { ok: 'x_connected', err: 'x_error', name: 'x_username' },
-      intro: 'Sign in to X and allow GLIME. You will be sent back here after approving.',
-      bullets: ['GLIME reads comments on your posts', 'GLIME AI replies on your behalf'],
+      id: 'facebook',
+      name: 'Facebook Page',
+      logoBg: '#1877f2',
+      logo: '<span style="font-weight:800;font-size:1.25rem;color:#fff;line-height:1">f</span>',
+      rpc: 'get_my_facebook_connection',
+      start: 'facebook-oauth-start',
+      disconnect: 'facebook-disconnect',
+      keys: { ok: 'facebook_connected', err: 'facebook_error', name: 'facebook_page' },
+      intro: 'Sign in with Facebook and choose the Page or Pages GLIME may manage. You will be sent back here after approving.',
+      bullets: ['GLIME reads comments on your Page posts', 'GLIME AI replies on your behalf'],
       account: function (s) {
-        return 'Connected as @' + (s.username || 'your X account') + '.';
+        var names = [];
+        if (Array.isArray(s.pages)) {
+          names = s.pages.map(function (p) { return p && p.name; }).filter(Boolean);
+        }
+        if (!names.length && s.page_name) names = [s.page_name];
+        return names.length ? 'Connected to ' + names.join(', ') + '.' : 'Connected to your Facebook Page.';
       }
     }
   ];
@@ -107,7 +114,7 @@
     return '<section class="card" data-soc="' + p.id + '">' +
       '<div class="soc-head">' +
         '<div class="soc-name"><span class="soc-logo" style="background:' + p.logoBg + '">' + p.logo + '</span><span>' + esc(p.name) + '</span></div>' +
-        '<span class="pill" data-soc-badge>Checking…</span>' +
+        '<span class="pill" data-soc-badge>Checking\u2026</span>' +
       '</div>' +
       '<p class="soc-info" data-soc-info>' + esc(p.intro) + '</p>' +
       '<ul class="soc-list">' + p.bullets.map(function (b) { return '<li>' + esc(b) + '</li>'; }).join('') + '</ul>' +
@@ -151,6 +158,14 @@
       }
     }
 
+    function comingSoon() {
+      badge.textContent = 'Coming soon';
+      badge.className = 'pill';
+      info.textContent = p.name + ' connection is being set up and will be available soon.';
+      btn.disabled = true;
+      off.classList.add('hide');
+    }
+
     async function refresh() {
       try {
         var r = await sb.rpc(p.rpc);
@@ -163,6 +178,10 @@
         }
         draw(r.data);
       } catch (e) {
+        if (e && (e.code === 'PGRST202' || /could not find the function/i.test(String(e.message || '')))) {
+          comingSoon();
+          return;
+        }
         console.error(p.name + ' status error:', e);
         badge.textContent = 'Unknown';
         say('Could not check the ' + p.name + ' connection status.', true);
@@ -171,7 +190,7 @@
 
     btn.onclick = async function () {
       btn.disabled = true;
-      say('Opening ' + p.name + '…');
+      say('Opening ' + p.name + '\u2026');
       try {
         var r = await sb.functions.invoke(p.start, { body: {} });
         if (r.error) throw r.error;
@@ -188,7 +207,7 @@
     off.onclick = async function () {
       if (!window.confirm('Disconnect ' + p.name + '? GLIME AI will stop replying to comments there.')) return;
       off.disabled = true;
-      say('Disconnecting…');
+      say('Disconnecting\u2026');
       try {
         var r = await sb.functions.invoke(p.disconnect, { body: {} });
         if (r.error) {
