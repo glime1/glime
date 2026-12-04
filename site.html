@@ -16,6 +16,7 @@ h1{font-size:1.4rem;margin:0 0 8px}p{color:#8fa3b8;margin:0 0 18px}a{display:inl
 <script src="glime-site-render.js?v=20261119"></script>
 <script src="glime-site-extras.js?v=20261125"></script>
 <script src="glime-site-cards.js?v=20261126"></script>
+<script src="glime-site-legal.js?v=20261204"></script>
 <script>
 (function () {
   var GS = window.GlimeSite;
@@ -32,7 +33,7 @@ h1{font-size:1.4rem;margin:0 0 8px}p{color:#8fa3b8;margin:0 0 18px}a{display:inl
   Promise.all([call('website_public_get', { p_slug: slug }), call('website_looks_get', {}).catch(function () { return null; })]).then(function (rs) {
     var x = rs[0]; if (rs[1] && rs[1].ok) GS.setLooks(rs[1].j);
     if (!x.ok || !x.j || !x.j.config) { nf('This site is not available right now'); return; }
-    var html = GS.buildDocument(x.j.config, { offers: x.j.offers || [], slug: x.j.slug || slug }, {});
+    var html = GS.buildDocument(x.j.config, { offers: x.j.offers || [], slug: x.j.slug || slug }, { page: new URLSearchParams(location.search).get('page') || '' });
     document.open(); document.write(html); document.close();
   }).catch(function () { nf('Network problem - please try again'); });
 })();
