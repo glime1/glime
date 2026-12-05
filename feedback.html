@@ -270,7 +270,7 @@ html[data-theme="light"] .rv-go{color:#047857 !important}
   <section class="reviews" id="reviewBox" aria-labelledby="rvHeading" hidden>
     <div class="rv-stars" aria-hidden="true" id="rvStars"></div>
     <h2 id="rvHeading">Your review means a lot to us</h2>
-    <p>Enjoying GLIME? A short public review takes about a minute, and it makes a real difference.</p>
+    <p>Used GLIME? Share your honest experience. It takes just a few minutes, and your feedback, good or bad, helps us improve and helps other business owners decide.</p>
     <ul class="rv-why">
       <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Helps other business owners trust GLIME before they sign up</span></li>
       <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>Shows our team what you love and what we should improve</span></li>
@@ -318,7 +318,8 @@ html[data-theme="light"] .rv-go{color:#047857 !important}
   var LOGO_TRUSTPILOT = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" fill="#00b67a"/><path fill="#fff" d="M12 3.6l2.15 5.55 5.95.35-4.6 3.8 1.5 5.75L12 15.9l-5 3.15 1.5-5.75-4.6-3.8 5.95-.35z"/></svg>';
   var REVIEW_SITES = [
     { name: 'Google', note: 'Helps new customers find and trust GLIME on Google', url: 'https://maps.app.goo.gl/ymTQoQWtNw8w37x16', logo: LOGO_GOOGLE },
-    { name: 'Trustpilot', note: 'Helps buyers check GLIME before they decide', url: 'https://www.trustpilot.com/review/glime.online', logo: LOGO_TRUSTPILOT, fill: true }
+    { name: 'Trustpilot', note: 'Helps buyers check GLIME before they decide', url: 'https://www.trustpilot.com/review/glime.online', logo: LOGO_TRUSTPILOT, fill: true },
+    { name: 'G2', note: 'Helps software buyers compare GLIME', url: 'https://www.g2.com/contributor/glime-reviews-d8894170-25c0-4685-bd74-ec7ad53a55ad' }
   ];
   var TYPES = [
     { key: 'bug', label: 'Problem', hint: 'What happened, and what did you expect to happen?' },
@@ -359,7 +360,7 @@ html[data-theme="light"] .rv-go{color:#047857 !important}
     return location.href.split('#')[0].split('?')[0].slice(0, 500);
   }
 
-  function payload(message) {
+ function payload(message) {
     var theme = '';
     try { theme = document.documentElement.getAttribute('data-theme') || ''; } catch (e) { /* ignore */ }
     return {
@@ -505,7 +506,7 @@ html[data-theme="light"] .rv-go{color:#047857 !important}
     try { $('fbMsg').focus(); } catch (e) { /* ignore */ }
   }
 
-  function submit() {
+ function submit() {
     if (st.sending) return;
     var message = $('fbMsg').value.trim();
     if (message.length < FB.MIN) {
