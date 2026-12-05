@@ -1,0 +1,23 @@
+/* Orders page — Follow-up connection card + light-theme fix for the sticky action bar */
+.fu-card .fu-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px dashed var(--line2)}
+.fu-card .fu-row:last-of-type{border-bottom:0}
+.fu-card .fu-row b{display:block;font-size:.8rem}
+.fu-card .fu-row small{display:block;font-size:.68rem;margin-top:2px;opacity:.8}
+.fu-card .fu-st{font-size:.68rem;font-weight:700;padding:4px 10px;border-radius:999px;border:1px solid var(--line);white-space:nowrap}
+.fu-card .fu-st.ok{background:rgba(0,168,96,.3);border-color:rgba(0,255,136,.5)}
+.fu-card .fu-st.bad{background:rgba(198,45,63,.3);border-color:rgba(255,110,125,.6)}
+.fu-card .fu-st.wait{background:rgba(217,142,0,.3);border-color:rgba(255,196,64,.55)}
+.fu-card .fu-empty{font-size:.76rem;line-height:1.6;opacity:.85}
+.fu-card .link-row{margin-top:12px}
+
+/* Light theme: the mobile action bar stayed dark with unreadable buttons */
+html[data-theme="light"] .actionbar{background:#ffffff!important;border-top:1px solid #d1d5db!important;box-shadow:0 -6px 18px rgba(0,0,0,.08)}
+html[data-theme="light"] .actionbar .btn{background:#f3f4f6!important;border:1px solid #d1d5db!important;color:#111827!important}
+html[data-theme="light"] .actionbar .btn span,
+html[data-theme="light"] .actionbar .btn b{color:inherit!important}
+html[data-theme="light"] .actionbar .btn.primary{background:linear-gradient(135deg,#00a860,#0089a8)!important;border-color:rgba(0,168,96,.6)!important;color:#fff!important}
+html[data-theme="light"] .actionbar .btn.danger{background:#c62d3f!important;border-color:#c62d3f!important;color:#fff!important}
+html[data-theme="light"] .actionbar .btn:disabled{opacity:.55}
+@media(min-width:901px){
+  html[data-theme="light"] .actionbar{background:linear-gradient(180deg,rgba(255,255,255,0),#ffffff 28%)!important;border-top:0!important;box-shadow:none}
+}
