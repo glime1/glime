@@ -7,7 +7,7 @@
 <link rel="icon" type="image/svg+xml" href="glime_logo_clean.svg">
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<link rel="stylesheet" href="inbox.css?v=3">
+<link rel="stylesheet" href="inbox.css?v=4">
 <link rel="stylesheet" href="glime-app-shell.css">
 <script src="glime-app-shell.js" defer></script>
 </head>
@@ -20,58 +20,64 @@
 <main class="ib-main" data-gas-content>
   <header class="ib-header">
     <div class="ib-title">
-      <h1>Shared Inbox</h1>
-      <p>WhatsApp and Instagram side by side, with who answered each message.</p>
+      <h1>Inbox</h1>
+      <p>Every customer in one place. WhatsApp and Instagram chats are joined into a single contact.</p>
     </div>
     <div class="ib-tools">
-      <input id="searchInput" class="ib-search" type="search" placeholder="Search name, phone, message…" aria-label="Search conversations" autocomplete="off">
+      <input id="searchInput" class="ib-search" type="search" placeholder="Search name, phone, @instagram, email…" aria-label="Search contacts" autocomplete="off">
       <button id="refreshBtn" class="ib-btn" type="button">↻ Refresh</button>
     </div>
   </header>
 
   <div id="ibError" class="ib-error hidden" role="alert"></div>
 
-  <div class="ib-layout" id="layout">
-
-    <!-- WhatsApp -->
-    <section class="ib-pane" data-ch="whatsapp" aria-label="WhatsApp conversations">
-      <header class="ib-pane-head">
-        <i class="ib-chdot ch-whatsapp" aria-hidden="true"></i>
-        <h2>WhatsApp</h2>
-        <span class="ib-count" data-role="count">0</span>
-        <span class="ib-need" data-role="need"></span>
-      </header>
-      <div class="ib-pane-body">
-        <div class="ib-plist" data-role="list"></div>
-        <div class="ib-pchat" data-role="chat">
-          <div class="ib-chat-head" data-role="head"></div>
-          <div class="ib-thread" data-role="thread" aria-live="polite"></div>
-          <div class="ib-readonly">View only. Replies are sent by your GLIME AI agents.</div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Instagram -->
-    <section class="ib-pane" data-ch="instagram" aria-label="Instagram conversations">
-      <header class="ib-pane-head">
-        <i class="ib-chdot ch-instagram" aria-hidden="true"></i>
-        <h2>Instagram</h2>
-        <span class="ib-count" data-role="count">0</span>
-        <span class="ib-need" data-role="need"></span>
-      </header>
-      <div class="ib-pane-body">
-        <div class="ib-plist" data-role="list"></div>
-        <div class="ib-pchat" data-role="chat">
-          <div class="ib-chat-head" data-role="head"></div>
-          <div class="ib-thread" data-role="thread" aria-live="polite"></div>
-          <div class="ib-readonly">View only. Replies are sent by your GLIME AI agents.</div>
-        </div>
-      </div>
-    </section>
-
+  <div class="ib-bar">
+    <div class="ib-chips" id="filterChips" role="group" aria-label="Filter contacts">
+      <button type="button" class="ib-chip on" data-filter="all">All</button>
+      <button type="button" class="ib-chip" data-filter="reply">Need reply</button>
+      <button type="button" class="ib-chip" data-filter="whatsapp">WhatsApp</button>
+      <button type="button" class="ib-chip" data-filter="instagram">Instagram</button>
+      <button type="button" class="ib-chip" data-filter="both">Both</button>
+    </div>
+    <div class="ib-bar-right">
+      <span class="ib-total" id="contactCount">0 Contacts</span>
+      <span class="ib-need" id="needCount"></span>
+      <select id="sortSelect" class="ib-select" aria-label="Sort contacts">
+        <option value="recent">Latest message</option>
+        <option value="name">Name A–Z</option>
+      </select>
+    </div>
   </div>
+
+  <section class="ib-table" aria-label="Contacts">
+    <div class="ib-thead" aria-hidden="true">
+      <div>Contact name</div>
+      <div>Phone</div>
+      <div>Instagram</div>
+      <div>Email</div>
+      <div>Address</div>
+      <div>Status</div>
+      <div>Last message</div>
+    </div>
+    <div class="ib-tscroll" id="tableScroll">
+      <div id="tableBody" role="list"></div>
+      <div class="ib-more-wrap">
+        <button id="showMore" class="ib-btn hidden" type="button">Show more</button>
+      </div>
+    </div>
+  </section>
 </main>
 
-<script src="inbox.js?v=3"></script>
+<div class="ib-backdrop" id="backdrop"></div>
+<aside class="ib-drawer" id="drawer" aria-label="Contact details">
+  <div class="ib-drawer-head" id="drawerHead"></div>
+  <div class="ib-ctls hidden" id="drawerCtl"></div>
+  <div class="ib-profile" id="drawerProfile"></div>
+  <div class="ib-tabs hidden" id="drawerTabs"></div>
+  <div class="ib-thread" id="drawerThread" aria-live="polite"></div>
+  <div class="ib-readonly">View only. Replies are sent by your GLIME AI agents.</div>
+</aside>
+
+<script src="inbox.js?v=4"></script>
 </body>
 </html>
