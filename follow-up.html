@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="hi">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="description" content="GLIME Follow-up Specialist: आज का काम, WhatsApp टेम्पलेट एक क्लिक में Meta को भेजें, और Shiprocket डिलीवरी अपडेट अपने आप।">
+<meta name="description" content="GLIME Follow-up Specialist: today's follow-ups, one-click WhatsApp templates for Meta approval, and automatic Shiprocket delivery updates.">
 <meta name="theme-color" content="#05090d">
 <title>Follow-up Specialist | GLIME</title>
 <link rel="icon" type="image/svg+xml" href="glime_logo_clean.svg">
@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="follow-up.css?v=20261012-1">
-<link rel="stylesheet" href="follow-up-lite.css?v=20261205-1">
+<link rel="stylesheet" href="follow-up-lite.css?v=20261205-2">
 <link rel="stylesheet" href="glime-theme.css?v=1">
 <script src="glime-theme.js?v=1"></script>
 </head>
@@ -46,7 +46,7 @@
 <symbol id="i-followup" viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 13.5-5.8L20 8.5M20 4v4.5h-4.5M20 12a8 8 0 0 1-13.5 5.8L4 15.5M4 20v-4.5h4.5"/></symbol>
 </defs></svg>
 
-<div id="boot" class="boot"><img src="glime_logo_clean.svg" alt="GLIME"><div class="boot-spin"></div><span>Follow-up Specialist खुल रहा है…</span></div>
+<div id="boot" class="boot"><img src="glime_logo_clean.svg" alt="GLIME"><div class="boot-spin"></div><span>Opening Follow-up Specialist…</span></div>
 
 <div class="shell" id="shell">
   <div class="scrim" id="scrim"></div>
@@ -83,7 +83,7 @@
   <div class="main">
     <header class="topbar">
       <button class="icon-btn burger" id="burger" type="button" aria-label="Open menu"><svg class="ni"><use href="#i-menu"/></svg></button>
-      <div class="lite-title"><b>Follow-up Specialist</b><small>सब कुछ अपने आप</small></div>
+      <div class="lite-title"><b>Follow-up Specialist</b><small>Everything on autopilot</small></div>
       <span style="flex:1"></span>
       <span data-gtheme-slot="top"></span>
       <button class="avatar-btn" id="meBtn" type="button" aria-label="Account"><span id="meAv">G</span></button>
@@ -97,74 +97,74 @@
             <div class="hero-ic"><svg class="ni"><use href="#i-bubble"/></svg></div>
             <div>
               <h1>Follow-up Specialist <span class="badge-ai">AI</span></h1>
-              <p>आज किसे मैसेज करना है, कौन सा टेम्पलेट Meta से पास हुआ, और डिलीवरी अपडेट — सब एक जगह।</p>
+              <p>Who to follow up today, which templates Meta approved, and delivery updates — all in one place.</p>
             </div>
           </div>
           <div class="engine" id="engine">
             <div class="engine-bot"><svg class="ni"><use href="#i-bot"/></svg></div>
             <div class="engine-tx">
-              <div class="engine-top"><b>AI Follow-up</b><span class="state" id="engState">देख रहे हैं…</span></div>
-              <small>चालू करने पर AI ज़रूरत वाले लीड के लिए फॉलो-अप मैसेज तैयार करता है।</small>
+              <div class="engine-top"><b>AI Follow-up</b><span class="state" id="engState">Checking…</span></div>
+              <small>When on, AI prepares follow-up messages for leads that need one.</small>
             </div>
-            <label class="switch" title="AI Follow-up चालू / बंद"><input id="engToggle" type="checkbox" aria-label="AI Follow-up"><span class="slider"></span></label>
+            <label class="switch" title="AI Follow-up on / off"><input id="engToggle" type="checkbox" aria-label="AI Follow-up"><span class="slider"></span></label>
           </div>
         </section>
 
         <div id="pageMsg" class="page-msg" hidden></div>
 
-        <section class="lite-kpis" aria-label="सारांश">
-          <article class="kpi"><div class="kpi-ic o"><svg class="ni"><use href="#i-clock"/></svg></div><div><small>आज करने हैं</small><b id="kDue">0</b></div></article>
-          <article class="kpi"><div class="kpi-ic c"><svg class="ni"><use href="#i-send"/></svg></div><div><small>Approval बाकी</small><b id="kDraft">0</b></div></article>
-          <article class="kpi"><div class="kpi-ic g"><svg class="ni"><use href="#i-mail"/></svg></div><div><small>Meta से पास टेम्पलेट</small><b id="kApproved">0</b></div></article>
+        <section class="lite-kpis" aria-label="Summary">
+          <article class="kpi"><div class="kpi-ic o"><svg class="ni"><use href="#i-clock"/></svg></div><div><small>Due today</small><b id="kDue">0</b></div></article>
+          <article class="kpi"><div class="kpi-ic c"><svg class="ni"><use href="#i-send"/></svg></div><div><small>Awaiting approval</small><b id="kDraft">0</b></div></article>
+          <article class="kpi"><div class="kpi-ic g"><svg class="ni"><use href="#i-mail"/></svg></div><div><small>Approved templates</small><b id="kApproved">0</b></div></article>
         </section>
 
         <nav class="tabs" id="tabs" role="tablist" aria-label="Follow-up sections">
-          <button class="tab active" role="tab" data-tab="today" aria-selected="true"><svg class="ni"><use href="#i-check"/></svg><span>आज का काम</span><em id="tabTodayN" class="count hidden">0</em></button>
-          <button class="tab" role="tab" data-tab="templates" aria-selected="false"><svg class="ni"><use href="#i-mail"/></svg><span>टेम्पलेट</span></button>
-          <button class="tab" role="tab" data-tab="delivery" aria-selected="false"><svg class="ni"><use href="#i-truck"/></svg><span>डिलीवरी अपडेट</span></button>
+          <button class="tab active" role="tab" data-tab="today" aria-selected="true"><svg class="ni"><use href="#i-check"/></svg><span>Today</span><em id="tabTodayN" class="count hidden">0</em></button>
+          <button class="tab" role="tab" data-tab="templates" aria-selected="false"><svg class="ni"><use href="#i-mail"/></svg><span>Templates</span></button>
+          <button class="tab" role="tab" data-tab="delivery" aria-selected="false"><svg class="ni"><use href="#i-truck"/></svg><span>Delivery updates</span></button>
         </nav>
 
-        <!-- आज का काम -->
+        <!-- Today -->
         <section class="pane" id="pane-today" role="tabpanel">
           <article class="card">
-            <header class="card-h"><div class="h-ic"><svg class="ni"><use href="#i-send"/></svg></div><div><h2>Approval के लिए तैयार मैसेज</h2><small>देखें, ज़रूरत हो तो बदलें, फिर भेजें</small></div></header>
+            <header class="card-h"><div class="h-ic"><svg class="ni"><use href="#i-send"/></svg></div><div><h2>Messages ready for approval</h2><small>Review, edit if needed, then send</small></div></header>
             <div id="draftList" class="stack"></div>
           </article>
           <article class="card" style="margin-top:14px">
-            <header class="card-h"><div class="h-ic"><svg class="ni"><use href="#i-clock"/></svg></div><div><h2>आज इनसे बात करनी है</h2><small>जिनका फॉलो-अप समय हो गया</small></div></header>
+            <header class="card-h"><div class="h-ic"><svg class="ni"><use href="#i-clock"/></svg></div><div><h2>Follow up with these today</h2><small>Follow-up time has come</small></div></header>
             <div id="dueList" class="stack"></div>
           </article>
           <article class="card" style="margin-top:14px">
-            <header class="card-h"><div class="h-ic"><svg class="ni"><use href="#i-gear"/></svg></div><div><h2>भेजने का तरीका</h2><small>मैसेज कैसे जाएँ</small></div></header>
+            <header class="card-h"><div class="h-ic"><svg class="ni"><use href="#i-gear"/></svg></div><div><h2>How messages are sent</h2><small>Choose how follow-ups go out</small></div></header>
             <div class="seg" id="modeSeg">
-              <label><input type="radio" name="sendingMode" value="manual_approval"><span><b>मैं देखकर भेजूँगा</b><small>हर मैसेज आपकी मंज़ूरी के बाद ही जाएगा</small></span></label>
-              <label><input type="radio" name="sendingMode" value="automatic_sending"><span><b>अपने आप भेजें</b><small>सही कारण होने पर मैसेज सीधे चला जाएगा</small></span></label>
+              <label><input type="radio" name="sendingMode" value="manual_approval"><span><b>I will review and send</b><small>Every message goes out only after your approval</small></span></label>
+              <label><input type="radio" name="sendingMode" value="automatic_sending"><span><b>Send automatically</b><small>Messages are sent directly when there is a valid reason</small></span></label>
             </div>
           </article>
         </section>
 
-        <!-- टेम्पलेट -->
+        <!-- Templates -->
         <section class="pane hidden" id="pane-templates" role="tabpanel">
           <article class="card lite-guide">
-            <header class="card-h"><div class="h-ic"><svg class="ni"><use href="#i-mail"/></svg></div><div><h2>WhatsApp टेम्पलेट</h2><small>24 घंटे बाद ग्राहक को मैसेज भेजने के लिए Meta की मंज़ूरी वाला टेम्पलेट चाहिए</small></div></header>
+            <header class="card-h"><div class="h-ic"><svg class="ni"><use href="#i-mail"/></svg></div><div><h2>WhatsApp Templates</h2><small>To message a customer after 24 hours you need a Meta-approved template</small></div></header>
             <div id="tplNote" class="muted"></div>
             <div class="row-acts" id="tplTopActs"></div>
           </article>
           <div id="tplGroups"></div>
           <article class="card" style="margin-top:14px">
-            <header class="card-h"><div class="h-ic"><svg class="ni"><use href="#i-ai"/></svg></div><div><h2>तैयार टेम्पलेट जोड़ें</h2><small>एक क्लिक में जोड़ें और Meta को भेजें</small></div></header>
+            <header class="card-h"><div class="h-ic"><svg class="ni"><use href="#i-ai"/></svg></div><div><h2>Add ready-made templates</h2><small>Add and send to Meta in one click</small></div></header>
             <div id="presetList" class="stack"></div>
           </article>
         </section>
 
-        <!-- डिलीवरी अपडेट -->
+        <!-- Delivery updates -->
         <section class="pane hidden" id="pane-delivery" role="tabpanel">
           <article class="card">
-            <header class="card-h"><div class="h-ic"><svg class="ni"><use href="#i-truck"/></svg></div><div><h2>डिलीवरी अपडेट — Shiprocket से सीधे ग्राहक को</h2><small>शिप, आउट फॉर डिलीवरी, डिलीवर, फेल और रिटर्न पर WhatsApp मैसेज अपने आप</small></div></header>
+            <header class="card-h"><div class="h-ic"><svg class="ni"><use href="#i-truck"/></svg></div><div><h2>Delivery updates — straight from Shiprocket to your customer</h2><small>Automatic WhatsApp messages for shipped, out for delivery, delivered, failed and return</small></div></header>
             <div id="dlvBody"></div>
           </article>
           <article class="card" style="margin-top:14px">
-            <header class="card-h"><div class="h-ic"><svg class="ni"><use href="#i-clock"/></svg></div><div><h2>हाल के डिलीवरी मैसेज</h2><small>पिछले 20</small></div></header>
+            <header class="card-h"><div class="h-ic"><svg class="ni"><use href="#i-clock"/></svg></div><div><h2>Recent delivery messages</h2><small>Last 20</small></div></header>
             <div id="dlvEvents" class="stack"></div>
           </article>
         </section>
@@ -187,6 +187,6 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="glime-avatar.js?v=20261013" defer></script>
-<script src="follow-up-lite.js?v=20261205-1"></script>
+<script src="follow-up-lite.js?v=20261205-2"></script>
 </body>
 </html>
