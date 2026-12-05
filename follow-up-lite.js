@@ -1,6 +1,6 @@
 /* =========================================================
    GLIME — Follow-up Specialist (simple version)
-   3 sections: आज का काम · टेम्पलेट (एक क्लिक में Meta) · डिलीवरी अपडेट
+   3 sections: Today · Templates (one-click Meta) · Delivery updates
    Uses existing tables/functions + followup-template-submit.
    ========================================================= */
 (function () {
@@ -20,13 +20,13 @@
   };
 
   var EVENTS = [
-    { id: 'shipped', key: 'delivery_shipped', label: 'ऑर्डर शिप हुआ', hint: 'Shiprocket से पिकअप होते ही' },
-    { id: 'out_for_delivery', key: 'delivery_out_for_delivery', label: 'आज डिलीवरी होगी', hint: 'Out for delivery पर' },
-    { id: 'delivered', key: 'delivery_delivered', label: 'डिलीवर हो गया', hint: 'डिलीवरी पूरी होने पर' },
-    { id: 'delivery_failed', key: 'delivery_delivery_failed', label: 'डिलीवरी नहीं हो पाई', hint: 'ग्राहक से "कल भेजें / पता बदलें" का जवाब माँगता है' },
-    { id: 'rto', key: 'delivery_rto', label: 'ऑर्डर वापस आ रहा है', hint: 'RTO / रिटर्न पर' }
+    { id: 'shipped', key: 'delivery_shipped', label: 'Order shipped', hint: 'As soon as the courier picks it up' },
+    { id: 'out_for_delivery', key: 'delivery_out_for_delivery', label: 'Out for delivery', hint: 'When the parcel is out for delivery' },
+    { id: 'delivered', key: 'delivery_delivered', label: 'Delivered', hint: 'When delivery is completed' },
+    { id: 'delivery_failed', key: 'delivery_delivery_failed', label: 'Delivery failed', hint: 'Asks the customer to reply "Deliver tomorrow" or "Change address"' },
+    { id: 'rto', key: 'delivery_rto', label: 'Order returning', hint: 'On RTO / return to origin' }
   ];
-  var EV_LABEL = { shipped: 'शिप हुआ', out_for_delivery: 'आज डिलीवरी', delivered: 'डिलीवर', delivery_failed: 'डिलीवरी फेल', rto: 'वापस आ रहा' };
+  var EV_LABEL = { shipped: 'Shipped', out_for_delivery: 'Out for delivery', delivered: 'Delivered', delivery_failed: 'Delivery failed', rto: 'Returning' };
   var DONE = ['won', 'converted', 'customer', 'closed_won', 'completed', 'paid', 'lost', 'closed_lost', 'not_interested', 'dead', 'junk', 'spam'];
 
   function $(id) { return document.getElementById(id); }
@@ -38,10 +38,10 @@
   function ago(t) {
     if (!t) return '—';
     var m = Math.round((Date.now() - t) / 60000);
-    if (m < 1) return 'अभी';
-    if (m < 60) return m + ' मिनट पहले';
-    var h = Math.round(m / 60); if (h < 24) return h + ' घंटे पहले';
-    return Math.round(h / 24) + ' दिन पहले';
+    if (m < 1) return 'just now';
+    if (m < 60) return m + ' min ago';
+    var h = Math.round(m / 60); if (h < 24) return h + ' hr ago';
+    var d = Math.round(h / 24); return d + (d === 1 ? ' day ago' : ' days ago');
   }
   function toast(msg, type) {
     var box = $('toasts'); if (!box) return;
@@ -55,7 +55,7 @@
   /* ---------- API ---------- */
   async function token() {
     var s = await db.auth.getSession();
-    if (!s.data || !s.data.session) throw new Error('सेशन खत्म हो गया है। कृपया दोबारा लॉगिन करें।');
+    if (!s.data || !s.data.session) throw new Error('Session expired. Please log in again.');
     return s.data.session.access_token;
   }
   async function callFn(url, payload) {
@@ -63,16 +63,16 @@
     var res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + t, apikey: SUPABASE_ANON_KEY }, body: JSON.stringify(payload) });
     var data = await res.json().catch(function () { return {}; });
     if (!res.ok || data.ok === false || (data && data.error && !data.results)) {
-      var e = new Error(data.error || data.message || 'अनुरोध पूरा नहीं हुआ।'); e.code = data.error_code || ''; e.data = data; throw e;
+      var e = new Error(data.error || data.message || 'Request failed.'); e.code = data.error_code || ''; e.data = data; throw e;
     }
     return data;
   }
   function friendly(e) {
     var c = e && e.code;
-    if (c === 'WA_NOT_CONNECTED') return 'पहले WhatsApp जोड़ें (Connectors पेज से), फिर टेम्पलेट Meta को भेजें।';
-    if (c === 'OMNI_REQUIRED') return 'यह सुविधा Omni प्लान में मिलती है।';
-    if (c === 'AUTH_REQUIRED') return 'कृपया दोबारा लॉगिन करें।';
-    return (e && e.message) || 'कुछ गड़बड़ हुई, दोबारा कोशिश करें।';
+    if (c === 'WA_NOT_CONNECTED') return 'Connect WhatsApp first (Connectors page), then send templates to Meta.';
+    if (c === 'OMNI_REQUIRED') return 'This feature is available on the Omni plan.';
+    if (c === 'AUTH_REQUIRED') return 'Please log in again.';
+    return (e && e.message) || 'Something went wrong. Please try again.';
   }
   function guard(fn) {
     return async function (ev) {
@@ -89,7 +89,7 @@
     var r = await db.from('client_data').select('*').eq('auth_user_id', uid).maybeSingle();
     if (!r.data && email) r = await db.from('client_data').select('*').eq('email', email).maybeSingle();
     if (r.error) throw r.error;
-    if (!r.data) throw new Error('आपकी क्लाइंट प्रोफ़ाइल नहीं मिली।');
+    if (!r.data) throw new Error('Your client profile was not found.');
     S.client = r.data;
   }
   async function checkOmni() {
@@ -145,11 +145,11 @@
   function reqChannel(r) { return r.channel || r.target_channel || reqPayload(r).channel || 'instagram'; }
   function tplState(t) {
     var s = lc(t.status);
-    if (s === 'approved') return { cls: 'ok', txt: '✔ Meta से पास' };
-    if (s === 'submitted') return { cls: 'wait', txt: '⏳ Meta देख रहा है' };
-    if (s === 'rejected') return { cls: 'bad', txt: '✖ रिजेक्ट' };
-    if (s === 'paused') return { cls: 'bad', txt: '⏸ रुका हुआ' };
-    return { cls: 'off', txt: 'भेजना बाकी' };
+    if (s === 'approved') return { cls: 'ok', txt: '✔ Approved by Meta' };
+    if (s === 'submitted') return { cls: 'wait', txt: '⏳ Under Meta review' };
+    if (s === 'rejected') return { cls: 'bad', txt: '✖ Rejected' };
+    if (s === 'paused') return { cls: 'bad', txt: '⏸ Paused' };
+    return { cls: 'off', txt: 'Not sent yet' };
   }
   function approvedFor(key) { return S.templates.some(function (t) { return t.system_key === key && lc(t.status) === 'approved'; }); }
 
@@ -162,7 +162,7 @@
   }
   function renderEngine() {
     var on = !!(S.settings && S.settings.enabled);
-    $('engToggle').checked = on; var st = $('engState'); st.textContent = on ? 'चालू' : 'बंद'; st.classList.toggle('on', on);
+    $('engToggle').checked = on; var st = $('engState'); st.textContent = on ? 'On' : 'Off'; st.classList.toggle('on', on);
     var mode = (S.settings && S.settings.sending_mode) || 'manual_approval';
     var r = document.querySelector('input[name="sendingMode"][value="' + mode + '"]'); if (r) r.checked = true;
   }
@@ -175,59 +175,59 @@
   function renderToday() {
     var dr = pendingDrafts();
     $('draftList').innerHTML = dr.length ? dr.map(function (r) {
-      var l = byId(r.lead_id || reqPayload(r).lead_id); var name = (l && (l.name || l.full_name)) || 'लीड';
+      var l = byId(r.lead_id || reqPayload(r).lead_id); var name = (l && (l.name || l.full_name)) || 'Lead';
       return '<div class="row-card"><div class="row-top"><span class="av" style="--avbg:#2f6fed">' + esc(name.charAt(0).toUpperCase()) + '</span><div><b>' + esc(name) + '</b><small>' + esc(reqChannel(r)) + '</small></div></div>' +
-        '<div class="draft">' + esc(reqMsg(r) || 'मैसेज तैयार हो रहा है…') + '</div>' +
-        '<div class="row-acts"><button class="btn primary sm" data-act="send-draft" data-id="' + esc(r.id) + '" type="button">भेजें</button>' +
-        '<button class="btn ghost sm" data-act="edit-draft" data-id="' + esc(r.id) + '" type="button">बदलें</button>' +
-        '<button class="btn ghost sm" data-act="del-draft" data-id="' + esc(r.id) + '" type="button">हटाएँ</button></div></div>';
-    }).join('') : '<div class="empty">कोई मैसेज approval के लिए नहीं है।</div>';
+        '<div class="draft">' + esc(reqMsg(r) || 'Message is being prepared…') + '</div>' +
+        '<div class="row-acts"><button class="btn primary sm" data-act="send-draft" data-id="' + esc(r.id) + '" type="button">Send</button>' +
+        '<button class="btn ghost sm" data-act="edit-draft" data-id="' + esc(r.id) + '" type="button">Edit</button>' +
+        '<button class="btn ghost sm" data-act="del-draft" data-id="' + esc(r.id) + '" type="button">Delete</button></div></div>';
+    }).join('') : '<div class="empty">No messages waiting for approval.</div>';
 
     var due = dueLeads();
     $('dueList').innerHTML = due.length ? due.map(function (l) {
-      var name = l.name || l.full_name || 'लीड';
+      var name = l.name || l.full_name || 'Lead';
       return '<div class="row-card"><div class="row-top"><span class="av" style="--avbg:#a05bf0">' + esc(name.charAt(0).toUpperCase()) + '</span><div><b>' + esc(name) + '</b><small>' + esc(l.phone || l.whatsapp || '') + '</small></div>' +
-        '<span class="tag today">' + (ts(l.next_follow_up_at) < Date.now() ? 'समय हो गया' : 'आज') + '</span></div>' +
-        '<div class="row-acts"><button class="btn mini" data-act="make-draft" data-id="' + esc(l.id) + '" type="button">AI से मैसेज बनाएँ</button>' +
-        '<a class="btn ghost sm" href="leads.html">लीड खोलें</a></div></div>';
-    }).join('') : '<div class="empty">आज कोई फॉलो-अप बाकी नहीं। 🎉</div>';
+        '<span class="tag today">' + (ts(l.next_follow_up_at) < Date.now() ? 'Due now' : 'Today') + '</span></div>' +
+        '<div class="row-acts"><button class="btn mini" data-act="make-draft" data-id="' + esc(l.id) + '" type="button">Draft with AI</button>' +
+        '<a class="btn ghost sm" href="leads.html">Open lead</a></div></div>';
+    }).join('') : '<div class="empty">Nothing to follow up today. 🎉</div>';
   }
 
   function tplCard(t) {
     var st = tplState(t), s = lc(t.status), busy = !!S.busy[t.id];
     var acts = '';
     if (S.omni) {
-      if (s === 'draft') acts = '<button class="btn primary sm" data-act="submit" data-id="' + t.id + '" type="button"' + (busy ? ' disabled' : '') + '>' + (busy ? 'भेज रहे हैं…' : 'Meta को भेजें') + '</button>';
-      else if (s === 'rejected' || s === 'paused') acts = '<button class="btn primary sm" data-act="submit" data-id="' + t.id + '" type="button"' + (busy ? ' disabled' : '') + '>ठीक करके दोबारा भेजें</button>';
+      if (s === 'draft') acts = '<button class="btn primary sm" data-act="submit" data-id="' + t.id + '" type="button"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Sending…' : 'Send to Meta') + '</button>';
+      else if (s === 'rejected' || s === 'paused') acts = '<button class="btn primary sm" data-act="submit" data-id="' + t.id + '" type="button"' + (busy ? ' disabled' : '') + '>Fix and resend</button>';
     }
     return '<div class="tcard"><div class="tcard-top"><b>' + esc(t.name) + '</b><span class="chip ' + st.cls + '">' + st.txt + '</span></div>' +
       '<p>' + esc(t.body || '') + '</p>' +
-      (s === 'rejected' && t.rejection_reason ? '<div class="why">कारण: ' + esc(t.rejection_reason) + '</div>' : '') +
+      (s === 'rejected' && t.rejection_reason ? '<div class="why">Reason: ' + esc(t.rejection_reason) + '</div>' : '') +
       (t.meta_submit_error && s === 'draft' ? '<div class="why">' + esc(t.meta_submit_error) + '</div>' : '') +
-      '<div class="meta">' + esc((t.category || '').toUpperCase()) + ' · ' + esc(t.language || '') + (t.last_synced_at ? ' · जाँचा: ' + ago(ts(t.last_synced_at)) : '') + '</div>' +
+      '<div class="meta">' + esc((t.category || '').toUpperCase()) + ' · ' + esc(t.language || '') + (t.last_synced_at ? ' · Checked ' + ago(ts(t.last_synced_at)) : '') + '</div>' +
       (acts ? '<div class="row-acts">' + acts + '</div>' : '') + '</div>';
   }
   function renderTemplates() {
     var note = $('tplNote'), top = $('tplTopActs');
     if (!S.omni) {
-      note.innerHTML = 'टेम्पलेट Meta को भेजना और अपने आप स्टेटस देखना <b>Omni प्लान</b> में मिलता है।';
-      top.innerHTML = '<a class="btn primary" href="billing.html">Omni प्लान देखें</a>';
+      note.innerHTML = 'Sending templates to Meta and automatic status tracking are available on the <b>Omni plan</b>.';
+      top.innerHTML = '<a class="btn primary" href="billing.html">View Omni plan</a>';
     } else if (!waConnected()) {
-      note.innerHTML = '<div class="hero-note">पहले WhatsApp जोड़ें, फिर टेम्पलेट Meta को भेजे जा सकेंगे।</div>';
-      top.innerHTML = '<a class="btn primary" href="ai-connections.html">WhatsApp जोड़ें</a>';
+      note.innerHTML = '<div class="hero-note">Connect WhatsApp first, then you can send templates to Meta.</div>';
+      top.innerHTML = '<a class="btn primary" href="ai-connections.html">Connect WhatsApp</a>';
     } else {
       var drafts = S.templates.filter(function (t) { return lc(t.status) === 'draft'; }).length;
       var sub = S.templates.filter(function (t) { return lc(t.status) === 'submitted'; }).length;
-      note.innerHTML = 'टेम्पलेट Meta को भेजने के बाद स्टेटस <b>अपने आप</b> अपडेट होता रहता है (आमतौर पर कुछ मिनट से 24 घंटे)।' + (sub ? ' अभी <b>' + sub + '</b> Meta के पास जाँच में हैं।' : '');
-      top.innerHTML = (drafts ? '<button class="btn primary" data-act="submit-all" type="button">सभी ' + drafts + ' Meta को भेजें</button>' : '') +
-        '<button class="btn ghost" data-act="refresh" type="button">' + icon('i-refresh') + ' स्टेटस देखें</button>';
+      note.innerHTML = 'After you send a template to Meta, its status updates <b>automatically</b> (usually a few minutes to 24 hours).' + (sub ? ' <b>' + sub + '</b> currently under Meta review.' : '');
+      top.innerHTML = (drafts ? '<button class="btn primary" data-act="submit-all" type="button">Send all ' + drafts + ' to Meta</button>' : '') +
+        '<button class="btn ghost" data-act="refresh" type="button">' + icon('i-refresh') + ' Check status</button>';
     }
     var dl = S.templates.filter(function (t) { return /^delivery_/.test(t.system_key || ''); });
     var fu = S.templates.filter(function (t) { return !/^delivery_/.test(t.system_key || ''); });
     var h = '';
-    if (fu.length) h += '<div class="grp-h">फॉलो-अप टेम्पलेट</div>' + fu.map(tplCard).join('');
-    if (dl.length) h += '<div class="grp-h">डिलीवरी टेम्पलेट (अपने आप बने)</div>' + dl.map(tplCard).join('');
-    if (!h) h = '<div class="empty">अभी कोई टेम्पलेट नहीं। नीचे से तैयार टेम्पलेट जोड़ें।</div>';
+    if (fu.length) h += '<div class="grp-h">Follow-up templates</div>' + fu.map(tplCard).join('');
+    if (dl.length) h += '<div class="grp-h">Delivery templates (created automatically)</div>' + dl.map(tplCard).join('');
+    if (!h) h = '<div class="empty">No templates yet. Add a ready-made one below.</div>';
     $('tplGroups').innerHTML = h;
 
     var have = {}; S.templates.forEach(function (t) { if (t.preset_key) have[t.preset_key] = 1; });
@@ -235,35 +235,35 @@
     $('presetList').innerHTML = list.length ? list.map(function (p) {
       return '<div class="tcard"><div class="tcard-top"><b>' + esc(p.name) + '</b><span class="chip off">' + esc((p.category || '').toUpperCase()) + ' · ' + esc(p.language || '') + '</span></div>' +
         '<p>' + esc(p.body_text || '') + '</p>' +
-        '<div class="row-acts"><button class="btn mini" data-act="add-preset" data-key="' + esc(p.key) + '" type="button"' + (S.omni ? '' : ' disabled') + '>जोड़ें और Meta को भेजें</button></div></div>';
-    }).join('') : '<div class="empty">सभी तैयार टेम्पलेट जोड़े जा चुके हैं।</div>';
+        '<div class="row-acts"><button class="btn mini" data-act="add-preset" data-key="' + esc(p.key) + '" type="button"' + (S.omni ? '' : ' disabled') + '>Add and send to Meta</button></div></div>';
+    }).join('') : '<div class="empty">All ready-made templates have been added.</div>';
   }
 
   function renderDelivery() {
     var body = $('dlvBody');
     if (!S.omni) {
-      body.innerHTML = '<div class="dlv-hero"><p>Shiprocket से डिलीवरी का हर बदलाव ग्राहक को WhatsApp पर अपने आप पहुँचाएँ। यह <b>Omni प्लान</b> में मिलता है।</p><a class="btn primary" href="billing.html">Omni प्लान देखें</a></div>';
+      body.innerHTML = '<div class="dlv-hero"><p>Send every Shiprocket delivery change to your customer on WhatsApp automatically. Available on the <b>Omni plan</b>.</p><a class="btn primary" href="billing.html">View Omni plan</a></div>';
     } else if (!S.dlv) {
-      body.innerHTML = '<div class="dlv-hero"><p>चालू करते ही 5 डिलीवरी टेम्पलेट (हिंदी + English) बन जाएँगे और अपने आप Meta को भेज दिए जाएँगे। मंज़ूरी मिलते ही ग्राहकों को मैसेज जाने लगेंगे।</p>' +
-        '<button class="btn primary" data-act="setup-delivery" type="button">डिलीवरी अपडेट चालू करें</button></div>';
+      body.innerHTML = '<div class="dlv-hero"><p>Turning this on creates 5 delivery templates (English and Hindi) and sends them to Meta automatically. Customers start receiving messages as soon as Meta approves them.</p>' +
+        '<button class="btn primary" data-act="setup-delivery" type="button">Turn on delivery updates</button></div>';
     } else {
       var d = S.dlv, ev = d.events || {};
       body.innerHTML =
-        '<div class="tog-row"><div><b>डिलीवरी मैसेज भेजें</b><small>बंद करने पर कोई मैसेज नहीं जाएगा</small></div><label class="switch"><input type="checkbox" id="dlvOn"' + (d.enabled !== false ? ' checked' : '') + '><span class="slider"></span></label></div>' +
-        '<div class="lang-seg" id="dlvLang"><button type="button" data-lang="hi" class="' + (d.language === 'hi' ? 'on' : '') + '">हिंदी</button><button type="button" data-lang="en" class="' + (d.language !== 'hi' ? 'on' : '') + '">English</button></div>' +
-        '<small class="muted">ग्राहक को इस भाषा में मैसेज जाएगा (अगर वह टेम्पलेट पास हो चुका हो)</small>' +
+        '<div class="tog-row"><div><b>Send delivery messages</b><small>Nothing is sent while this is off</small></div><label class="switch"><input type="checkbox" id="dlvOn"' + (d.enabled !== false ? ' checked' : '') + '><span class="slider"></span></label></div>' +
+        '<div class="lang-seg" id="dlvLang"><button type="button" data-lang="en" class="' + (d.language !== 'hi' ? 'on' : '') + '">English</button><button type="button" data-lang="hi" class="' + (d.language === 'hi' ? 'on' : '') + '">Hindi (हिंदी)</button></div>' +
+        '<small class="muted">Customers receive messages in this language (when that template is approved).</small>' +
         '<div class="ev-list">' + EVENTS.map(function (e) {
           var ok = approvedFor(e.key), sub = S.templates.some(function (t) { return t.system_key === e.key && lc(t.status) === 'submitted'; });
-          return '<div class="ev-row"><div class="ev-ic">' + icon('i-truck') + '</div><div><b>' + e.label + '</b><small>' + e.hint + ' · <span class="chip ' + (ok ? 'ok' : sub ? 'wait' : 'off') + '">' + (ok ? 'Meta से पास' : sub ? 'Meta देख रहा है' : 'तैयार हो रहा है') + '</span></small></div>' +
+          return '<div class="ev-row"><div class="ev-ic">' + icon('i-truck') + '</div><div><b>' + e.label + '</b><small>' + e.hint + ' · <span class="chip ' + (ok ? 'ok' : sub ? 'wait' : 'off') + '">' + (ok ? 'Approved' : sub ? 'Under review' : 'Preparing') + '</span></small></div>' +
             '<label class="switch"><input type="checkbox" data-ev="' + e.id + '"' + (ev[e.id] !== false ? ' checked' : '') + '><span class="slider"></span></label></div>';
         }).join('') + '</div>' +
-        '<small class="muted">Meta हर टेम्पलेट मैसेज का शुल्क लेता है; यह आपके GLIME वॉलेट से कटेगा। Shiprocket Cargo कनेक्टर जुड़ा होना चाहिए।</small>';
+        '<small class="muted">Meta charges for every template message; it is deducted from your GLIME wallet. The Shiprocket Cargo connector must be connected.</small>';
     }
     $('dlvEvents').innerHTML = S.events.length ? S.events.map(function (e) {
       var cls = e.status === 'sent' ? 'ok' : e.status === 'failed' ? 'bad' : e.status === 'skipped' ? 'off' : 'wait';
-      var txt = { sent: 'भेजा गया', failed: 'फेल', skipped: 'छोड़ा गया', pending: 'कतार में', sending: 'भेज रहे हैं' }[e.status] || e.status;
+      var txt = { sent: 'Sent', failed: 'Failed', skipped: 'Skipped', pending: 'Queued', sending: 'Sending' }[e.status] || e.status;
       return '<div class="ev-row"><div class="ev-ic">' + icon('i-send') + '</div><div><b>' + esc(EV_LABEL[e.event] || e.event) + '</b><small>' + ago(ts(e.sent_at || e.created_at)) + (e.error ? ' · ' + esc(String(e.error).slice(0, 80)) : '') + '</small></div><span class="chip ' + cls + '">' + txt + '</span></div>';
-    }).join('') : '<div class="empty">अभी कोई डिलीवरी मैसेज नहीं गया।</div>';
+    }).join('') : '<div class="empty">No delivery messages sent yet.</div>';
   }
 
   function renderAll() { renderEngine(); renderKPIs(); renderToday(); renderTemplates(); renderDelivery(); schedulePoll(); }
@@ -281,33 +281,33 @@
   }
   function summarize(r, okMsg) {
     var res = (r && r.results) || [], bad = res.filter(function (x) { return !x.ok; });
-    if (bad.length) toast(bad.length + ' टेम्पलेट नहीं गए: ' + (bad[0].error || ''), 'error'); else toast(okMsg, 'success');
+    if (bad.length) toast(bad.length + ' template(s) could not be sent: ' + (bad[0].error || ''), 'error'); else toast(okMsg, 'success');
   }
   async function submitOne(id) {
     S.busy[id] = 1; renderTemplates();
-    try { var r = await callFn(SUBMIT_FN, { action: 'submit', template_id: id }); summarize(r, 'Meta को भेज दिया गया। स्टेटस अपने आप दिखेगा।'); }
+    try { var r = await callFn(SUBMIT_FN, { action: 'submit', template_id: id }); summarize(r, 'Sent to Meta. The status will update automatically.'); }
     finally { delete S.busy[id]; await reload(); }
   }
   async function submitAll() {
-    var r = await callFn(SUBMIT_FN, { action: 'submit_all' }); summarize(r, 'सभी टेम्पलेट Meta को भेज दिए गए।'); await reload();
+    var r = await callFn(SUBMIT_FN, { action: 'submit_all' }); summarize(r, 'All templates sent to Meta.'); await reload();
   }
   async function addPreset(key) {
-    var r = await callFn(SUBMIT_FN, { action: 'add_preset', preset_key: key }); summarize(r, 'टेम्पलेट जोड़कर Meta को भेज दिया गया।'); await reload();
+    var r = await callFn(SUBMIT_FN, { action: 'add_preset', preset_key: key }); summarize(r, 'Template added and sent to Meta.'); await reload();
   }
   async function setupDelivery() {
     await callFn(SUBMIT_FN, { action: 'setup_delivery' });
-    toast('डिलीवरी अपडेट चालू हो गए। टेम्पलेट Meta को भेजे जा रहे हैं…', 'success');
+    toast('Delivery updates are on. Sending templates to Meta…', 'success');
     await reload();
     callFn(SUBMIT_FN, { action: 'submit_all' }).then(reload).catch(function () { /* auto-submit cron will retry */ });
   }
   async function refreshStatus(silent) {
-    if (Date.now() - S.lastSync < 61000) { if (!silent) toast('स्टेटस अभी-अभी जाँचा गया है, एक मिनट बाद देखें।', 'info'); return; }
+    if (Date.now() - S.lastSync < 61000) { if (!silent) toast('Status was just checked. Try again in a minute.', 'info'); return; }
     S.lastSync = Date.now();
     try { await callFn(SYNC_FN, {}); } catch (e) { if (!silent) throw e; }
     var prev = S.templates.map(function (t) { return t.id + t.status; }).join();
     await loadData(); renderAll();
-    if (!silent) toast('स्टेटस अपडेट हो गया।', 'success');
-    else if (prev !== S.templates.map(function (t) { return t.id + t.status; }).join()) toast('किसी टेम्पलेट का Meta स्टेटस बदला है।', 'success');
+    if (!silent) toast('Status updated.', 'success');
+    else if (prev !== S.templates.map(function (t) { return t.id + t.status; }).join()) toast("A template's Meta status has changed.", 'success');
   }
   function schedulePoll() {
     clearInterval(S.pollTimer); S.pollTimer = null;
@@ -316,27 +316,27 @@
   }
 
   async function makeDraft(id) {
-    if (!S.settings || !S.settings.enabled) throw new Error('पहले ऊपर से AI Follow-up चालू करें।');
-    var l = byId(id); if (!l) throw new Error('लीड नहीं मिली।');
+    if (!S.settings || !S.settings.enabled) throw new Error('Turn on AI Follow-up above first.');
+    var l = byId(id); if (!l) throw new Error('Lead not found.');
     await callFn(HANDOFF_FN, { action: 'create_draft', lead_id: id, channel: leadChannel(l) });
-    await reload(); toast('मैसेज तैयार है। देखकर भेजें।', 'success');
+    await reload(); toast('Message is ready. Review and send.', 'success');
   }
   async function sendDraft(id) {
-    if (!window.confirm('यह मैसेज अभी भेजें?')) return;
-    await callFn(HANDOFF_FN, { action: 'approve_and_send', request_id: id }); await reload(); toast('मैसेज भेज दिया गया।', 'success');
+    if (!window.confirm('Send this message now?')) return;
+    await callFn(HANDOFF_FN, { action: 'approve_and_send', request_id: id }); await reload(); toast('Message sent.', 'success');
   }
   async function delDraft(id) {
-    if (!window.confirm('यह ड्राफ्ट हटाएँ?')) return;
-    await callFn(HANDOFF_FN, { action: 'delete_draft', request_id: id }); await reload(); toast('ड्राफ्ट हटा दिया।', 'success');
+    if (!window.confirm('Delete this draft?')) return;
+    await callFn(HANDOFF_FN, { action: 'delete_draft', request_id: id }); await reload(); toast('Draft deleted.', 'success');
   }
   function editDraft(id) {
     var r = S.requests.filter(function (x) { return String(x.id) === String(id); })[0]; if (!r) return;
-    openModal('मैसेज बदलें', '<input type="hidden" id="draftId" value="' + esc(id) + '"><label class="fl" for="draftMsg">मैसेज</label><textarea id="draftMsg" rows="7" maxlength="2000">' + esc(reqMsg(r)) + '</textarea>' +
-      '<div class="modal-acts"><button class="btn ghost" data-act="close-modal" type="button">रद्द करें</button><button class="btn primary" data-act="save-draft" type="button">सेव करें</button></div>');
+    openModal('Edit message', '<input type="hidden" id="draftId" value="' + esc(id) + '"><label class="fl" for="draftMsg">Message</label><textarea id="draftMsg" rows="7" maxlength="2000">' + esc(reqMsg(r)) + '</textarea>' +
+      '<div class="modal-acts"><button class="btn ghost" data-act="close-modal" type="button">Cancel</button><button class="btn primary" data-act="save-draft" type="button">Save</button></div>');
   }
   async function saveDraft() {
-    var id = $('draftId').value, msg = $('draftMsg').value.trim(); if (!msg) throw new Error('मैसेज खाली नहीं हो सकता।');
-    await callFn(HANDOFF_FN, { action: 'save_draft', request_id: id, message: msg }); closeModal(); await reload(); toast('ड्राफ्ट सेव हो गया।', 'success');
+    var id = $('draftId').value, msg = $('draftMsg').value.trim(); if (!msg) throw new Error('Message cannot be empty.');
+    await callFn(HANDOFF_FN, { action: 'save_draft', request_id: id, message: msg }); closeModal(); await reload(); toast('Draft saved.', 'success');
   }
   async function saveDlv(patch) {
     var r = await db.from('client_delivery_updates_settings').update(Object.assign({}, patch, { updated_at: new Date().toISOString() })).eq('client_id', cid()).select().single();
@@ -359,11 +359,11 @@
     $('tabs').addEventListener('click', function (e) { var b = e.target.closest('.tab'); if (b) setTab(b.getAttribute('data-tab')); });
     $('engToggle').addEventListener('change', guard(async function () {
       var want = $('engToggle').checked;
-      try { await persistSettings({ enabled: want }); renderEngine(); toast(want ? 'AI Follow-up चालू हो गया।' : 'AI Follow-up बंद कर दिया।', 'success'); }
+      try { await persistSettings({ enabled: want }); renderEngine(); toast(want ? 'AI Follow-up is on.' : 'AI Follow-up is off.', 'success'); }
       catch (e) { $('engToggle').checked = !want; throw e; }
     }));
     Array.prototype.forEach.call(document.querySelectorAll('input[name="sendingMode"]'), function (r) {
-      r.addEventListener('change', guard(async function () { await persistSettings({ sending_mode: r.value }); toast('सेव हो गया।', 'success'); }));
+      r.addEventListener('change', guard(async function () { await persistSettings({ sending_mode: r.value }); toast('Saved.', 'success'); }));
     });
     document.addEventListener('click', guard(async function (e) {
       var b = e.target.closest('[data-act]'); if (!b) return;
@@ -396,7 +396,7 @@
     try {
       var s = await db.auth.getSession();
       if (s.error) throw s.error;
-      if (!s.data || !s.data.session) { pageMsg('<strong>लॉगिन ज़रूरी है।</strong> <a href="login.html">Login</a>', 'error'); return; }
+      if (!s.data || !s.data.session) { pageMsg('<strong>Login required.</strong> <a href="login.html">Login</a>', 'error'); return; }
       S.user = s.data.session.user;
       await loadClient(); applyIdentity();
       await Promise.all([checkOmni(), loadSettings()]);
@@ -404,7 +404,7 @@
       renderAll(); setTab('today');
       if (S.omni && S.templates.some(function (t) { return ['submitted', 'approved'].indexOf(lc(t.status)) > -1; })) refreshStatus(true);
     } catch (e) {
-      console.error(e); pageMsg('पेज लोड नहीं हो पाया: ' + esc(e.message || e), 'error');
+      console.error(e); pageMsg('Could not load the page: ' + esc(e.message || e), 'error');
     } finally {
       var b = $('boot'); if (b) b.remove();
     }
