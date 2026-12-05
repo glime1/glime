@@ -22,14 +22,22 @@
    team, or the link. It is a simulation only: nothing is sent to any
    customer and no tokens are used.
 
-   CAROUSEL (added 2026-11-13, WhatsApp only): menu_type 'carousel' = swipeable product cards.
-     2 to 10 cards. Every card uses a service from Services (offers): its primary photo, a
-     card name (title, used in "Do you want to buy ...?") and a card text (card_text, 160).
-     Two buttons per card: "Shop Now" (asks for a confirmation, then the normal order + Pay
-     securely flow) and "See Full Collection" (c_action text | menu | human, c_reply_text,
-     c_target_menu_id). Card item = { key 'p1'.., title, card_text, offer_id, c_action,
-     c_reply_text, c_target_menu_id }. Sent as normal chat messages (free version, 2026-11-14): the opening text,
-     then one message per card with the photo and the two buttons. No Meta template.
+   CAROUSEL (added 2026-11-13, WhatsApp only): menu_type 'carousel' = swipeable cards.
+     2 to 10 cards. A card may use a service from Services (offers): its primary photo, or no
+     service at all (text-only card). Every card has a card name (title, used in "Do you want to
+     buy ...?") and a card text (card_text, 160).
+     Updated 2026-12-05 (custom card buttons, every business can name its own buttons):
+       First button   b1_label (up to 20, default "Shop Now")
+                      b1_action 'buy' (default: asks for a confirmation, then the normal order +
+                                Pay securely flow) | 'text' | 'menu' | 'human'
+                      b1_reply_text, b1_target_menu_id
+       Second button  c_label (up to 20, default "See Full Collection")
+                      c_action 'text' | 'menu' | 'human' | 'none' (hide the second button)
+                      c_reply_text, c_target_menu_id
+     Card item = { key 'p1'.., title, card_text, offer_id, b1_label, b1_action, b1_reply_text,
+     b1_target_menu_id, c_label, c_action, c_reply_text, c_target_menu_id }. Sent as normal chat messages
+     (free version, 2026-11-14): the opening text, then one message per card with the photo (if any)
+     and the buttons. No Meta template. Empty new fields keep the old behaviour.
 
    WhatsApp limits enforced on this screen (Meta Cloud API):
      Reply buttons   1 to 3 buttons, title up to 20 characters,
@@ -67,7 +75,7 @@
                                Fixed Q&A matched. Only one active welcome
                                menu per client PER CHANNEL. A welcome menu
                                has no trigger_qa_id.
-     menu_type text            'buttons' | 'list' | 'cta'
+     menu_type text            'buttons' | 'list' | 'cta' | 'carousel'
      header_text, body_text, footer_text text
      list_button_text text     WhatsApp list menus only
      items jsonb               array of
@@ -121,6 +129,10 @@
     url: 2000
   };
 
+  /* default names of the two carousel card buttons */
+  const DEF_B1 = 'Shop Now';
+  const DEF_C = 'See Full Collection';
+
   /* Per-channel rules */
   const CH = {
     whatsapp: {
@@ -131,7 +143,7 @@
         buttons: { label: 'Reply buttons', hint: 'Up to 3 buttons under your message.' },
         list: { label: 'List menu', hint: 'One "open list" button with up to 10 options.' },
         cta: { label: 'Link button', hint: 'One button that opens a website link.' },
-        carousel: { label: 'Product cards (carousel)', hint: 'Swipeable product cards. Photo and name come from your Services, with Shop Now and See Full Collection buttons.' }
+        carousel: { label: 'Cards (carousel)', hint: 'Swipeable cards with a photo, a text and up to 2 buttons. You choose the button names and what each button does.' }
       },
       lim: {
         body: 1024,
@@ -417,6 +429,8 @@
       .qb-cc-img img{width:100%;height:100%;object-fit:cover}
       .qb-cc .qb-select{margin-bottom:6px;padding:8px;font-size:14px}
       .qb-cc-b{margin-top:6px;border-top:1px solid rgba(255,255,255,.1);padding-top:6px;text-align:center;color:#53bdeb;font-weight:800;font-size:.78rem}
+      .qb-cc-b .qb-pi{color:#53bdeb;text-align:center;font-weight:800;font-size:14px;border-color:transparent}
+      .qb-cc-b .qb-pi:focus{border-color:rgba(255,255,255,.7)}
       .qb-cc-t{font-size:.8rem;line-height:1.45;margin:4px 2px 2px;word-break:break-word}
       .qb-tpl{border:1px solid var(--bd);background:var(--surf2);border-radius:12px;padding:12px;margin-top:14px;font-size:.74rem;line-height:1.55}
       .qb-tpl b{display:block;margin-bottom:3px;font-size:.78rem}
@@ -614,7 +628,20 @@
       const used = new Set((existing || []).map(x => x.key));
       let k = 1;
       while (used.has('p' + k) && k < 10) k++;
-      return { key: 'p' + k, title: '', card_text: '', offer_id: '', c_action: 'text', c_reply_text: '', c_target_menu_id: '' };
+      return {
+        key: 'p' + k,
+        title: '',
+        card_text: '',
+        offer_id: '',
+        b1_label: '',
+        b1_action: 'buy',
+        b1_reply_text: '',
+        b1_target_menu_id: '',
+        c_label: '',
+        c_action: 'text',
+        c_reply_text: '',
+        c_target_menu_id: ''
+      };
     }
     return newPlainItem(type);
   };
@@ -669,6 +696,11 @@
         url: i.url || '',
         card_text: i.card_text || '',
         offer_id: i.offer_id || '',
+        b1_label: i.b1_label || '',
+        b1_action: i.b1_action || 'buy',
+        b1_reply_text: i.b1_reply_text || '',
+        b1_target_menu_id: i.b1_target_menu_id || '',
+        c_label: i.c_label || '',
         c_action: i.c_action || 'text',
         c_reply_text: i.c_reply_text || '',
         c_target_menu_id: i.c_target_menu_id || ''
@@ -682,6 +714,10 @@
   const itemTitleMax = (ch, type) => (type === 'list' ? CH[ch].lim.rowTitle : CH[ch].lim.btnTitle);
   const itemWord = (ch, type) => (type === 'carousel' ? 'card' : type === 'list' ? 'option' : ch === 'instagram' && type === 'buttons' ? 'quick reply' : 'button');
   const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+
+  /* names of the two carousel card buttons, with the defaults when empty */
+  const b1Name = i => String((i && i.b1_label) || '').trim() || DEF_B1;
+  const cName = i => String((i && i.c_label) || '').trim() || DEF_C;
 
   /* returns an error message, or '' when everything fits the channel's rules */
   function validate(d) {
@@ -815,27 +851,50 @@
     for (let n = 0; n < items.length; n++) {
       const i = items[n];
       const lb = 'card ' + (n + 1);
-      if (!i.offer_id) return 'Choose a service for ' + lb + ' (its photo is used on the card).';
-      const o = S.offers.find(x => x.id === i.offer_id);
-      if (!o) return 'The service of ' + lb + ' was not found. Choose another one.';
-      if (!o.ok) return 'The service of ' + lb + ' needs a published photo in Services (JPG, PNG or WebP).';
+      /* a service (and its photo) is optional: a card without one is sent as text only */
+      if (i.offer_id) {
+        const o = S.offers.find(x => x.id === i.offer_id);
+        if (!o) return 'The service of ' + lb + ' was not found. Choose another one, or choose "No photo".';
+        if (!o.ok) return 'The service of ' + lb + ' needs a published photo in Services (JPG, PNG or WebP), or choose "No photo".';
+      }
       const t1 = i.title.trim();
       if (!t1) return 'Write the name of ' + lb + '.';
       if (len(t1) > 60) return 'The name of ' + lb + ' can be up to 60 characters.';
       const ct = i.card_text.trim();
       if (!ct) return 'Write the text of ' + lb + '.';
       if (len(ct) > 160) return 'The text of ' + lb + ' can be up to 160 characters.';
-      if (!['text', 'menu', 'human'].includes(i.c_action)) return 'Choose what "See Full Collection" does on ' + lb + '.';
+
+      /* first button */
+      if (len(i.b1_label.trim()) > 20) return 'The first button name of ' + lb + ' can be up to 20 characters.';
+      if (!['buy', 'text', 'menu', 'human'].includes(i.b1_action)) return 'Choose what the first button does on ' + lb + '.';
+      if (i.b1_action === 'text') {
+        const r = i.b1_reply_text.trim();
+        if (!r) return 'Write the reply of the first button of ' + lb + '.';
+        if (len(r) > 1024) return 'The reply of the first button of ' + lb + ' can be up to 1024 characters.';
+      } else if (i.b1_action === 'human') {
+        if (len(i.b1_reply_text.trim()) > 1024) return 'The message of the first button of ' + lb + ' can be up to 1024 characters.';
+      } else if (i.b1_action === 'menu') {
+        if (!i.b1_target_menu_id) return 'Choose which menu the first button opens on ' + lb + '.';
+        if (d.id && i.b1_target_menu_id === d.id) return 'A menu cannot open itself (' + lb + ').';
+        if (!ids.has(i.b1_target_menu_id)) return 'Choose another WhatsApp menu for the first button of ' + lb + '.';
+      }
+
+      /* second button */
+      if (len(i.c_label.trim()) > 20) return 'The second button name of ' + lb + ' can be up to 20 characters.';
+      if (!['text', 'menu', 'human', 'none'].includes(i.c_action)) return 'Choose what the second button does on ' + lb + '.';
       if (i.c_action === 'text') {
         const r = i.c_reply_text.trim();
-        if (!r) return 'Write the "See Full Collection" reply of ' + lb + '.';
-        if (len(r) > 1024) return 'The "See Full Collection" reply of ' + lb + ' can be up to 1024 characters.';
+        if (!r) return 'Write the reply of the second button of ' + lb + ', or hide that button.';
+        if (len(r) > 1024) return 'The reply of the second button of ' + lb + ' can be up to 1024 characters.';
       } else if (i.c_action === 'human') {
-        if (len(i.c_reply_text.trim()) > 1024) return 'The message of ' + lb + ' can be up to 1024 characters.';
+        if (len(i.c_reply_text.trim()) > 1024) return 'The message of the second button of ' + lb + ' can be up to 1024 characters.';
       } else if (i.c_action === 'menu') {
-        if (!i.c_target_menu_id) return 'Choose which menu "See Full Collection" opens on ' + lb + '.';
+        if (!i.c_target_menu_id) return 'Choose which menu the second button opens on ' + lb + '.';
         if (d.id && i.c_target_menu_id === d.id) return 'A menu cannot open itself (' + lb + ').';
-        if (!ids.has(i.c_target_menu_id)) return 'Choose another WhatsApp menu for ' + lb + '.';
+        if (!ids.has(i.c_target_menu_id)) return 'Choose another WhatsApp menu for the second button of ' + lb + '.';
+      }
+      if (i.c_action !== 'none' && b1Name(i).toLowerCase() === cName(i).toLowerCase()) {
+        return 'The two buttons of ' + lb + ' have the same name. WhatsApp needs different names.';
       }
     }
     return '';
@@ -857,10 +916,16 @@
         list_button_text: null,
         is_active: d.is_active,
         items: d.items.map(i => {
-          const o = { key: i.key, title: i.title.trim(), card_text: i.card_text.trim(), offer_id: i.offer_id, c_action: i.c_action };
-          if (i.c_action === 'text' || i.c_action === 'human') {
-            if (i.c_reply_text.trim()) o.c_reply_text = i.c_reply_text.trim();
-          }
+          const o = { key: i.key, title: i.title.trim(), card_text: i.card_text.trim(), c_action: i.c_action };
+          if (i.offer_id) o.offer_id = i.offer_id;
+          /* first button: empty fields keep the old behaviour (name Shop Now, action buy) */
+          if (i.b1_label.trim()) o.b1_label = i.b1_label.trim();
+          if (i.b1_action && i.b1_action !== 'buy') o.b1_action = i.b1_action;
+          if ((i.b1_action === 'text' || i.b1_action === 'human') && i.b1_reply_text.trim()) o.b1_reply_text = i.b1_reply_text.trim();
+          if (i.b1_action === 'menu') o.b1_target_menu_id = i.b1_target_menu_id;
+          /* second button */
+          if (i.c_label.trim()) o.c_label = i.c_label.trim();
+          if ((i.c_action === 'text' || i.c_action === 'human') && i.c_reply_text.trim()) o.c_reply_text = i.c_reply_text.trim();
           if (i.c_action === 'menu') o.c_target_menu_id = i.c_target_menu_id;
           return o;
         })
@@ -1090,7 +1155,7 @@
     `<div class="qb-count ${len(val) > max ? 'over' : ''}">${len(val)}/${max}</div>`;
 
   function actionLabel(a) {
-    return { text: 'Send a reply', menu: 'Open another menu', human: 'Hand over to my team', url: 'Open a link' }[a] || a;
+    return { text: 'Send a reply or link', menu: 'Open another menu', human: 'Hand over to my team', url: 'Open a link', buy: 'Ask to buy, then take payment', none: 'Hide this button' }[a] || a;
   }
 
   /* one text input and one growing textarea, both typed directly inside the phone */
@@ -1256,7 +1321,7 @@
         : t === 'list'
           ? 'WhatsApp allows up to 10 options in total. Use sections to group them (all options then need a section).'
           : t === 'carousel'
-            ? 'A carousel shows 2 to 10 product cards. Each card uses the photo of a service from Services.'
+            ? 'A carousel shows 2 to 10 cards. Each card can use the photo of a service from Services, or no photo. You name the buttons (up to 20 characters) and choose what each one does.'
             : C.label + ' allows exactly 1 link button, with up to 20 characters.';
 
     return `
@@ -1440,6 +1505,28 @@
     if (sc) sc.scrollTop = keepScroll ? top : sc.scrollHeight;
   }
 
+  /* the result of one card button tap (first button when coll is false, second button when true) */
+  function rvCardTap(it, coll) {
+    const label = coll ? cName(it) : b1Name(it);
+    const act = coll ? it.c_action || 'text' : it.b1_action || 'buy';
+    const reply = coll ? it.c_reply_text : it.b1_reply_text;
+    const target = coll ? it.c_target_menu_id : it.b1_target_menu_id;
+    RVS.steps.push({ k: 'out', t: label });
+    if (act === 'buy') {
+      RVS.steps.push({ k: 'in', t: 'Do you want to buy ' + (it.title || 'this item') + '?   [Yes, buy it]  [No, thanks]' });
+      RVS.steps.push({ k: 'note', t: 'If the customer taps Yes, GLIME creates the order and sends the Pay securely button.' });
+    } else if (act === 'text') {
+      RVS.steps.push({ k: 'in', t: reply || '' });
+    } else if (act === 'human') {
+      if (reply) RVS.steps.push({ k: 'in', t: reply });
+      RVS.steps.push({ k: 'note', t: 'The chat is handed over to your team.' });
+    } else if (act === 'menu') {
+      const tg = itemsOf(RVS.ch).find(x => x.id === target);
+      if (tg) RVS.steps.push({ k: 'menu', m: tg });
+      else RVS.steps.push({ k: 'note', t: 'The menu this button should open was not found. Edit the card and choose a menu.' });
+    }
+  }
+
   function rvTap(n, coll) {
     const lastIdx = rvLastMenuIdx();
     if (lastIdx < 0) return;
@@ -1448,23 +1535,7 @@
     if (!it) return;
     if (m.menu_type === 'carousel') {
       RVS.list = false;
-      if (!coll) {
-        RVS.steps.push({ k: 'out', t: 'Shop Now' });
-        RVS.steps.push({ k: 'in', t: 'Do you want to buy ' + (it.title || 'this item') + '?   [Yes, buy it]  [No, thanks]' });
-        RVS.steps.push({ k: 'note', t: 'If the customer taps Yes, GLIME creates the order and sends the Pay securely button.' });
-      } else {
-        RVS.steps.push({ k: 'out', t: 'See Full Collection' });
-        if (it.c_action === 'text') {
-          RVS.steps.push({ k: 'in', t: it.c_reply_text || '' });
-        } else if (it.c_action === 'human') {
-          if (it.c_reply_text) RVS.steps.push({ k: 'in', t: it.c_reply_text });
-          RVS.steps.push({ k: 'note', t: 'The chat is handed over to your team.' });
-        } else if (it.c_action === 'menu') {
-          const tg = itemsOf(RVS.ch).find(x => x.id === it.c_target_menu_id);
-          if (tg) RVS.steps.push({ k: 'menu', m: tg });
-          else RVS.steps.push({ k: 'note', t: 'The menu this button should open was not found. Edit the card and choose a menu.' });
-        }
-      }
+      rvCardTap(it, !!coll);
       rvRender(false);
       return;
     }
@@ -1550,28 +1621,9 @@
   --------------------------------------------------------- */
   function tplPillHtml(n) {
     return '';
-    const st = S.tpl[n];
-    if (!st) return '';
-    const map = {
-      APPROVED: ['Meta: approved', 'on'],
-      PENDING: ['Meta: waiting for approval', 'wait'],
-      REJECTED: ['Meta: rejected', ''],
-      NOT_CREATED: ['Not sent to Meta yet', '']
-    };
-    const x = map[st.status];
-    return x ? `<span class="qb-pill ${x[1]}">${esc(x[0])}</span>` : '';
   }
 
   function tplBtnHtml(n) {
-    return '';
-    const st = S.tpl[n];
-    if (!st) return '';
-    if (st.status === 'NOT_CREATED' || st.status === 'REJECTED') {
-      return `<button type="button" class="qb-btn small" data-act="tpl-send" data-n="${n}">Send to Meta</button>`;
-    }
-    if (st.status === 'PENDING') {
-      return `<button type="button" class="qb-btn small" data-act="tpl-check" data-n="${n}">Check Meta status</button>`;
-    }
     return '';
   }
 
@@ -1579,7 +1631,7 @@
     return `
       <div class="qb-tpl">
         <b>How customers get this</b>
-        GLIME sends your opening message, then one message per card: the service photo, its text and the buttons Shop Now and See Full Collection. These are normal chat messages (no Meta approval and no Meta template fee). 3 to 5 cards work best. Each message counts as one WhatsApp message in your GLIME wallet.
+        GLIME sends your opening message, then one message per card: the service photo (if the card has one), its text and the buttons you named. These are normal chat messages (no Meta approval and no Meta template fee). 3 to 5 cards work best. Each message counts as one WhatsApp message in your GLIME wallet. A button name can be up to 20 characters and the two buttons of a card need different names.
       </div>`;
   }
 
@@ -1588,11 +1640,15 @@
     const cards = d.items
       .map((i, n) => {
         const img = S.offerImg[i.offer_id];
+        const second =
+          i.c_action === 'none'
+            ? ''
+            : `<div class="qb-cc-b">${pin('c_label', n, i.c_label, 20, DEF_C)}</div>`;
         return `
         <div class="qb-cc ${S.sel === n ? 'sel' : ''}" data-pi="${n}">
-          <div class="qb-cc-img">${img ? `<img src="${esc(img)}" alt="">` : 'Choose a service to show its photo'}</div>
+          <div class="qb-cc-img">${img ? `<img src="${esc(img)}" alt="">` : i.offer_id ? 'Photo of this service' : 'No photo (text only card)'}</div>
           <select class="qb-select" data-f="offer_id" data-i="${n}" data-change="1">
-            <option value="">Choose a service</option>
+            <option value="">No photo (text only)</option>
             ${S.offers
               .map(
                 o =>
@@ -1600,10 +1656,10 @@
               )
               .join('')}
           </select>
-          ${pin('title', n, i.title, 60, 'Product name', 'bold')}
+          ${pin('title', n, i.title, 60, 'Card name', 'bold')}
           ${pta('card_text', n, i.card_text, 160, 'Text on the card')}
-          <div class="qb-cc-b">↗ Shop Now</div>
-          <div class="qb-cc-b">↩ See Full Collection</div>
+          <div class="qb-cc-b">${pin('b1_label', n, i.b1_label, 20, DEF_B1)}</div>
+          ${second}
         </div>`;
       })
       .join('');
@@ -1617,45 +1673,63 @@
       </div>`;
   }
 
+  /* reply area of one card button: text, hand-over or another menu */
+  function cardReplyHtml(d, n, action, replyField, targetField, i) {
+    if (action === 'text') {
+      return `<div class="qb-in">${pta(replyField, n, i[replyField], 1024, 'Type the reply or link, e.g. Start your free trial here: https://yourbusiness.com/signup')}</div>`;
+    }
+    if (action === 'human') {
+      return (
+        `<div class="qb-in-note">Your team takes over this chat. You can send a message first (optional):</div>` +
+        `<div class="qb-in">${pta(replyField, n, i[replyField], 1024, 'e.g. Our team will reply to you shortly.')}</div>`
+      );
+    }
+    if (action === 'menu') {
+      const others = itemsOf('whatsapp').filter(m => m.id !== d.id);
+      const tgt = others.find(m => m.id === i[targetField]);
+      return `
+        <select class="qb-select" data-f="${targetField}" data-i="${n}" data-change="1">
+          <option value="">Choose a WhatsApp menu to open</option>
+          ${others.map(m => `<option value="${esc(m.id)}" ${i[targetField] === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}
+        </select>
+        ${tgt ? `<div class="qb-in"><div class="qb-in-note">This menu opens next:</div><div class="qb-in-body">${esc(tgt.body_text)}</div></div>` : ''}`;
+    }
+    return '';
+  }
+
   function carouselFlowHtml(d, n) {
     const i = d.items[n];
     const total = d.items.length;
     const title = i.title.trim() || 'Card ' + (n + 1);
-    const action = ['text', 'menu', 'human'].includes(i.c_action) ? i.c_action : 'text';
+    const a1 = ['buy', 'text', 'menu', 'human'].includes(i.b1_action) ? i.b1_action : 'buy';
+    const a2 = ['text', 'menu', 'human', 'none'].includes(i.c_action) ? i.c_action : 'text';
     const tools = `<div class="qb-row-tools">
         <button type="button" class="qb-btn small" aria-label="Move left" data-act="up" data-i="${n}" ${n === 0 ? 'disabled' : ''}>◀</button>
         <button type="button" class="qb-btn small" aria-label="Move right" data-act="down" data-i="${n}" ${n === total - 1 ? 'disabled' : ''}>▶</button>
         <button type="button" class="qb-btn small danger" data-act="del-item" data-i="${n}" ${total <= 2 ? 'disabled' : ''}>Remove</button>
       </div>`;
-    let reply = '';
-    if (action === 'text') {
-      reply = `<div class="qb-in">${pta('c_reply_text', n, i.c_reply_text, 1024, 'Type the reply, e.g. See our full collection here: https://yourshop.com')}</div>`;
-    } else if (action === 'human') {
-      reply =
-        `<div class="qb-in-note">Your team takes over this chat. You can send a message first (optional):</div>` +
-        `<div class="qb-in">${pta('c_reply_text', n, i.c_reply_text, 1024, 'e.g. Our team will reply to you shortly.')}</div>`;
-    } else {
-      const others = itemsOf('whatsapp').filter(m => m.id !== d.id);
-      const tgt = others.find(m => m.id === i.c_target_menu_id);
-      reply = `
-        <select class="qb-select" data-f="c_target_menu_id" data-i="${n}" data-change="1">
-          <option value="">Choose a WhatsApp menu to open</option>
-          ${others.map(m => `<option value="${esc(m.id)}" ${i.c_target_menu_id === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}
-        </select>
-        ${tgt ? `<div class="qb-in"><div class="qb-in-note">This menu opens next:</div><div class="qb-in-body">${esc(tgt.body_text)}</div></div>` : ''}`;
-    }
+    const buyNote =
+      a1 === 'buy'
+        ? `<div class="qb-in-note">GLIME asks “Do you want to buy ${esc(title)}?” with Yes / No buttons. On Yes, GLIME creates the order and sends the Pay securely button. Choose another action below if this card is not something to buy (a free trial, a booking, a link).</div>`
+        : '';
     return `
       <div class="qb-flow-head">
         <b>Card ${n + 1}: “${esc(title)}”</b>
         ${tools}
       </div>
-      <div class="qb-in-note">When the customer taps <b>Shop Now</b>, GLIME asks “Do you want to buy ${esc(title)}?” with Yes / No buttons. On Yes, GLIME creates the order and sends the Pay securely button. This part is automatic.</div>
-      <div class="qb-in-note">When the customer taps <b>See Full Collection</b>:</div>
-      <select class="qb-select" data-f="c_action" data-i="${n}" data-change="1">
-        ${['text', 'menu', 'human'].map(a => `<option value="${a}" ${action === a ? 'selected' : ''}>${esc(actionLabel(a))}</option>`).join('')}
+      <div class="qb-in-note"><b>First button: “${esc(b1Name(i))}”</b>. Type its name on the card above. When the customer taps it:</div>
+      <select class="qb-select" data-f="b1_action" data-i="${n}" data-change="1">
+        ${['buy', 'text', 'menu', 'human'].map(a => `<option value="${a}" ${a1 === a ? 'selected' : ''}>${esc(actionLabel(a))}</option>`).join('')}
       </select>
-      <div class="qb-out">See Full Collection</div>
-      ${reply}`;
+      <div class="qb-out">${esc(b1Name(i))}</div>
+      ${buyNote}
+      ${cardReplyHtml(d, n, a1, 'b1_reply_text', 'b1_target_menu_id', i)}
+      <div class="qb-in-note" style="margin-top:12px"><b>Second button${a2 === 'none' ? '' : ': “' + esc(cName(i)) + '”'}</b>${a2 === 'none' ? ' is hidden. Pick an action to show it.' : '. Type its name on the card above. When the customer taps it:'}</div>
+      <select class="qb-select" data-f="c_action" data-i="${n}" data-change="1">
+        ${['text', 'menu', 'human', 'none'].map(a => `<option value="${a}" ${a2 === a ? 'selected' : ''}>${esc(actionLabel(a))}</option>`).join('')}
+      </select>
+      ${a2 === 'none' ? '' : `<div class="qb-out">${esc(cName(i))}</div>`}
+      ${cardReplyHtml(d, n, a2, 'c_reply_text', 'c_target_menu_id', i)}`;
   }
 
   function rvCarouselHtml(m, active) {
@@ -1667,10 +1741,10 @@
         const img = S.offerImg[i.offer_id];
         return `
         <div class="qb-cc" style="cursor:default">
-          <div class="qb-cc-img">${img ? `<img src="${esc(img)}" alt="">` : 'No photo'}</div>
+          ${i.offer_id ? `<div class="qb-cc-img">${img ? `<img src="${esc(img)}" alt="">` : 'No photo'}</div>` : ''}
           <div class="qb-cc-t">${esc(i.card_text || i.title)}</div>
-          <button type="button" class="qb-rvb" style="width:100%" data-rv="tap" data-i="${n}" ${dis}>↗ Shop Now</button>
-          <button type="button" class="qb-rvb" style="width:100%" data-rv="tapc" data-i="${n}" ${dis}>↩ See Full Collection</button>
+          <button type="button" class="qb-rvb" style="width:100%" data-rv="tap" data-i="${n}" ${dis}>${esc(b1Name(i))}</button>
+          ${i.c_action === 'none' ? '' : `<button type="button" class="qb-rvb" style="width:100%" data-rv="tapc" data-i="${n}" ${dis}>${esc(cName(i))}</button>`}
         </div>`;
       })
       .join('');
@@ -1797,9 +1871,9 @@
     if (!row) return;
     const ch = chOf(row);
 
-    const users = itemsOf(ch).filter(
-      m => m.id !== id && (m.items || []).some(i => i.action === 'menu' && i.target_menu_id === id)
-    );
+    /* menus whose buttons open this menu (list/buttons items, and the buttons of carousel cards) */
+    const opens = i => i.target_menu_id === id || i.b1_target_menu_id === id || i.c_target_menu_id === id;
+    const users = itemsOf(ch).filter(m => m.id !== id && (m.items || []).some(i => opens(i)));
     const warn = users.length
       ? ' It is opened by a button in: ' + users.map(m => m.name).join(', ') + '. Those buttons will stop working until you change them.'
       : '';
@@ -1957,7 +2031,7 @@
     if (t.matches('.qb-ig-in')) t.size = Math.max(8, len(t.value) + 1);
 
     /* the chat below the menu shows the button name the customer taps */
-    if (f === 'title') renderFlow();
+    if (f === 'title' || f === 'b1_label' || f === 'c_label') renderFlow();
   }
 
   /* dropdowns and the welcome checkbox change the shape of the form, so redraw it */
@@ -1977,6 +2051,8 @@
           if (!it.card_text.trim() && o.short) it.card_text = Array.from(o.short).slice(0, 160).join('');
         }
       }
+      /* a second button that was hidden and is shown again needs a real action */
+      if (f === 'c_action' && t.value === 'none') it.c_label = '';
     } else if (f === 'is_welcome') {
       d.is_welcome = !!t.checked;
       if (d.is_welcome) d.trigger_qa_id = '';
