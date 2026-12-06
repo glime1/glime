@@ -4,6 +4,8 @@
    - Omni plan only. Growth clients see a locked card with an upgrade button instead (same Omni rule as the Follow-up page:
      active "ai-connections" module in client_modules). The backend must enforce the same rule, see BROADCAST_BACKEND_SPEC.md.
    - Only approved templates can be used (WhatsApp rule for customers silent for more than 24 hours).
+   - Templates are created on the Follow-up page (Templates > Create your own template) and sent to Meta from there in one click;
+     their approval status updates automatically, and approved ones appear here.
    - Client chooses who gets it (everyone, buyers, hot leads, by status, keyword), how many, and when.
    - If the template has an Image header, the client adds the photo (for example a Diwali poster) here.
    - Frontend only. Nothing is sent from this file: it calls the RPCs described in BROADCAST_BACKEND_SPEC.md
@@ -45,6 +47,7 @@
     '.gbc-prev{margin-top:10px;font-size:.74rem;color:var(--mu);line-height:1.7}' +
     '.gbc-in{background:var(--surf2);color:var(--tx);border:1px solid var(--bd);border-radius:9px;padding:9px 10px;outline:none;max-width:100%}' +
     '.gbc-in.num{width:100px}.gbc-in.txt{width:230px}' +
+    '.gbc-link{color:var(--cy);font-weight:700;text-decoration:none}.gbc-link:hover{text-decoration:underline}' +
     /* lock */
     '.gbc-lock{text-align:center;padding:26px 18px}' +
     '.gbc-lock h3{font-size:1.1rem;margin:10px 0 6px}' +
@@ -176,13 +179,14 @@
     }
 
     var res = await Promise.all([
-      sb.from('client_followup_templates').select('id,name,category,language,status,header,body,footer,buttons,samples,var_map').eq('client_id', cid).eq('status', 'approved').order('updated_at', { ascending: false }),
+      sb.from('client_followup_templates').select('id,name,category,language,status,header,body,footer,buttons,samples,var_map,system_key').eq('client_id', cid).eq('status', 'approved').order('updated_at', { ascending: false }),
       sb.from('leads').select('id,name,mobile,whatsapp,city_area,interest,product_service,status,priority,last_contacted_at,created_at').eq('client_id', cid).order('created_at', { ascending: false }).limit(5000),
       loadHistory()
     ]);
     if (res[0].error) throw res[0].error;
     if (res[1].error) throw res[1].error;
-    var templates = res[0].data || [];
+    /* delivery templates are sent automatically per order, never as a broadcast */
+    var templates = (res[0].data || []).filter(function (t) { return !/^delivery_/.test(t.system_key || ''); });
     var leads = res[1].data || [];
     var history = res[2];
 
@@ -240,24 +244,24 @@
 
     function tplOptions() {
       return templates.map(function (t) {
-        return '<option value="' + esc(t.id) + '"' + (t.id === f.tpl ? ' selected' : '') + '>' + esc(t.name) + ' (' + esc(t.language) + ', ' + esc(t.category) + ')</option>';
+        return '<option value="' + esc(t.id) + '"' + (t.id === f.tpl ? ' selected' : '') + '>' + esc(t.name) + ' (' + esc(t.language) + ', ' + esc(t.category) + (isImageHeader(t) ? ', photo' : '') + ')</option>';
       }).join('');
     }
 
     var warn = [];
     if (!connected) warn.push('WhatsApp is not connected. Connect it in Channels before sending.');
-    if (!templates.length) warn.push('You have no template that Meta has approved yet. Create one on the Follow-up page, get it approved in Meta Business Manager, then press "Refresh status from Meta" in Template follow-ups.');
+    if (!templates.length) warn.push('You have no approved template yet. Go to the Follow-up page and press "Create your own template" (you can add a photo for an offer). GLIME sends it to Meta for you and it appears here as soon as Meta approves it.');
 
     container.innerHTML =
       '<div class="section-head"><h2>Broadcast</h2><p>Send one Meta-approved template, such as a Diwali offer, to the leads saved in GLIME. Choose who gets it and how many, then watch how many saw it and replied.</p></div>' +
-      (warn.length ? '<div class="empty" style="margin-bottom:14px;color:#ffd58a">' + warn.map(function (w) { return '• ' + esc(w); }).join('<br>') + '</div>' : '') +
+      (warn.length ? '<div class="empty" style="margin-bottom:14px;color:#ffd58a">' + warn.map(function (w) { return '• ' + esc(w); }).join('<br>') + '<br><a class="gbc-link" href="follow-up.html">Open Follow-up page →</a></div>' : '') +
 
       '<section class="channel-card" id="bcRep"></section>' +
 
       '<section class="channel-card">' +
       '<div class="row" style="border-top:0"><div class="row-info"><b>Campaign name</b><small>Only for you, for example "Diwali offer 2026".</small></div>' +
       '<input class="gbc-in txt" id="bcName" type="text" maxlength="80" placeholder="Diwali offer"></div>' +
-      '<div class="row"><div class="row-info"><b>Template to send</b><small>Only templates approved by Meta are listed.</small></div>' +
+      '<div class="row"><div class="row-info"><b>Template to send</b><small>Only templates approved by Meta are listed. <a class="gbc-link" href="follow-up.html">Create a new template</a></small></div>' +
       '<select class="select" id="bcTpl">' + (templates.length ? tplOptions() : '<option value="">— none approved —</option>') + '</select></div>' +
       '<div class="row" id="bcPhotoRow"><div class="row-info"><b>Photo</b><small id="bcPhotoHelp"></small></div><div class="gbc-pc" id="bcPhotoCtl"></div></div>' +
       '<input type="file" id="bcFile" accept="image/jpeg,image/png" hidden>' +
@@ -463,7 +467,7 @@
       var help = $('bcPhotoHelp'), ctl = $('bcPhotoCtl');
       if (!t) { help.textContent = 'Choose a template first.'; ctl.innerHTML = ''; return; }
       if (!isImageHeader(t)) {
-        help.textContent = 'This template has no photo slot, so it is sent as text. To send a photo, create a template with a Photo header on the Follow-up page (Templates > WhatsApp templates).';
+        help.innerHTML = 'This template has no photo slot, so it is sent as text. To send a photo, create a template with a Photo on top: <a class="gbc-link" href="follow-up.html">Follow-up page → Create your own template</a>.';
         ctl.innerHTML = '';
         return;
       }
