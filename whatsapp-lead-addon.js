@@ -2,8 +2,8 @@
    block customer, linked Instagram channel.
    Needs whatsapp-sales-specialist.js first (uses window.GWA). Pin, tags and templates are saved in Supabase when the tables
    whatsapp_chat_meta / whatsapp_templates exist, otherwise on this device.
-   Block customer writes whatsapp_conversations.is_blocked / blocked_at / block_message; if those columns do not exist yet,
-   the block is kept on this device only and the user is told so. */
+   Block customer writes whatsapp_conversations.is_blocked / blocked_at / block_message. The server (policies + customer-block-notice)
+   stops AI and sends the notice; if the columns cannot be saved, the block is kept on this device only and the user is told so. */
 (() => {
 'use strict';
 const G = window.GWA; if (!G) return;
@@ -19,7 +19,7 @@ const STAGES = ['new', 'contacted', 'qualified', 'won', 'lost'];
 const DEFTAGS = ['Price asked', 'Delivery', 'Complaint', 'Order', 'Follow-up', 'VIP'];
 const DEFTPL = ['Hi {name}! Thanks for messaging us 😊 How can I help you?', 'Could you please share your name and city so we can help you better?', 'Sure {name}, let me check and get back to you in a minute 🙏'];
 /* Fixed notice the customer receives each time a blocked customer writes again (the server sends it; stored with the block). */
-const BLOCK_MSG = 'Namaste. Aapka yeh account is business ki taraf se block kar diya gaya hai. Hamare system ne aapke messages me spam ya galat istemal (misuse) jaisi activity payi hai, jaise bar-bar same message bhejna, bina matlab ke ya galat messages bhejna, ya business ko pareshan karne wali baatein. Isi wajah se ab is chat par aapko koi AI ya automatic reply nahi milega aur aapke naye messages par koi action nahi liya jayega.\n\nAgar aapko lagta hai ki yeh galti se hua hai, to kripya business se unke official contact number ya email par seedhe sampark karein. Dhanyavaad.';
+const BLOCK_MSG = 'Hello. This account has been blocked by this business. Our system detected spam or misuse of this chat, such as sending the same message again and again, sending irrelevant or inappropriate messages, or disturbing the business. Because of this, you will no longer receive any AI or automatic replies here, and no action will be taken on your new messages.\n\nIf you believe this was a mistake, please contact the business directly through their official phone number or email. Thank you.';
 const tagCol = t => { let h = 0; for (const ch of String(t)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h % 5; };
 const isHot = l => /high|urgent/.test((l && l.priority) || '');
 const nameOf = () => { const x = cur(); return c((x && x.lead && x.lead.name) || (x && x.customer_name)) || 'there'; };
@@ -50,7 +50,7 @@ function applyBlockUi() {
 function blockSheet() {
   const x = cur(); if (!x) return;
   const nm = nameOf() === 'there' ? 'this customer' : nameOf();
-  openSheet('Block this customer?', `<p class="gwa-blk-p">AI will stop replying to <b>${esc(nm)}</b> and you won’t be able to send messages in this chat until you unblock. If they message again, they receive this notice:</p><div class="gwa-blk-msg">${esc(BLOCK_MSG)}</div><div class="gwa-edit-actions gwa-two"><button type="button" class="secondary-btn" data-blk-cancel>Cancel</button><button type="button" class="primary-btn danger-btn" data-blk-ok>Block customer</button></div>`);
+  openSheet('Block this customer?', `<p class="gwa-blk-p">AI will stop replying to <b>${esc(nm)}</b> and you won’t be able to send messages in this chat until you unblock. Every time they message again, they receive this notice:</p><div class="gwa-blk-msg">${esc(BLOCK_MSG)}</div><div class="gwa-edit-actions gwa-two"><button type="button" class="secondary-btn" data-blk-cancel>Cancel</button><button type="button" class="primary-btn danger-btn" data-blk-ok>Block customer</button></div>`);
   M.sheet = 'block';
 }
 async function setBlocked(on, btn) {
@@ -61,7 +61,7 @@ async function setBlocked(on, btn) {
     const r = await sb.from('whatsapp_conversations').update(patch).eq('id', x.id).eq('client_id', st.clientId).select('id');
     let cloud = true;
     if (r.error) {
-      if (/column|schema cache|does not exist/i.test(String(r.error.message || ''))) cloud = false; else throw r.error;
+      if (/column|schema cache|does not exist|permission denied/i.test(String(r.error.message || ''))) cloud = false; else throw r.error;
     } else if (!r.data || !r.data.length) cloud = false;
     const l = blkLocal();
     if (cloud) {
