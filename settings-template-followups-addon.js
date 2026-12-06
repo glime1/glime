@@ -1,6 +1,10 @@
 /* GLIME Settings addon: "Template follow-ups"
    Lets the client pick which Meta-approved WhatsApp templates GLIME may use after the customer's 24-hour window closes.
    - Utility template: sent automatically.  - Marketing template: only after the client approves each one.
+   - The client sets when each one goes out (hours / days of silence), the daily limit and the lookback.
+   - Templates are created on the Follow-up page (Create your own template) and sent to Meta from there.
+   - Not listed here: delivery update templates (shipped, out for delivery, delivered, failed, return); they go out
+     automatically per order. Photo templates are not listed either; they are for Settings > Broadcast.
    - Also needs, in Settings > Channels > WhatsApp: Channel enabled, Automation and Follow-ups switched on.
    Needs tables: client_followup_templates, client_template_followup_settings, client_template_followup_log
    and the edge function whatsapp-template-sync. */
@@ -21,19 +25,23 @@
     }).join('');
   }
   function num(id, v, min, max) { return '<input id="' + id + '" type="number" inputmode="numeric" min="' + min + '" max="' + max + '" value="' + esc(v) + '" style="' + inp + '">'; }
+  /* delivery templates are automatic; photo templates are for Broadcast */
+  function pickable(t) {
+    return !/^delivery_/.test(t.system_key || '') && !(t.header && String(t.header.type || '').toLowerCase() === 'image');
+  }
 
   async function render(ctx) {
     var container = ctx.container, cid = ctx.state.client.client_id;
     var r = await Promise.all([
-      sb.from('client_followup_templates').select('id,name,category,language,status,rejection_reason,last_synced_at').eq('client_id', cid).order('updated_at', { ascending: false }),
+      sb.from('client_followup_templates').select('id,name,category,language,status,rejection_reason,last_synced_at,system_key,header').eq('client_id', cid).order('updated_at', { ascending: false }),
       sb.from('client_template_followup_settings').select('*').eq('client_id', cid).maybeSingle(),
       sb.from('client_template_followup_log').select('kind,status,error_code,created_at').eq('client_id', cid).order('created_at', { ascending: false }).limit(15),
       sb.from('client_action_requests').select('id,target_label,action_payload,created_at').eq('client_id', cid).eq('intent', 'template_follow_up').eq('status', 'proposed').order('created_at', { ascending: false }).limit(30)
     ]);
     if (r[0].error || r[1].error) throw (r[0].error || r[1].error);
     var tpls = r[0].data || [], s = r[1].data || {}, logs = r[2].data || [], pend = r[3].data || [];
-    var okU = tpls.filter(function (t) { return t.status === 'approved' && t.category === 'utility'; });
-    var okM = tpls.filter(function (t) { return t.status === 'approved' && t.category === 'marketing'; });
+    var okU = tpls.filter(function (t) { return t.status === 'approved' && t.category === 'utility' && pickable(t); });
+    var okM = tpls.filter(function (t) { return t.status === 'approved' && t.category === 'marketing' && pickable(t); });
     var wa = (ctx.state.settings || []).filter(function (x) { return x.channel === 'whatsapp'; })[0];
     var waOff = wa && (wa.enabled === false || wa.automation_enabled === false || wa.followups_enabled === false);
     var conn = (ctx.state.connections || []).filter(function (x) { return x.channel === 'whatsapp'; })[0];
@@ -42,11 +50,11 @@
     var warn = [];
     if (!conn || conn.status !== 'connected') warn.push('WhatsApp is not connected.');
     if (waOff) warn.push('In Channels > WhatsApp, switch on Channel enabled, Automation and Follow-ups. Template follow-ups will not run until then.');
-    if (!okU.length && !okM.length) warn.push('You have no template that Meta has approved yet. Add one on the Follow-up page, submit it in Meta Business Manager, then press "Refresh status from Meta".');
+    if (!okU.length && !okM.length) warn.push('You have no approved template to choose from yet. On the Follow-up page press "Create your own template" (Utility or Marketing). GLIME sends it to Meta for you and it appears here as soon as Meta approves it.');
 
     container.innerHTML =
-      '<div class="section-head"><h2>Template follow-ups</h2><p>After a customer has been silent for more than 24 hours, WhatsApp only allows Meta-approved templates. Choose which ones GLIME may use.</p></div>' +
-      (warn.length ? '<div class="empty" style="margin-bottom:14px;color:#ffd58a">' + warn.map(function (w) { return '• ' + esc(w); }).join('<br>') + '</div>' : '') +
+      '<div class="section-head"><h2>Template follow-ups</h2><p>After a customer has been silent for more than 24 hours, WhatsApp only allows Meta-approved templates. Choose which of your templates GLIME may use, and when. Delivery updates (shipped, out for delivery, delivered) go out automatically and are not set here.</p></div>' +
+      (warn.length ? '<div class="empty" style="margin-bottom:14px;color:#ffd58a">' + warn.map(function (w) { return '• ' + esc(w); }).join('<br>') + '<br><a href="follow-up.html" style="color:var(--cy);font-weight:700">Open Follow-up page →</a></div>' : '') +
       (pend.length ? '<div class="section-head"><h2>Waiting for your approval (' + pend.length + ')</h2><p>These Marketing messages are ready. Nothing is sent until you press Approve and send. Each costs ₹1.20.</p></div>' + pend.map(function (q) {
         var pl = q.action_payload || {};
         return '<section class="channel-card" style="margin-bottom:12px"><b>' + esc(q.target_label || 'Customer') + '</b><p class="note" style="white-space:pre-wrap">' + esc(pl.message || '') + '</p><small class="note">Template: ' + esc(pl.template_name || '') + ' · ' + esc(fmt(q.created_at)) + '</small>' +
@@ -55,16 +63,16 @@
       '<section class="channel-card">' +
       '<div class="row" style="border-top:0"><div class="row-info"><b>Use template follow-ups</b><small>Off by default. Nothing is sent to customers while this is off.</small></div>' +
       '<label class="sw"><input type="checkbox" id="tfEnabled"' + (s.enabled ? ' checked' : '') + '><span></span></label></div>' +
-      '<div class="row"><div class="row-info"><b>Utility template</b><small>Sent automatically, once, to a customer who went quiet. Costs ₹0.80 per message.</small></div>' +
+      '<div class="row"><div class="row-info"><b>Utility template</b><small>Sent automatically, once, to a customer who went quiet. Costs ₹0.80 per message. <a href="follow-up.html" style="color:var(--cy);font-weight:700">Create a new one</a></small></div>' +
       '<select class="select" id="tfUtil">' + opts(okU, s.utility_template_id) + '</select></div>' +
-      '<div class="row"><div class="row-info"><b>Marketing template</b><small>GLIME prepares it, and it is sent only after you approve it. Costs ₹1.20 per message.</small></div>' +
+      '<div class="row"><div class="row-info"><b>Marketing template</b><small>GLIME prepares it, and it is sent only after you approve it. Costs ₹1.20 per message. For an offer with a photo, use Broadcast instead.</small></div>' +
       '<select class="select" id="tfMkt">' + opts(okM, s.marketing_template_id) + '</select></div>' +
       '<div class="row"><div class="row-info"><b>Send utility after (hours of silence)</b><small>24 to 168.</small></div>' + num('tfUH', s.utility_after_hours || 25, 24, 168) + '</div>' +
       '<div class="row"><div class="row-info"><b>Prepare marketing after (days of silence)</b><small>2 to 30.</small></div>' + num('tfMD', s.marketing_after_days || 3, 2, 30) + '</div>' +
       '<div class="row"><div class="row-info"><b>Ignore customers silent for more than (days)</b><small>2 to 30.</small></div>' + num('tfLB', s.lookback_days || 7, 2, 30) + '</div>' +
       '<div class="row"><div class="row-info"><b>Maximum template messages per day</b><small>1 to 1000. Counts utility and marketing together.</small></div>' + num('tfMX', s.max_per_day || 20, 1, 1000) + '</div>' +
       '<div class="actions"><button class="btn primary" id="tfSave">Save changes</button><button class="btn" id="tfSync">Refresh status from Meta</button></div>' +
-      '<p class="note">GLIME skips customers who asked to stop, closed leads, recent buyers and customers with missing details. Messages go out between 9 AM and 9 PM IST.' + (last ? ' Template status last checked ' + esc(fmt(last)) + '.' : '') + '</p>' +
+      '<p class="note">GLIME skips customers who asked to stop, closed leads, recent buyers and customers with missing details. Messages go out between 9 AM and 9 PM IST.' + (last ? ' Template status last checked ' + esc(fmt(last)) + '.' : '') + ' Template status also updates by itself.</p>' +
       '</section>' +
       '<div class="section-head" style="margin-top:20px"><h2>Recent activity</h2></div>' +
       (logs.length ? logs.map(function (l) {
@@ -91,7 +99,7 @@
       if (res.error) { toast('Could not refresh status. Try again in a minute.', true); return; }
       var d = res.data || {};
       var note = (d.detail && d.detail.notes && d.detail.notes[0]) || '';
-      if (note.indexOf('meta_error:200') === 0) { toast('Meta did not allow GLIME to read template status for this WhatsApp account. Set the status on the template card yourself for now.', true); return; }
+      if (note.indexOf('meta_error:200') === 0) { toast('Meta did not allow GLIME to read template status for this WhatsApp account. Please reconnect WhatsApp in Connectors.', true); return; }
       if (note === 'meta_token_invalid') { toast('Your WhatsApp connection has expired. Please reconnect WhatsApp in Connectors.', true); return; }
       if (note === 'whatsapp_not_connected') { toast('WhatsApp is not connected.', true); return; }
       toast(d.throttled ? 'Status was refreshed a moment ago.' : ('Checked ' + (d.checked || 0) + ' templates, ' + (d.updated || 0) + ' changed.'));
