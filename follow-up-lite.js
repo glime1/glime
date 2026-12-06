@@ -200,7 +200,11 @@
       if (s === 'draft') acts = '<button class="btn primary sm" data-act="submit" data-id="' + t.id + '" type="button"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Sending…' : 'Send to Meta') + '</button>';
       else if (s === 'rejected' || s === 'paused') acts = '<button class="btn primary sm" data-act="submit" data-id="' + t.id + '" type="button"' + (busy ? ' disabled' : '') + '>Fix and resend</button>';
     }
-    return '<div class="tcard"><div class="tcard-top"><b>' + esc(t.name) + '</b><span class="chip ' + st.cls + '">' + st.txt + '</span></div>' +
+    var isDlv = /^delivery_/.test(t.system_key || '');
+    if (S.omni && s === 'approved' && !isDlv && ['utility', 'marketing'].indexOf(lc(t.category)) > -1) acts += '<a class="btn wa sm" href="settings.html#broadcast">Send as broadcast</a>';
+    var hasPhoto = !!(t.header && lc(t.header.type) === 'image');
+    return '<div class="tcard"><div class="tcard-top"><b>' + esc(t.name) + '</b>' + (hasPhoto ? '<span class="chip off">📷 Photo</span>' : '') + '<span class="chip ' + st.cls + '">' + st.txt + '</span></div>' +
+      (t.header && lc(t.header.type) === 'text' && t.header.text ? '<p><b>' + esc(t.header.text) + '</b></p>' : '') +
       '<p>' + esc(t.body || '') + '</p>' +
       (s === 'rejected' && t.rejection_reason ? '<div class="why">Reason: ' + esc(t.rejection_reason) + '</div>' : '') +
       (t.meta_submit_error && s === 'draft' ? '<div class="why">' + esc(t.meta_submit_error) + '</div>' : '') +
@@ -219,15 +223,16 @@
       var drafts = S.templates.filter(function (t) { return lc(t.status) === 'draft'; }).length;
       var sub = S.templates.filter(function (t) { return lc(t.status) === 'submitted'; }).length;
       note.innerHTML = 'After you send a template to Meta, its status updates <b>automatically</b> (usually a few minutes to 24 hours).' + (sub ? ' <b>' + sub + '</b> currently under Meta review.' : '');
-      top.innerHTML = (drafts ? '<button class="btn primary" data-act="submit-all" type="button">Send all ' + drafts + ' to Meta</button>' : '') +
+      top.innerHTML = '<button class="btn wa" data-act="new-template" type="button">+ Create your own template</button>' +
+        (drafts ? '<button class="btn primary" data-act="submit-all" type="button">Send all ' + drafts + ' to Meta</button>' : '') +
         '<button class="btn ghost" data-act="refresh" type="button">' + icon('i-refresh') + ' Check status</button>';
     }
     var dl = S.templates.filter(function (t) { return /^delivery_/.test(t.system_key || ''); });
     var fu = S.templates.filter(function (t) { return !/^delivery_/.test(t.system_key || ''); });
     var h = '';
-    if (fu.length) h += '<div class="grp-h">Follow-up templates</div>' + fu.map(tplCard).join('');
+    if (fu.length) h += '<div class="grp-h">Follow-up and broadcast templates</div>' + fu.map(tplCard).join('');
     if (dl.length) h += '<div class="grp-h">Delivery templates (created automatically)</div>' + dl.map(tplCard).join('');
-    if (!h) h = '<div class="empty">No templates yet. Add a ready-made one below.</div>';
+    if (!h) h = '<div class="empty">No templates yet. Create your own or add a ready-made one below.</div>';
     $('tplGroups').innerHTML = h;
 
     var have = {}; S.templates.forEach(function (t) { if (t.preset_key) have[t.preset_key] = 1; });
@@ -343,8 +348,91 @@
     if (r.error) throw r.error; S.dlv = r.data; renderDelivery();
   }
 
+  /* ---------- create your own template ---------- */
+  var FIELDS = [['name', 'Customer name'], ['city_area', 'City / area'], ['interest', 'Interest'], ['product_service', 'Product / service']];
+  var TF = { photo: null, vars: {} };
+  function varsOf(txt) { var o = {}, m, re = /\{\{(\d+)\}\}/g; while ((m = re.exec(txt || ''))) o[+m[1]] = 1; return Object.keys(o).map(Number).sort(function (a, b) { return a - b; }); }
+  function newTemplate() {
+    TF = { photo: null, vars: {} };
+    openModal('Create your own template',
+      '<p class="muted" style="margin:0 0 10px">Write it once, Meta approves it, then use it for follow-ups or send it as a <b>Broadcast</b> (for example a Diwali offer with a photo).</p>' +
+      '<label class="fl" for="tfName">Template name</label><input class="tf" id="tfName" maxlength="60" placeholder="diwali offer 2026"><small class="muted" id="tfSlug"></small>' +
+      '<div class="tf-two"><div><label class="fl" for="tfLang">Language</label><select class="tf" id="tfLang"><option value="en">English</option><option value="hi">Hindi</option></select></div>' +
+      '<div><label class="fl" for="tfCat">Type</label><select class="tf" id="tfCat"><option value="marketing">Marketing (offers, promotions)</option><option value="utility">Utility (updates about an order or booking)</option></select></div></div>' +
+      '<label class="fl" for="tfHead">Top of the message</label><select class="tf" id="tfHead"><option value="none">Nothing</option><option value="image">Photo (for example your offer poster)</option><option value="text">Short title</option></select>' +
+      '<div id="tfHeadText" hidden><input class="tf" id="tfHeadTxt" maxlength="60" placeholder="Festival offer"></div>' +
+      '<div id="tfHeadPhoto" hidden><input class="tf" id="tfFile" type="file" accept="image/jpeg,image/png"><small class="muted">Optional sample photo for Meta (JPG or PNG, up to 5 MB). You choose the real photo each time you send a broadcast.</small></div>' +
+      '<label class="fl" for="tfBody">Message</label><textarea class="tf" id="tfBody" rows="6" maxlength="1024" placeholder="Hi {{1}}, our Diwali sale is live! Get 20% off on all orders this week."></textarea>' +
+      '<div class="row-acts"><button class="btn ghost sm" data-act="tpl-add-var" type="button">+ Add customer detail</button><small class="muted">Do not start or end the message with a detail.</small></div>' +
+      '<div id="tfVars"></div>' +
+      '<label class="fl" for="tfFoot">Footer (optional)</label><input class="tf" id="tfFoot" maxlength="60" placeholder="Reply STOP to opt out">' +
+      '<label class="fl" for="tfBtn">Button (optional)</label><select class="tf" id="tfBtn"><option value="none">No button</option><option value="url">Open a website</option><option value="quick_reply">Quick reply</option></select>' +
+      '<div id="tfBtnBox" hidden><input class="tf" id="tfBtnText" maxlength="25" placeholder="Button text, e.g. Shop now"><input class="tf" id="tfBtnVal" placeholder="https://yourshop.com" hidden></div>' +
+      '<div class="modal-acts"><button class="btn ghost" data-act="close-modal" type="button">Cancel</button><button class="btn wa" data-act="tpl-create" type="button" id="tfSave">Save and send to Meta</button></div>');
+  }
+  function renderVars() {
+    var vs = varsOf($('tfBody').value);
+    $('tfVars').innerHTML = vs.length ? vs.map(function (n) {
+      var cur = TF.vars[n] || { f: 'name', s: '' };
+      return '<div class="tf-var"><b>{{' + n + '}}</b><select class="tf" data-vf="' + n + '">' + FIELDS.map(function (f) { return '<option value="' + f[0] + '"' + (cur.f === f[0] ? ' selected' : '') + '>' + f[1] + '</option>'; }).join('') + '</select>' +
+        '<input class="tf" data-vs="' + n + '" maxlength="60" placeholder="Example for Meta, e.g. Rahul" value="' + esc(cur.s) + '"></div>';
+    }).join('') : '';
+  }
+  function addVar() {
+    var ta = $('tfBody'), n = (varsOf(ta.value).pop() || 0) + 1, at = ta.selectionStart == null ? ta.value.length : ta.selectionStart;
+    ta.value = ta.value.slice(0, at) + '{{' + n + '}}' + ta.value.slice(at); ta.focus(); renderVars();
+  }
+  async function createTemplate() {
+    var name = $('tfName').value.trim(), body = $('tfBody').value.trim();
+    if (!name) throw new Error('Give the template a name.');
+    if (!body) throw new Error('Write the message.');
+    var vs = varsOf(body), map = [], samples = [];
+    vs.forEach(function (n) { var v = TF.vars[n] || { f: 'name', s: '' }; if (!v.s.trim()) throw new Error('Add an example for {{' + n + '}}.'); map.push(v.f); samples.push(v.s.trim()); });
+    var ht = $('tfHead').value, header = { type: ht, text: ht === 'text' ? $('tfHeadTxt').value.trim() : '' };
+    var bt = $('tfBtn').value, buttons = [];
+    if (bt !== 'none') {
+      var txt = $('tfBtnText').value.trim(); if (!txt) throw new Error('Add the button text.');
+      buttons.push({ type: bt === 'url' ? 'url' : 'quick_reply', text: txt, value: bt === 'url' ? $('tfBtnVal').value.trim() : '' });
+    }
+    var save = $('tfSave'); save.disabled = true; save.textContent = 'Sending…';
+    try {
+      if (ht === 'image' && TF.photo) {
+        var f = TF.photo, ext = f.type === 'image/png' ? 'png' : 'jpg', path = cid() + '/templates/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.' + ext;
+        var up = await db.storage.from('client-assets').upload(path, f, { contentType: f.type, upsert: false });
+        if (up.error) throw new Error(up.error.message || 'Could not upload the photo.');
+        header.sample_path = path;
+      }
+      var r = await callFn(SUBMIT_FN, { action: 'create', template: { name: name, language: $('tfLang').value, category: $('tfCat').value, header: header, body: body, footer: $('tfFoot').value.trim(), buttons: buttons, samples: samples, var_map: map } });
+      closeModal(); summarize(r, 'Template sent to Meta. Its status will update automatically.'); await reload();
+    } catch (e) {
+      save.disabled = false; save.textContent = 'Save and send to Meta';
+      if (e && e.data && e.data.results) { closeModal(); toast(friendly(e), 'error'); await reload(); return; }
+      throw e;
+    }
+  }
+  function bindForm() {
+    document.addEventListener('input', function (e) {
+      var t = e.target; if (!t || !$('tfBody')) return;
+      if (t.id === 'tfName') $('tfSlug').textContent = t.value.trim() ? 'Saved as: ' + t.value.toLowerCase().trim().replace(/[^a-z0-9_]+/g, '_').replace(/^_+|_+$/g, '') : '';
+      if (t.id === 'tfBody') renderVars();
+      if (t.getAttribute && t.getAttribute('data-vs')) { var n = t.getAttribute('data-vs'); TF.vars[n] = TF.vars[n] || { f: 'name', s: '' }; TF.vars[n].s = t.value; }
+    });
+    document.addEventListener('change', function (e) {
+      var t = e.target; if (!t || !$('tfBody')) return;
+      if (t.id === 'tfHead') { $('tfHeadText').hidden = t.value !== 'text'; $('tfHeadPhoto').hidden = t.value !== 'image'; }
+      if (t.id === 'tfBtn') { $('tfBtnBox').hidden = t.value === 'none'; $('tfBtnVal').hidden = t.value !== 'url'; }
+      if (t.id === 'tfFile') {
+        var f = t.files && t.files[0];
+        if (f && (['image/jpeg', 'image/png'].indexOf(f.type) < 0 || f.size > 5 * 1024 * 1024)) { toast('Choose a JPG or PNG photo up to 5 MB.', 'error'); t.value = ''; TF.photo = null; return; }
+        TF.photo = f || null;
+      }
+      if (t.getAttribute && t.getAttribute('data-vf')) { var n = t.getAttribute('data-vf'); TF.vars[n] = TF.vars[n] || { f: 'name', s: '' }; TF.vars[n].f = t.value; }
+    });
+  }
+
   /* ---------- events ---------- */
   function bind() {
+    bindForm();
     function menu(on) { document.body.classList.toggle('menu-open', on); }
     $('burger').addEventListener('click', function () { menu(true); });
     $('sbClose').addEventListener('click', function () { menu(false); });
@@ -377,6 +465,9 @@
       if (a === 'submit') return submitOne(id);
       if (a === 'submit-all') { b.disabled = true; try { await submitAll(); } finally { b.disabled = false; } return; }
       if (a === 'add-preset') { b.disabled = true; try { await addPreset(b.getAttribute('data-key')); } finally { b.disabled = false; } return; }
+      if (a === 'new-template') return newTemplate();
+      if (a === 'tpl-add-var') return addVar();
+      if (a === 'tpl-create') return createTemplate();
       if (a === 'refresh') return refreshStatus(false);
       if (a === 'setup-delivery') { b.disabled = true; try { await setupDelivery(); } finally { b.disabled = false; } return; }
     }));
