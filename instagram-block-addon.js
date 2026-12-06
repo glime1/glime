@@ -1,15 +1,15 @@
 /* GLIME — Instagram Sales add-on:
    1) Block customer (same idea as the WhatsApp page): AI and sending stop for that chat, fixed notice is stored with the block.
    2) When a customer taps the WhatsApp button and the two leads are linked, their WhatsApp number shows here automatically.
-   Needs instagram-sales-specialist.js first (uses window.GIG). Frontend only.
-   Block writes instagram_conversations.is_blocked / blocked_at / block_message; if those columns do not exist yet,
-   the block is kept on this device only and the user is told so. */
+   Needs instagram-sales-specialist.js first (uses window.GIG).
+   Block writes instagram_conversations.is_blocked / blocked_at / block_message. The server (policies + customer-block-notice) stops AI and
+   sends the notice. If the columns cannot be saved, the block is kept on this device only and the user is told so. */
 (() => {
 'use strict';
 const G = window.GIG; if (!G) return;
 const { db, S, $, toast } = G;
 const c = v => String(v ?? '').trim();
-const BLOCK_MSG = 'Namaste. Aapka yeh account is business ki taraf se block kar diya gaya hai. Hamare system ne aapke messages me spam ya galat istemal (misuse) jaisi activity payi hai, jaise bar-bar same message bhejna, bina matlab ke ya galat messages bhejna, ya business ko pareshan karne wali baatein. Isi wajah se ab is chat par aapko koi AI ya automatic reply nahi milega aur aapke naye messages par koi action nahi liya jayega.\n\nAgar aapko lagta hai ki yeh galti se hua hai, to kripya business se unke official contact number ya email par seedhe sampark karein. Dhanyavaad.';
+const BLOCK_MSG = 'Hello. This account has been blocked by this business. Our system detected spam or misuse of this chat, such as sending the same message again and again, sending irrelevant or inappropriate messages, or disturbing the business. Because of this, you will no longer receive any AI or automatic replies here, and no action will be taken on your new messages.\n\nIf you believe this was a mistake, please contact the business directly through their official phone number or email. Thank you.';
 const digits = v => { const d = c(v).replace(/\D/g, ''); return d.length === 10 ? '91' + d : d; };
 const WA = {};            /* instagram lead id -> WhatsApp number found automatically */
 let lastLeads = null;
@@ -41,7 +41,7 @@ function dlg(on) { const d = $('gigDlg'); if (d) d.classList.toggle('on', on); }
 function blockDialog() {
   const x = convOf(); if (!x) return;
   const nm = x.username ? '@' + x.username : 'this customer';
-  $('gigDlgText').textContent = 'AI will stop replying to ' + nm + ' and you won\u2019t be able to send messages in this chat until you unblock. If they message again, they receive this notice:';
+  $('gigDlgText').textContent = 'AI will stop replying to ' + nm + ' and you won\u2019t be able to send messages in this chat until you unblock. Every time they message again, they receive this notice:';
   $('gigDlgMsg').textContent = BLOCK_MSG;
   dlg(true);
 }
