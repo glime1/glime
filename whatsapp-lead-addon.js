@@ -1,6 +1,9 @@
-/* GLIME — WhatsApp Sales add-on: Instagram-style lead tools, Instagram ID, AI fill, 24h window timer, pin, tags, templates.
+/* GLIME — WhatsApp Sales add-on: Instagram-style lead tools, Instagram ID, AI fill, 24h window timer, pin, tags, templates,
+   block customer, linked Instagram channel.
    Needs whatsapp-sales-specialist.js first (uses window.GWA). Pin, tags and templates are saved in Supabase when the tables
-   whatsapp_chat_meta / whatsapp_templates exist, otherwise on this device. */
+   whatsapp_chat_meta / whatsapp_templates exist, otherwise on this device.
+   Block customer writes whatsapp_conversations.is_blocked / blocked_at / block_message; if those columns do not exist yet,
+   the block is kept on this device only and the user is told so. */
 (() => {
 'use strict';
 const G = window.GWA; if (!G) return;
@@ -15,6 +18,8 @@ const M = { meta: {}, cloud: false, tpl: [], tplCloud: false, tag: '', pinOnly: 
 const STAGES = ['new', 'contacted', 'qualified', 'won', 'lost'];
 const DEFTAGS = ['Price asked', 'Delivery', 'Complaint', 'Order', 'Follow-up', 'VIP'];
 const DEFTPL = ['Hi {name}! Thanks for messaging us 😊 How can I help you?', 'Could you please share your name and city so we can help you better?', 'Sure {name}, let me check and get back to you in a minute 🙏'];
+/* Fixed notice the customer receives each time a blocked customer writes again (the server sends it; stored with the block). */
+const BLOCK_MSG = 'Namaste. Aapka yeh account is business ki taraf se block kar diya gaya hai. Hamare system ne aapke messages me spam ya galat istemal (misuse) jaisi activity payi hai, jaise bar-bar same message bhejna, bina matlab ke ya galat messages bhejna, ya business ko pareshan karne wali baatein. Isi wajah se ab is chat par aapko koi AI ya automatic reply nahi milega aur aapke naye messages par koi action nahi liya jayega.\n\nAgar aapko lagta hai ki yeh galti se hua hai, to kripya business se unke official contact number ya email par seedhe sampark karein. Dhanyavaad.';
 const tagCol = t => { let h = 0; for (const ch of String(t)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h % 5; };
 const isHot = l => /high|urgent/.test((l && l.priority) || '');
 const nameOf = () => { const x = cur(); return c((x && x.lead && x.lead.name) || (x && x.customer_name)) || 'there'; };
@@ -24,6 +29,53 @@ function setBusy(btn, on, label) {
   if (on) { btn.dataset.o = btn.textContent; btn.textContent = label || 'Please wait…'; btn.disabled = true; }
   else { if (btn.dataset.o) btn.textContent = btn.dataset.o; btn.disabled = false; }
 }
+
+/* ---------- blocked customers ---------- */
+const blkLocal = () => { try { return JSON.parse(localStorage.getItem('gwa_blocked') || '{}') || {}; } catch (_) { return {}; } };
+const isBlk = x => { if (!x) return false; if (typeof x.is_blocked === 'boolean') return x.is_blocked; return !!blkLocal()[x.id]; };
+function updateBlockLabel() {
+  const on = isBlk(cur());
+  document.querySelectorAll('[data-g="block"]').forEach(b => { b.textContent = on ? '✓ Unblock customer' : '🚫 Block customer'; b.classList.toggle('on', on); });
+  const l = q('.gwa-bl'); if (l) l.textContent = on ? 'Unblock customer' : 'Block customer';
+}
+function blkBar() {
+  const el = $('gwaBlk'), on = isBlk(cur()); if (!el) return;
+  el.className = 'gwa-blk' + (on ? '' : ' hidden');
+  el.textContent = on ? '🚫 Customer blocked. Sending is off for this chat until you unblock.' : '';
+}
+function applyBlockUi() {
+  const comp = $('composer'); if (comp) comp.classList.toggle('gwa-blocked', isBlk(cur()));
+  blkBar(); winBar(); updateBlockLabel();
+}
+function blockSheet() {
+  const x = cur(); if (!x) return;
+  const nm = nameOf() === 'there' ? 'this customer' : nameOf();
+  openSheet('Block this customer?', `<p class="gwa-blk-p">AI will stop replying to <b>${esc(nm)}</b> and you won’t be able to send messages in this chat until you unblock. If they message again, they receive this notice:</p><div class="gwa-blk-msg">${esc(BLOCK_MSG)}</div><div class="gwa-edit-actions gwa-two"><button type="button" class="secondary-btn" data-blk-cancel>Cancel</button><button type="button" class="primary-btn danger-btn" data-blk-ok>Block customer</button></div>`);
+  M.sheet = 'block';
+}
+async function setBlocked(on, btn) {
+  const x = cur(); if (!x) return;
+  setBusy(btn, true, on ? 'Blocking…' : 'Unblocking…');
+  try {
+    const patch = on ? { is_blocked: true, blocked_at: new Date().toISOString(), block_message: BLOCK_MSG } : { is_blocked: false, blocked_at: null };
+    const r = await sb.from('whatsapp_conversations').update(patch).eq('id', x.id).eq('client_id', st.clientId).select('id');
+    let cloud = true;
+    if (r.error) {
+      if (/column|schema cache|does not exist/i.test(String(r.error.message || ''))) cloud = false; else throw r.error;
+    } else if (!r.data || !r.data.length) cloud = false;
+    const l = blkLocal();
+    if (cloud) {
+      delete l[x.id]; x.is_blocked = on;
+      const row = st.convs.find(v => v.id === x.id); if (row) row.is_blocked = on;
+    } else if (on) l[x.id] = 1; else delete l[x.id];
+    try { localStorage.setItem('gwa_blocked', JSON.stringify(l)); } catch (_) {}
+    closeSheet(); applyBlockUi(); decorate(); renderTools();
+    if (cloud) toast(on ? 'Customer blocked.' : 'Customer unblocked.');
+    else toast((on ? 'Blocked on this device only' : 'Unblocked on this device only') + ' — the server could not save it, so AI may still reply.', true);
+  } catch (e) { toast(friendly(e), true); }
+  finally { setBusy(btn, false); }
+}
+function blockToggle() { if (isBlk(cur())) setBlocked(false); else blockSheet(); }
 
 /* ---------- Instagram ID of the same customer (never the other way round) ---------- */
 async function igOf(conv) {
@@ -54,9 +106,28 @@ async function igOf(conv) {
   M.ig.set(key, res);
   return res;
 }
+/* WhatsApp number + Instagram profile of the same customer, with a button that opens the Instagram profile */
+function renderChannels(conv, r) {
+  let card = $('gwaChannels');
+  if (!r) { if (card) card.remove(); return; }
+  if (!card) {
+    const first = q('#context .context-card'); if (!first) return;
+    card = document.createElement('div'); card.id = 'gwaChannels'; card.className = 'context-card';
+    first.after(card);
+  }
+  const un = c(r.username).replace(/^@/, ''), ok = /^[A-Za-z0-9._]{1,30}$/.test(un), wa = c(conv.customer_phone);
+  card.innerHTML = `<div class="card-label">LINKED CHANNELS</div>
+  <div class="gwa-ch">
+    <div class="gwa-ch-row"><span>WhatsApp</span><strong>${esc(wa || '—')}</strong></div>
+    <div class="gwa-ch-row"><span>Instagram</span><strong>${ok ? '@' + esc(un) : 'ID ' + esc(r.instagram_user_id || '—')}</strong></div>
+  </div>
+  ${ok ? `<a class="secondary-btn full gwa-ig-open" href="https://www.instagram.com/${encodeURIComponent(un)}/" target="_blank" rel="noopener noreferrer">Open on Instagram ↗</a>` : '<p class="ctx-note">Instagram username is not available yet, so the profile can’t be opened from here.</p>'}`;
+}
 async function paintIg(conv) {
   const r = await igOf(conv);
-  if (!r || !cur() || cur().id !== conv.id) return;
+  if (!cur() || cur().id !== conv.id) return;
+  renderChannels(conv, r);
+  if (!r) return;
   const lbl = r.username ? '@' + r.username : 'Instagram ' + r.instagram_user_id;
   $('phone').textContent = lbl; $('ctxPhone').textContent = lbl;
   document.querySelectorAll('#ctxDynamic .ctx-row').forEach(row => {
@@ -68,7 +139,7 @@ async function paintIg(conv) {
 /* ---------- 24-hour reply window ---------- */
 function winBar() {
   const el = $('gwaWin'), conv = cur(); if (!el) return;
-  if (!conv) { el.className = 'gwa-win hidden'; return; }
+  if (!conv || isBlk(conv)) { el.className = 'gwa-win hidden'; return; }
   let li = conv.last_inbound_at ? new Date(conv.last_inbound_at).getTime() : 0;
   const inb = st.msgs.filter(m => m.direction === 'inbound');
   if (inb.length) li = Math.max(li, new Date(inb[inb.length - 1].created_at).getTime());
@@ -220,6 +291,7 @@ function renderTools() {
     <button type="button" class="secondary-btn gwa-ai" data-g="fillai">✦ Fill with AI</button>
     <button type="button" class="secondary-btn" data-g="tags">🏷 Tags</button>
   </div>
+  <button type="button" class="secondary-btn full gwa-blkbtn" data-g="block">🚫 Block customer</button>
   <div id="gwaEdit" class="gwa-edit hidden">
     <label>Name<input id="gName" class="gwa-in" maxlength="80"></label>
     <label>Mobile<input id="gMobile" class="gwa-in" inputmode="tel" maxlength="20"></label>
@@ -241,7 +313,7 @@ function renderTools() {
     <label>Add a note<textarea id="gwaNote" class="gwa-in" maxlength="1000" placeholder="Write a note about this customer"></textarea></label>
     <button type="button" class="secondary-btn full" data-g="note">Save note</button>
   </div>` : '<p class="ctx-note">Add this customer to Leads to track stage, hot lead, follow-up and notes.</p>'}`;
-  updatePinLabel();
+  updatePinLabel(); updateBlockLabel();
 }
 function openEdit() {
   const conv = cur(), l = (conv && conv.lead) || {}, f = $('gwaEdit'); if (!f) return;
@@ -274,7 +346,7 @@ function setFollow(n) {
 function toolsClick(e) {
   const fu = e.target.closest('[data-fu]'); if (fu) { setFollow(+fu.dataset.fu); return; }
   const b = e.target.closest('[data-g]'); if (!b) return;
-  const act = { pin: togglePin, tags: tagSheet, edit: openEdit, fill: () => fillChat(false), fillai: () => fillChat(true), editai: editAi, save: saveEdit, note: saveNote, cancel: () => $('gwaEdit').classList.add('hidden') }[b.dataset.g];
+  const act = { pin: togglePin, tags: tagSheet, edit: openEdit, fill: () => fillChat(false), fillai: () => fillChat(true), editai: editAi, save: saveEdit, note: saveNote, block: blockToggle, cancel: () => $('gwaEdit').classList.add('hidden') }[b.dataset.g];
   if (act) act();
 }
 function toolsChange(e) {
@@ -331,7 +403,7 @@ function addTag(t) {
   saveMeta(x.id); tagSheet(); decorate();
 }
 
-/* ---------- inbox decoration: pinned first, tag badges, tag filter ---------- */
+/* ---------- inbox decoration: pinned first, tag badges, blocked badge, tag filter ---------- */
 function decorate() {
   const box = $('list'); if (!box) return;
   const bar = $('gwaBar'), used = [...new Set(Object.values(M.meta).flatMap(m => m.tags || []))];
@@ -343,13 +415,14 @@ function decorate() {
     bar.innerHTML = (hasPins ? `<button type="button" data-pin="1" class="${M.pinOnly ? 'on' : ''}">📌 Pinned</button>` : '') + used.map(t => `<button type="button" data-t="${esc(t)}" class="${M.tag === t ? 'on' : ''}">${esc(t)}</button>`).join('');
   }
   const rows = [...box.querySelectorAll('.conv[data-id]')]; if (!rows.length) return;
+  const byId = new Map(st.convs.map(x => [x.id, x]));
   rows.forEach(r => {
-    const m = M.meta[r.dataset.id] || {}, tags = m.tags || [];
+    const m = M.meta[r.dataset.id] || {}, tags = m.tags || [], blk = isBlk(byId.get(r.dataset.id));
     r.querySelectorAll('.gwa-bd,.gwa-pin').forEach(x => x.remove());
     const nm = r.querySelector('.conv-top b');
     if (nm && m.pinned) nm.insertAdjacentHTML('afterbegin', '<span class="gwa-pin">📌 </span>');
     const cp = r.querySelector('.conv-copy');
-    if (cp && tags.length) cp.insertAdjacentHTML('beforeend', `<div class="gwa-bd">${tags.map(t => `<span class="gwa-tag t${tagCol(t)}">${esc(t)}</span>`).join('')}</div>`);
+    if (cp && (tags.length || blk)) cp.insertAdjacentHTML('beforeend', `<div class="gwa-bd">${blk ? '<span class="gwa-tag tblk">🚫 Blocked</span>' : ''}${tags.map(t => `<span class="gwa-tag t${tagCol(t)}">${esc(t)}</span>`).join('')}</div>`);
     r.classList.toggle('hidden', (M.tag && !tags.includes(M.tag)) || (M.pinOnly && !m.pinned));
   });
   rows.filter(r => (M.meta[r.dataset.id] || {}).pinned).reverse().forEach(r => box.prepend(r));
@@ -399,7 +472,7 @@ function qrShow() {
   box.innerHTML = t.map(x => `<button type="button" data-q="${x[1]}">${esc(x[0])}</button>`).join(''); box.classList.toggle('on', t.length > 0);
 }
 
-/* ---------- sheet (tags / templates) ---------- */
+/* ---------- sheet (tags / templates / block) ---------- */
 function openSheet(title, html) {
   let m = $('gwaSheet');
   if (!m) {
@@ -416,7 +489,8 @@ function openSheet(title, html) {
 }
 function closeSheet() { const m = $('gwaSheet'); if (m) m.classList.add('hidden'); }
 function sheetClick(e) {
-  if (e.target.id === 'gwaSheet' || e.target.closest('[data-x]')) return closeSheet();
+  if (e.target.id === 'gwaSheet' || e.target.closest('[data-x]') || e.target.closest('[data-blk-cancel]')) return closeSheet();
+  const bk = e.target.closest('[data-blk-ok]'); if (bk) return setBlocked(true, bk);
   const t = e.target.closest('[data-tg]'); if (t) return toggleTag(t.dataset.tg);
   if (e.target.closest('[data-tgadd]')) { const v = c($('gwaTagIn').value).slice(0, 24); if (v) addTag(v); return; }
   const u = e.target.closest('[data-use]'); if (u) return useTpl(+u.dataset.use);
@@ -429,7 +503,10 @@ let inited = false;
 async function init() {
   if (inited) return; inited = true;
   const comp = $('composer'), row = comp && q('.input-row', comp);
-  if (comp) { const w = document.createElement('div'); w.id = 'gwaWin'; w.className = 'gwa-win hidden'; w.setAttribute('role', 'status'); comp.prepend(w); }
+  if (comp) {
+    const w = document.createElement('div'); w.id = 'gwaWin'; w.className = 'gwa-win hidden'; w.setAttribute('role', 'status'); comp.prepend(w);
+    const bl = document.createElement('div'); bl.id = 'gwaBlk'; bl.className = 'gwa-blk hidden'; bl.setAttribute('role', 'status'); w.after(bl);
+  }
   if (row) { const r = document.createElement('div'); r.id = 'gwaQr'; r.className = 'gwa-qr'; row.before(r); r.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { r.classList.remove('on'); useTpl(+b.dataset.q); } }); }
   const sug = $('suggest');
   if (sug) { const b = document.createElement('button'); b.id = 'gwaTplBtn'; b.type = 'button'; b.className = 'chip'; b.textContent = 'Templates'; b.onclick = tplSheet; sug.after(b); }
@@ -439,19 +516,24 @@ async function init() {
   const cm = $('chatMenu');
   if (cm) {
     cm.insertAdjacentHTML('afterbegin', '<button type="button" role="menuitem" data-act="gwa-pin"><span>📌</span><span class="gwa-pl">Pin chat</span></button><button type="button" role="menuitem" data-act="gwa-tags"><span>🏷</span>Tags</button><button type="button" role="menuitem" data-act="gwa-tpl"><span>💬</span>Templates</button>');
-    cm.addEventListener('click', e => { const b = e.target.closest('button[data-act^="gwa-"]'); if (!b) return; const a = b.dataset.act; if (a === 'gwa-pin') togglePin(); else if (a === 'gwa-tags') tagSheet(); else tplSheet(); });
-    const mb = $('moreBtn'); if (mb) mb.addEventListener('click', updatePinLabel);
+    cm.insertAdjacentHTML('beforeend', '<button type="button" role="menuitem" data-act="gwa-block" class="danger"><span>🚫</span><span class="gwa-bl">Block customer</span></button>');
+    cm.addEventListener('click', e => { const b = e.target.closest('button[data-act^="gwa-"]'); if (!b) return; const a = b.dataset.act; if (a === 'gwa-pin') togglePin(); else if (a === 'gwa-tags') tagSheet(); else if (a === 'gwa-block') blockToggle(); else tplSheet(); });
+    const mb = $('moreBtn'); if (mb) mb.addEventListener('click', () => { updatePinLabel(); updateBlockLabel(); });
   }
+  /* a blocked customer: nothing is sent from this chat (runs before the page's own send handlers) */
+  const sendB = $('send');
+  if (sendB) sendB.addEventListener('click', e => { if (isBlk(cur())) { e.stopImmediatePropagation(); e.preventDefault(); toast('This customer is blocked. Unblock to send messages.', true); } }, true);
+  $('input').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && isBlk(cur())) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
   $('input').addEventListener('input', qrShow);
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
   setInterval(() => { if (cur()) winBar(); }, 30000);
   await Promise.all([loadMeta(), loadTpls()]);
-  decorate(); updatePinLabel();
+  decorate(); updatePinLabel(); applyBlockUi();
 }
 document.addEventListener('gwa:ready', init);
 document.addEventListener('gwa:list', decorate);
 document.addEventListener('gwa:messages', winBar);
-document.addEventListener('gwa:header', () => { winBar(); updatePinLabel(); const x = cur(); if (x) paintIg(x); });
+document.addEventListener('gwa:header', () => { applyBlockUi(); updatePinLabel(); const x = cur(); if (x) paintIg(x); });
 document.addEventListener('gwa:context', () => { renderTools(); const x = cur(); if (x) paintIg(x); });
 if (st.booted) init();
 })();
