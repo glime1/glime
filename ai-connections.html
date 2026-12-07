@@ -29,8 +29,26 @@ html[data-theme="light"] .gcx{--gcx-bg:#f4f8fb;--gcx-surf:#ffffff;--gcx-surf2:#e
 html[data-theme="light"] .gcx-card{background:#ffffff;box-shadow:0 8px 22px -14px rgba(11,26,36,.28)}
 html[data-theme="light"] .gcx-ico.gcx-logo{border-color:#dde6ec}
 html[data-theme="light"] .gcx-ep code{background:#eef4f8;color:#1f2f3b}
-html[data-theme="light"] .gcx-btn.primary{background:linear-gradient(105deg,#00d884,#00c2f0);color:#04141c}
 html[data-theme="light"] .gcx-input{color-scheme:light}
+
+/* Light mode: keep every brand logo in its real brand colour */
+html[data-theme="light"] body .gcx .gcx-card[data-provider="chatgpt"] .gcx-ico.gcx-logo{color:#10A37F!important}
+html[data-theme="light"] body .gcx .gcx-card[data-provider="claude"] .gcx-ico.gcx-logo{color:#D97757!important}
+html[data-theme="light"] body .gcx .gcx-card[data-provider="gmail"] .gcx-ico.gcx-logo{color:#EA4335!important}
+html[data-theme="light"] body .gcx .gcx-card[data-provider="google-sheets"] .gcx-ico.gcx-logo{color:#34A853!important}
+html[data-theme="light"] body .gcx .gcx-card[data-provider="shopify"] .gcx-ico.gcx-logo{color:#7AB55C!important}
+html[data-theme="light"] body .gcx .gcx-card[data-provider="razorpay"] .gcx-ico.gcx-logo{color:#3395FF!important}
+html[data-theme="light"] body .gcx .gcx-card[data-provider="slack"] .gcx-ico.gcx-logo{color:#4A154B!important}
+html[data-theme="light"] body .gcx .gcx-card[data-provider] .gcx-ico.gcx-logo svg,
+html[data-theme="light"] body .gcx .gcx-card[data-provider] .gcx-ico.gcx-logo svg path{fill:currentColor!important;stroke:none!important;color:inherit!important}
+
+/* GLIME-style icon tile (Webhooks, Creator, GLIME Calendar) */
+html[data-theme] body .gcx .gcx-ico.glime-mark{position:relative;overflow:visible;background:linear-gradient(135deg,#00ff88,#00f0ff)!important;border:0!important;box-shadow:0 8px 18px -10px rgba(0,200,160,.8)!important;color:#04141c!important}
+html[data-theme] body .gcx .gcx-ico.glime-mark svg{width:24px;height:24px;fill:none!important;stroke:#04141c!important;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;color:#04141c!important}
+html[data-theme] body .gcx .gcx-ico.glime-mark svg *{fill:none!important;stroke:#04141c!important}
+html[data-theme] body .gcx .gcx-ico.glime-mark .gm-badge{position:absolute;right:-6px;bottom:-6px;width:20px;height:20px;border-radius:50%;background:#04141c!important;border:2px solid var(--gcx-surf,#fff)!important;display:grid;place-items:center}
+html[data-theme] body .gcx .gcx-ico.glime-mark .gm-badge svg{width:11px;height:11px;stroke:#00ff88!important;stroke-width:3.2}
+html[data-theme] body .gcx .gcx-ico.glime-mark .gm-badge svg *{stroke:#00ff88!important}
 @media(max-width:760px){h1{font-size:1.7rem}.wrap{width:min(100% - 18px,620px);padding-top:12px}}
 </style>
 <script src="glime-app-shell.js" defer></script>
@@ -76,6 +94,26 @@ function showError(text){
   el.textContent=text;
   el.className="message error";
 }
+
+/* GLIME-style icons for the GLIME-owned cards: own drawings (network, spark, booking tick)
+   on a green-to-cyan tile, with a small GLIME "G" badge. Applied again whenever a card redraws. */
+const MARKS={
+  "webhook":'<circle cx="12" cy="6.5" r="2.5"/><circle cx="5.8" cy="17" r="2.5"/><circle cx="18.2" cy="17" r="2.5"/><path d="M10.8 8.7 7 14.8M13.2 8.7l3.8 6.1M8.4 17h7.2"/>',
+  "creator":'<path d="M11 3.5c.6 4.4 2.3 6.1 6.7 6.7-4.4.6-6.1 2.3-6.7 6.7-.6-4.4-2.3-6.1-6.7-6.7 4.4-.6 6.1-2.3 6.7-6.7z"/><path d="M18.5 15.5v4M16.5 17.5h4"/>',
+  "glime-calendar":'<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="m8.7 15 2.3 2.3 4.3-4.4"/>'
+};
+const G_BADGE='<span class="gm-badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M17.2 7.6A6.2 6.2 0 1 0 18.2 12.6h-5.6"/></svg></span>';
+function brandCards(){
+  Object.keys(MARKS).forEach(function(k){
+    addonsHost.querySelectorAll('.gcx-card[data-provider="'+k+'"] .gcx-ico:not([data-gm])').forEach(function(tile){
+      tile.setAttribute("data-gm","1");
+      tile.className="gcx-ico glime-mark";
+      tile.removeAttribute("style");
+      tile.innerHTML='<svg viewBox="0 0 24 24" focusable="false">'+MARKS[k]+'</svg>'+G_BADGE;
+    });
+  });
+}
+new MutationObserver(brandCards).observe(addonsHost,{childList:true,subtree:true});
 
 /* ChatGPT and Claude need the AI Connections module. When a client does not have it,
    the card stays visible and the button asks for a plan upgrade instead of connecting.
