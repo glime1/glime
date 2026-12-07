@@ -32,6 +32,7 @@ h1,h2,h3,p{margin:0}
 
 /* header */
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+.top-actions{display:flex;align-items:center;gap:8px;flex:0 0 auto}
 .brand{display:flex;align-items:center;gap:11px;text-decoration:none;color:#fff;min-width:0}
 .brand img{width:42px;height:42px;object-fit:contain;flex:0 0 auto}
 .brand b{font-size:20px;letter-spacing:.02em;display:block;line-height:1.1}
@@ -178,7 +179,10 @@ h1,h2,h3,p{margin:0}
 <div class="wrap">
 <header class="top">
 <a class="brand" href="dashboard.html"><img src="glime_logo_clean.svg" alt="GLIME"><div><b>GLIME</b><span>Billing &amp; Usage</span></div></a>
+<div class="top-actions">
+<a class="btn sm" data-support-link target="_blank" rel="noopener noreferrer" href="https://wa.me/918504926242?text=Hi%20GLIME%20Team!">💬 Support</a>
 <button class="btn sm" id="refresh" type="button">Refresh</button>
+</div>
 </header>
 
 <div id="loadNote" class="loadnote"><span class="spin"></span><div><b>Loading your billing details…</b><div class="small muted">Plans, prices and your account data are fetched live from our secure database. Each section will appear as soon as it is ready.</div></div></div>
@@ -210,6 +214,12 @@ h1,h2,h3,p{margin:0}
 <section class="section cols">
   <div class="card section"><h3>Wallet</h3><div id="wallet" class="loader">Loading…</div><div class="actions"><input id="walletAmount" class="input" type="number" inputmode="numeric" min="100" step="1" value="100" style="flex:1;min-width:130px" aria-label="Wallet amount"><button class="btn primary" id="walletBtn" type="button">Add Balance</button></div><div class="wallet-quick" aria-label="Quick wallet amounts"><button type="button" class="btn" data-wallet-amount="100">₹100</button><button type="button" class="btn" data-wallet-amount="500">₹500</button><button type="button" class="btn" data-wallet-amount="1000">₹1,000</button><button type="button" class="btn" data-wallet-amount="2000">₹2,000</button><button type="button" class="btn" data-wallet-amount="5000">₹5,000</button><button type="button" class="btn" data-wallet-amount="10000">₹10,000</button></div><div class="small muted" style="margin-top:10px">Choose a quick amount or enter any amount from ₹100 upward.</div><div id="walletMessage" class="action-message hidden" role="alert"></div></div>
   <div class="card section"><h3>Usage &amp; Spending</h3><div id="usage" class="loader">Loading…</div></div>
+</section>
+
+<section class="section card" id="metaNote">
+  <h3>WhatsApp message charges</h3>
+  <div class="small muted">WhatsApp charges are paid directly to Meta. Add your own payment method (card or UPI) in Meta when you connect WhatsApp. Replies inside 24 hours have a free monthly allowance, after which Meta charges per message. Messages after 24 hours (Utility and Marketing templates) are charged by Meta. GLIME adds nothing on top.</div>
+  <div class="actions"><a class="btn sm" data-support-link target="_blank" rel="noopener noreferrer" href="https://wa.me/918504926242?text=Hi%20GLIME%20Team!">💬 Ask us on WhatsApp</a></div>
 </section>
 
 <section class="section card" id="ratesCard">
@@ -248,6 +258,11 @@ function supportWhatsAppLink(topic){
   const id=b.account_state?.client_id||b.client_id||'Not available';
   const msg=`Hi GLIME Team!\n\nI need help with my account.\n\nClient Name: ${nameFromEmail(state.userEmail)}\nEmail: ${state.userEmail||''}\nClient ID: ${id}${topic?'\nTopic: '+topic:''}\n\nMessage:`;
   return `https://wa.me/${CLIENT_SUPPORT_NUMBER}?text=${encodeURIComponent(msg)}`;
+}
+/* Fills every "Support" button on the page with the client's own details. */
+function updateSupportLinks(){
+  const href=supportWhatsAppLink('Billing help');
+  document.querySelectorAll('[data-support-link]').forEach(a=>{a.href=href});
 }
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
@@ -807,7 +822,7 @@ async function buyCredits(code){
 
 function renderCatalogParts(){renderPlans();renderAddons();renderStorage();renderCredits()}
 function renderBillingParts(){
-  renderAccount();renderSubscription();renderCapacity();renderCredits();renderWallet();renderUsage();renderGrants();renderPayments();renderInvoices();
+  renderAccount();renderSubscription();renderCapacity();renderCredits();renderWallet();renderUsage();renderGrants();renderPayments();renderInvoices();updateSupportLinks();
 }
 
 /* Catalog, account data and usage rates load at the same time (not one after the other),
@@ -815,6 +830,7 @@ function renderBillingParts(){
 async function loadAll(){
   const {data:{session}}=await sb.auth.getSession();if(!session){location.replace('login.html');return}
   state.userEmail=session.user?.email||'';
+  updateSupportLinks();
   showLoadNote(true);
   const cached=readCatalogCache();
   if(cached){applyCatalog(cached);renderCatalogParts()}
