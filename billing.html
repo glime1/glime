@@ -63,6 +63,19 @@ h1,h2,h3,p{margin:0}
 .card .foldhead h3{margin:0}
 .foldbody{margin-top:14px}
 
+/* wallet auto-pay switch and notice */
+.autopay{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.ap-row{display:flex;justify-content:space-between;align-items:center;gap:14px}
+.switch{position:relative;flex:0 0 auto;width:52px;height:30px;padding:0;border-radius:99px;border:1px solid var(--line2);background:rgba(255,255,255,.08);cursor:pointer;transition:.18s}
+.switch i{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#cfd9e6;transition:.18s}
+.switch.on{background:linear-gradient(135deg,rgba(0,255,136,.45),rgba(0,240,255,.4));border-color:rgba(0,240,255,.5)}
+.switch.on i{left:25px;background:#fff}
+.switch:disabled{opacity:.5;cursor:not-allowed}
+.modal{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:20px;background:rgba(0,0,0,.62);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+.modal-card{width:100%;max-width:420px;background:#0d1722;border:1px solid rgba(0,240,255,.3);border-radius:20px;padding:20px;box-shadow:0 24px 60px rgba(0,0,0,.5)}
+.modal-card h3{margin:4px 0 8px;font-size:18px}
+.modal-card p{font-size:14px;color:#cfd9e6;line-height:1.55}
+
 /* rows / stats */
 .stat,.row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid rgba(255,255,255,.06)}
 .stat:last-child,.row:last-child{border-bottom:0}
@@ -212,7 +225,7 @@ h1,h2,h3,p{margin:0}
 <section class="section card"><h3>Extra Storage</h3><div id="storageAddons" class="loader">Loading storage options…</div><div id="storageMessage" class="action-message hidden" role="alert"></div><div class="small muted" style="margin-top:10px">Additional storage is billed monthly and is added to your active subscription.</div></section>
 
 <section class="section cols">
-  <div class="card section"><h3>Wallet</h3><div id="wallet" class="loader">Loading…</div><div class="actions"><input id="walletAmount" class="input" type="number" inputmode="numeric" min="100" step="1" value="100" style="flex:1;min-width:130px" aria-label="Wallet amount"><button class="btn primary" id="walletBtn" type="button">Add Balance</button></div><div class="wallet-quick" aria-label="Quick wallet amounts"><button type="button" class="btn" data-wallet-amount="100">₹100</button><button type="button" class="btn" data-wallet-amount="500">₹500</button><button type="button" class="btn" data-wallet-amount="1000">₹1,000</button><button type="button" class="btn" data-wallet-amount="2000">₹2,000</button><button type="button" class="btn" data-wallet-amount="5000">₹5,000</button><button type="button" class="btn" data-wallet-amount="10000">₹10,000</button></div><div class="small muted" style="margin-top:10px">Choose a quick amount or enter any amount from ₹100 upward.</div><div id="walletMessage" class="action-message hidden" role="alert"></div></div>
+  <div class="card section"><h3>Wallet</h3><div id="wallet" class="loader">Loading…</div><div id="autopayBox" class="autopay"></div><div class="actions"><input id="walletAmount" class="input" type="number" inputmode="numeric" min="100" step="1" value="100" style="flex:1;min-width:130px" aria-label="Wallet amount"><button class="btn primary" id="walletBtn" type="button">Add Balance</button></div><div class="wallet-quick" aria-label="Quick wallet amounts"><button type="button" class="btn" data-wallet-amount="100">₹100</button><button type="button" class="btn" data-wallet-amount="500">₹500</button><button type="button" class="btn" data-wallet-amount="1000">₹1,000</button><button type="button" class="btn" data-wallet-amount="2000">₹2,000</button><button type="button" class="btn" data-wallet-amount="5000">₹5,000</button><button type="button" class="btn" data-wallet-amount="10000">₹10,000</button></div><div class="small muted" style="margin-top:10px">Choose a quick amount or enter any amount from ₹100 upward.</div><div id="walletMessage" class="action-message hidden" role="alert"></div></div>
   <div class="card section"><h3>Usage &amp; Spending</h3><div id="usage" class="loader">Loading…</div></div>
 </section>
 
@@ -240,13 +253,22 @@ h1,h2,h3,p{margin:0}
 </section>
 </div>
 
+<div class="modal hidden" id="autopayModal" role="dialog" aria-modal="true" aria-labelledby="autopayTitle">
+  <div class="modal-card">
+    <div class="kicker">Notice</div>
+    <h3 id="autopayTitle">Use wallet for AI tokens?</h3>
+    <p id="autopayText"></p>
+    <div class="actions"><button class="btn primary" type="button" data-autopay="confirm">Turn on</button><button class="btn" type="button" data-autopay="cancel">Cancel</button></div>
+  </div>
+</div>
+
 <script>
 const SUPABASE_URL='https://ufoulgbiqgjriwapuopc.supabase.co';
 const SUPABASE_KEY='sb_publishable_BRqfs9ElsX5mPJgrIxdFrQ_884V2SwA';
 const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 /* support-verify-addon.js looks for this name to create the one-time verify code for WhatsApp support. */
 var supabaseClient=sb;
-const state={cycle:'monthly',catalog:{growth:null,omni:null,data:[],credits:[],all:[]},billing:null,billingLoaded:false,catalogLoaded:false,rates:null,userEmail:''};
+const state={cycle:'monthly',catalog:{growth:null,omni:null,data:[],credits:[],all:[]},billing:null,billingLoaded:false,catalogLoaded:false,rates:null,userEmail:'',autopay:{on:false,loaded:false,price:null,block:10000,busy:false}};
 /* ?plan=omni (e.g. from the Connector page upgrade button) scrolls to and highlights that plan card. */
 const wantedPlan=(()=>{try{const v=new URLSearchParams(location.search).get('plan');return v?'glime_'+String(v).toLowerCase().replace(/[^a-z0-9_]/g,''):''}catch(e){return ''}})();
 let planFocusDone=false;
@@ -561,6 +583,64 @@ function renderCredits(){
   $('creditPacks').innerHTML=state.catalog.credits.length?`<div class="small muted" style="margin-bottom:6px">Add credits</div>${state.catalog.credits.map(x=>{const p=x.product,pr=getProductPrice(x,'one_time')||{};return `<div class="row"><div><b>${esc(p.name)}</b><div class="small muted">${esc(p.description||'')}</div></div><div style="text-align:right"><b>${money(pr.amount)}</b><br><button class="btn sm" type="button" style="margin-top:6px" data-credit-code="${esc(p.product_code)}">Buy</button></div></div>`}).join('')}`:'';
 }
 function renderWallet(){const w=state.billing?.wallet;$('wallet').classList.remove('loader');if(!w){$('wallet').innerHTML='<div class="empty">Wallet balance is not available yet.</div>';return}$('wallet').innerHTML=`<div class="stat"><span class="muted">Balance</span><b class="success" style="font-size:22px">${money(w.balance)}</b></div><div class="stat"><span class="muted">Status</span>${statusBadge(w.status||'active')}</div>`}
+
+/* ---------- Wallet auto-pay for AI tokens ----------
+   When this is ON and the client's AI tokens run out, the backend buys more tokens
+   from the wallet balance (in blocks) instead of stopping AI replies. */
+async function loadAutopay(){
+  try{
+    const {data:{session}}=await sb.auth.getSession();
+    if(!session)return;
+    const [w,r]=await Promise.all([
+      sb.from('glime_billing_wallets').select('auto_token_topup').eq('auth_user_id',session.user.id).maybeSingle(),
+      sb.from('glime_billing_usage_rates').select('metadata').eq('usage_code','ai_token').eq('active',true).limit(1).maybeSingle()
+    ]);
+    state.autopay.on=!!w?.data?.auto_token_topup;
+    const m=r?.data?.metadata||{};
+    state.autopay.price=Number(m.wallet_price_per_token)>0?Number(m.wallet_price_per_token):null;
+    state.autopay.block=Number(m.wallet_block_tokens)>0?Number(m.wallet_block_tokens):10000;
+  }catch(e){}
+  state.autopay.loaded=true;
+  renderAutopay();
+}
+function autopayPriceText(){
+  const a=state.autopay;
+  if(!a.price)return '';
+  return `${money(a.price*1000)} per 1,000 tokens, bought in blocks of ${num(a.block)} tokens (${money(a.price*a.block)})`;
+}
+function renderAutopay(){
+  const box=$('autopayBox');if(!box)return;
+  const a=state.autopay;
+  box.innerHTML=`<div class="ap-row"><div><b>Use wallet for AI tokens</b><div class="small muted">${a.on?'ON — when your AI tokens run out, more tokens are bought from your wallet balance.':'OFF — when your AI tokens run out, AI replies stop until you buy credits.'}</div></div><button type="button" class="switch${a.on?' on':''}" id="autopaySwitch" role="switch" aria-checked="${a.on?'true':'false'}" aria-label="Use wallet for AI tokens" data-autopay="toggle" ${(!a.loaded||a.busy)?'disabled':''}><i></i></button></div><div id="autopayMessage" class="action-message hidden" role="alert"></div>`;
+}
+function openAutopayModal(){
+  const p=autopayPriceText();
+  $('autopayText').textContent=`If your AI tokens run out, more tokens will be bought automatically from your wallet balance${p?' at '+p:''}. If your wallet balance is not enough, AI replies will stop. You can turn this off at any time.`;
+  $('autopayModal').classList.remove('hidden');
+}
+function closeAutopayModal(){$('autopayModal').classList.add('hidden')}
+async function setAutopay(on){
+  const a=state.autopay;a.busy=true;renderAutopay();
+  try{
+    const {error}=await sb.rpc('glime_set_wallet_token_autopay',{p_enabled:on});
+    if(error)throw Error(error.message||'Could not change this setting.');
+    a.on=on;a.busy=false;renderAutopay();
+    actionMessage('autopayMessage',on?'Wallet auto-pay for AI tokens is ON.':'Wallet auto-pay for AI tokens is OFF.',false);
+  }catch(e){
+    a.busy=false;renderAutopay();
+    actionMessage('autopayMessage',e.message||'Could not change this setting.',true);
+  }
+}
+async function handleAutopay(act){
+  if(act==='toggle'){
+    if(state.autopay.on)await setAutopay(false);
+    else openAutopayModal();
+  }else if(act==='confirm'){
+    closeAutopayModal();await setAutopay(true);
+  }else if(act==='cancel'){
+    closeAutopayModal();
+  }
+}
 function renderUsage(){
   const rows=state.billing?.usage_summary||[];
   const labels={voice_minute:'Voice AI',sms_message:'SMS',email_message:'Email',instagram_message:'Instagram',instagram_followup:'Instagram follow-up',whatsapp_message:'WhatsApp',whatsapp_template_utility:'WhatsApp utility templates',whatsapp_template_marketing:'WhatsApp marketing templates',whatsapp_marketing_24h:'WhatsApp 24h follow-up / marketing',lead_processing:'Lead processing',ai_token:'AI tokens'};
@@ -842,6 +922,7 @@ async function loadAll(){
     renderCatalogParts();
   });
   loadRates();
+  loadAutopay();
   const results=await Promise.allSettled([catP,billP]);
   showLoadNote(false);
   const failed=results.find(r=>r.status==='rejected');
@@ -870,6 +951,8 @@ document.addEventListener('click',async e=>{
         b.setAttribute('aria-expanded',open?'true':'false');
         b.textContent=open?(b.dataset.closeLabel||'Hide'):(b.dataset.openLabel||'Show');
       }
+    }else if(b.dataset.autopay){
+      await handleAutopay(b.dataset.autopay);
     }else if(b.dataset.invoiceId){
       await downloadInvoice(b.dataset.invoiceId,b.dataset.invoiceNo,b);
     }else if(b.classList.contains('planBtn')&&!b.disabled){
