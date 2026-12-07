@@ -5,17 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Connector | GLIME</title>
 <link rel="icon" type="image/svg+xml" href="glime_logo_clean.svg">
+<link rel="stylesheet" href="glime-app-shell.css">
+<script src="glime-theme.js?v=1"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="connector-ui.js"></script>
 <script src="connector-addons.js"></script>
 <style>
 :root{--bg:#071016;--surf:#101b29;--surf2:#0b1520;--bd:rgba(184,222,234,.13);--tx:#f4fbfd;--mu:#9cabb9;--cy:#52e8ff;--gr:#50f5a8;--rd:#ff8291}
-*{box-sizing:border-box;margin:0;padding:0}
+html[data-theme="light"]{--bg:#f4f8fb;--surf:#ffffff;--surf2:#eef4f8;--bd:#dde6ec;--tx:#0b1a24;--mu:#4b5b68;--cy:#0087b3;--gr:#00995a;--rd:#c62828}
+*{box-sizing:border-box}
 body{background:var(--bg);color:var(--tx);font-family:Manrope,Arial,sans-serif;line-height:1.6;min-height:100vh}
 a{color:inherit;text-decoration:none}
 .wrap{width:min(1180px,calc(100% - 24px));margin:0 auto;padding:18px 0 70px}
-.back{display:inline-block;color:var(--cy);font-size:.8rem;font-weight:800;margin-bottom:18px}
-.back:focus-visible{outline:2px solid var(--cy);outline-offset:3px;border-radius:4px}
 .hero{margin-bottom:22px}
 .eyebrow{color:var(--cy);font-size:.68rem;letter-spacing:.14em;font-weight:800}
 h1{font-size:2rem;letter-spacing:-.035em;margin:4px 0 5px}
@@ -23,13 +24,19 @@ h1{font-size:2rem;letter-spacing:-.035em;margin:4px 0 5px}
 .message{display:none;margin:0 0 16px;padding:12px 14px;border-radius:12px;font-size:.8rem}
 .message.error{display:block;background:rgba(255,130,145,.08);border:1px solid rgba(255,130,145,.3);color:var(--rd)}
 .gcx-upgrade{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+/* Light mode for the connector cards (they are built by connector-ui.js) */
+html[data-theme="light"] .gcx{--gcx-bg:#f4f8fb;--gcx-surf:#ffffff;--gcx-surf2:#eef4f8;--gcx-bd:#dde6ec;--gcx-tx:#0b1a24;--gcx-mu:#4b5b68;--gcx-cy:#0087b3;--gcx-gr:#00995a;--gcx-rd:#c62828}
+html[data-theme="light"] .gcx-card{background:#ffffff;box-shadow:0 8px 22px -14px rgba(11,26,36,.28)}
+html[data-theme="light"] .gcx-ico.gcx-logo{border-color:#dde6ec}
+html[data-theme="light"] .gcx-ep code{background:#eef4f8;color:#1f2f3b}
+html[data-theme="light"] .gcx-btn.primary{background:linear-gradient(105deg,#00d884,#00c2f0);color:#04141c}
+html[data-theme="light"] .gcx-input{color-scheme:light}
 @media(max-width:760px){h1{font-size:1.7rem}.wrap{width:min(100% - 18px,620px);padding-top:12px}}
 </style>
+<script src="glime-app-shell.js" defer></script>
 </head>
-<body>
-<div class="wrap" id="page">
-  <a class="back" href="dashboard.html">← Dashboard</a>
-
+<body data-gas-title="Connector">
+<main class="wrap" id="page" data-gas-content>
   <div class="hero">
     <div class="eyebrow">CONNECTOR HUB</div>
     <h1>Connector</h1>
@@ -39,8 +46,7 @@ h1{font-size:2rem;letter-spacing:-.035em;margin:4px 0 5px}
   <div id="message" class="message" role="alert"></div>
   <div id="hub"></div>
   <div id="addons" style="margin-top:6px"></div>
-  <div id="permissions" style="margin-top:24px"></div>
-</div>
+</main>
 
 <script>
 const SUPABASE_URL="https://ufoulgbiqgjriwapuopc.supabase.co";
@@ -57,9 +63,11 @@ const sb=window.supabase.createClient(
 const UI=window.GLIME_CONNECTOR_UI;
 const hub=document.getElementById("hub");
 const addonsHost=document.getElementById("addons");
-const perms=document.getElementById("permissions");
+/* Google Calendar and Google Drive are not shown on this page. */
+const SHOWN=["chatgpt","claude","gmail","google-sheets","shopify","razorpay","slack"];
 const base={
   mcpEndpoint:MCP_ENDPOINT,
+  only:SHOWN,
   note:{text:"WhatsApp and Instagram are managed under Channels.",linkText:"Open Channels",href:"settings.html"}
 };
 
@@ -125,11 +133,10 @@ new MutationObserver(patchUpgradeButtons).observe(hub,{childList:true,subtree:tr
       razorpayApi:res.razorpayApi
     });
     patchUpgradeButtons();
-    if(res.entitled)UI.renderPermissions(perms,res.permissions);
   }catch(error){
     console.error("Connector load error:",error);
     if(UI){
-      UI.render(hub,{...base,status:"error",states:{chatgpt:"error",claude:"error","google-calendar":"error",shopify:"error","google-sheets":"error",razorpay:"error"}});
+      UI.render(hub,{...base,status:"error",states:{chatgpt:"error",claude:"error",shopify:"error","google-sheets":"error",razorpay:"error"}});
     }else{
       showError("Connector status could not be loaded.");
     }
