@@ -57,6 +57,11 @@ h1,h2,h3,p{margin:0}
 .heroTitle{font-size:24px;margin:4px 0;font-weight:800}
 .countdown{font-size:26px;font-weight:850;color:var(--green);margin-top:4px}
 
+/* collapsible sections (payment history, invoices, usage rates) */
+.foldhead{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.card .foldhead h3{margin:0}
+.foldbody{margin-top:14px}
+
 /* rows / stats */
 .stat,.row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid rgba(255,255,255,.06)}
 .stat:last-child,.row:last-child{border-bottom:0}
@@ -207,22 +212,43 @@ h1,h2,h3,p{margin:0}
   <div class="card section"><h3>Usage &amp; Spending</h3><div id="usage" class="loader">Loading…</div></div>
 </section>
 
-<section class="section card" id="ratesCard"><h3>Usage Rates</h3><div class="small muted">What each action costs. Usage is charged to your wallet balance.</div><div id="rates" class="loader">Loading rates…</div></section>
+<section class="section card" id="ratesCard">
+  <div class="foldhead"><h3>Usage Rates</h3><button class="btn sm" type="button" data-fold="ratesBody" data-open-label="Check rates" data-close-label="Hide rates" aria-expanded="false" aria-controls="ratesBody">Check rates</button></div>
+  <div id="ratesBody" class="foldbody hidden"><div class="small muted">What each action costs. Usage is charged to your wallet balance.</div><div id="rates" class="loader">Loading rates…</div></div>
+</section>
 
 <section class="section card" id="grantsCard"><h3>GLIME Rewards &amp; Grants</h3><div id="grants" class="loader">Loading rewards…</div></section>
-<section class="section card"><h3>Payment History</h3><div id="payments" class="loader">Loading…</div></section>
-<section class="section card" id="invoicesCard"><h3>Invoices</h3><div id="invoices" class="loader">Loading…</div><div id="invoiceMessage" class="action-message hidden" role="alert"></div></section>
+
+<section class="section card" id="paymentsCard">
+  <div class="foldhead"><h3>Payment History</h3><button class="btn sm" type="button" data-fold="paymentsBody" data-open-label="Check payments" data-close-label="Hide payments" aria-expanded="false" aria-controls="paymentsBody">Check payments</button></div>
+  <div id="paymentsBody" class="foldbody hidden"><div id="payments" class="loader">Loading…</div></div>
+</section>
+
+<section class="section card" id="invoicesCard">
+  <div class="foldhead"><h3>Invoices</h3><button class="btn sm" type="button" data-fold="invoicesBody" data-open-label="Check invoices" data-close-label="Hide invoices" aria-expanded="false" aria-controls="invoicesBody">Check invoices</button></div>
+  <div id="invoicesBody" class="foldbody hidden"><div id="invoices" class="loader">Loading…</div><div id="invoiceMessage" class="action-message hidden" role="alert"></div></div>
+</section>
 </div>
 
 <script>
 const SUPABASE_URL='https://ufoulgbiqgjriwapuopc.supabase.co';
 const SUPABASE_KEY='sb_publishable_BRqfs9ElsX5mPJgrIxdFrQ_884V2SwA';
 const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
-const state={cycle:'monthly',catalog:{growth:null,omni:null,data:[],credits:[],all:[]},billing:null,billingLoaded:false,catalogLoaded:false,rates:null};
+/* support-verify-addon.js looks for this name to create the one-time verify code for WhatsApp support. */
+var supabaseClient=sb;
+const state={cycle:'monthly',catalog:{growth:null,omni:null,data:[],credits:[],all:[]},billing:null,billingLoaded:false,catalogLoaded:false,rates:null,userEmail:''};
 /* ?plan=omni (e.g. from the Connector page upgrade button) scrolls to and highlights that plan card. */
 const wantedPlan=(()=>{try{const v=new URLSearchParams(location.search).get('plan');return v?'glime_'+String(v).toLowerCase().replace(/[^a-z0-9_]/g,''):''}catch(e){return ''}})();
 let planFocusDone=false;
-const CUSTOM_CONTACT_URL='contact.html?package=Custom%20Plan';
+/* Same WhatsApp support number the dashboard uses. The verify addon adds a one-time code to links starting with this number. */
+const CLIENT_SUPPORT_NUMBER='918504926242';
+function nameFromEmail(email){const v=(email||'').split('@')[0]||'Client';return v.charAt(0).toUpperCase()+v.slice(1)}
+function supportWhatsAppLink(topic){
+  const b=state.billing||{};
+  const id=b.account_state?.client_id||b.client_id||'Not available';
+  const msg=`Hi GLIME Team!\n\nI need help with my account.\n\nClient Name: ${nameFromEmail(state.userEmail)}\nEmail: ${state.userEmail||''}\nClient ID: ${id}${topic?'\nTopic: '+topic:''}\n\nMessage:`;
+  return `https://wa.me/${CLIENT_SUPPORT_NUMBER}?text=${encodeURIComponent(msg)}`;
+}
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 const money=v=>v==null?'—':new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:2}).format(Number(v));
@@ -242,9 +268,9 @@ async function product(code,cycle){return call('glime-billing-catalog',null,'GET
 
 /* Catalog (prices/plans): fetched once, credit packs in parallel, and cached
    for a short time so the page can show prices instantly on the next visit. */
-const CATALOG_CACHE_KEY='glime_billing_catalog_v1';
+const CATALOG_CACHE_KEY='glime_billing_catalog_v2';
 const CATALOG_CACHE_MS=30*60*1000;
-const CREDIT_CODES=['glime_ai_credits_10','glime_ai_credits_100','glime_ai_credits_500','glime_ai_credits_1000'];
+const CREDIT_CODES=['glime_ai_credits_10','glime_ai_credits_100','glime_ai_credits_500','glime_ai_credits_1000','glime_ai_credits_1999'];
 function readCatalogCache(){
   try{
     const r=JSON.parse(localStorage.getItem(CATALOG_CACHE_KEY)||'null');
@@ -437,7 +463,7 @@ function customCard(){
     <div class="crown" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M3 8l4.6 4.2L12 5l4.4 7.2L21 8l-1.8 10H4.8z"/></svg></div>
     <h2>GLIME Custom</h2>
     <p class="custom-line">Want something made only for your business — a special setup, a voice agent or any custom work? Tell us what you need and we will build it for you.</p>
-    <a class="btn gold block" href="${CUSTOM_CONTACT_URL}">Contact us</a>
+    <a class="btn gold block" id="customWaBtn" target="_blank" rel="noopener noreferrer" href="${esc(supportWhatsAppLink('Custom plan request'))}">💬 Contact us on WhatsApp</a>
   </article>`;
 }
 function renderYearSave(){
@@ -788,6 +814,7 @@ function renderBillingParts(){
    and each part of the page is drawn as soon as its data arrives. */
 async function loadAll(){
   const {data:{session}}=await sb.auth.getSession();if(!session){location.replace('login.html');return}
+  state.userEmail=session.user?.email||'';
   showLoadNote(true);
   const cached=readCatalogCache();
   if(cached){applyCatalog(cached);renderCatalogParts()}
@@ -820,7 +847,14 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-wallet-amo
 document.addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b)return;
   try{
-    if(b.dataset.invoiceId){
+    if(b.dataset.fold){
+      const body=$(b.dataset.fold);
+      if(body){
+        const open=body.classList.toggle('hidden')===false;
+        b.setAttribute('aria-expanded',open?'true':'false');
+        b.textContent=open?(b.dataset.closeLabel||'Hide'):(b.dataset.openLabel||'Show');
+      }
+    }else if(b.dataset.invoiceId){
       await downloadInvoice(b.dataset.invoiceId,b.dataset.invoiceNo,b);
     }else if(b.classList.contains('planBtn')&&!b.disabled){
       const code=b.dataset.product,interval=b.dataset.interval,current=state.billing?.current_product?.product_code;
@@ -852,5 +886,6 @@ document.addEventListener('click',async e=>{
 setInterval(()=>{const a=state.billing?.account_state,end=a?.free_trial_ends_at;if(!end)return;const el=$('trialCountdown');if(!el)return;const left=Math.max(0,new Date(end).getTime()-Date.now()),d=Math.floor(left/86400000),h=Math.floor(left%86400000/3600000),m=Math.floor(left%3600000/60000);el.textContent=`${d}d ${h}h ${m}m remaining`;},60000);
 (async()=>{try{await loadAll()}catch(e){showLoadNote(false);notice(e.message||'Billing could not be loaded.',true)}})();
 </script>
+<script src="./support-verify-addon.js"></script>
 </body>
 </html>
