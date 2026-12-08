@@ -1,6 +1,8 @@
-/* GLIME Admin — mobile app shell: bottom navigation, grouped More sheet with "new" badges,
-   table-to-card labels, and Instagram / WhatsApp buttons in the Clients list.
-   Only reads/clicks the existing nav buttons; no admin logic is changed. */
+/* GLIME Admin - mobile app shell: bottom navigation, grouped More sheet with "new" badges,
+   table-to-card labels.
+   v2: the "new" counts come from ONE server call (admin_dashboard_summary) plus two small
+   pending-only lists, every 2 minutes and only while the page is visible. The Instagram /
+   WhatsApp connection buttons are now rendered by the Clients page itself, page by page. */
 (function(){
   'use strict';
   var app=document.getElementById('app');
@@ -19,12 +21,11 @@
   var GROUPS=[
     {id:'partner',name:'Partner Program',views:['agency','partner','creator','rewards','promo']},
     {id:'business',name:'Business',views:['overview','clients','reviews','modules','billing','payments','upi','tokens','exportnet']},
-    {id:'ai',name:'AI & Safety',views:['voice','ml-learning','safety','care','audit']},
+    {id:'ai',name:'AI & Safety',views:['voice','ml-learning','safety','audit']},
     {id:'support',name:'Support',views:['notifications','contact','feedback','datareq','storage','settings']}
   ];
   var BADGE_SEL='.gc-badge,.gf-badge,.mb';
 
-  /* ---------- styles for the new parts ---------- */
   var st=document.createElement('style');
   st.textContent=
     '.mb{min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#ff5263;color:#fff;font-size:11px;font-weight:700;line-height:20px;text-align:center;display:inline-block;flex:none}'+
@@ -69,7 +70,6 @@
   function total(views){return views.reduce(function(a,v){return a+(counts[v]||0)},0)}
   function allTotal(){return Object.keys(counts).reduce(function(a,k){return a+(counts[k]||0)},0)}
 
-  /* bottom nav */
   var bnav=document.createElement('div');
   bnav.className='bnav';
   bnav.setAttribute('role','navigation');
@@ -88,7 +88,6 @@
   more.innerHTML=ICONS.more+'<span>More</span>';
   bnav.appendChild(more);
 
-  /* More sheet: sections are grouped; built from the live sidebar so addon-added sections appear too */
   var sheet=document.createElement('div');
   sheet.className='msheet';
   sheet.innerHTML='<div class="msheet-box"><div class="ms-head"><button type="button" class="ms-back" hidden>&#8249; Back</button><h3>All sections</h3></div><div class="msheet-grid"></div></div>';
@@ -202,7 +201,7 @@
   if(nav)new MutationObserver(sync).observe(nav,{subtree:true,childList:true,attributes:true,attributeFilter:['class']});
   sync();
 
-  /* ---------- fetching the counts (read-only admin RPCs) ---------- */
+  /* ---------- counts (read-only admin RPCs) ---------- */
   function sbc(){return window.supabaseClient||null}
   async function call(name,args){
     var c=sbc();if(!c)return null;
@@ -216,92 +215,32 @@
     busy=true;
     try{
       var r=await Promise.all([
-        call('admin_account_review_list',{p_status:'pending',p_limit:200}),
-        call('admin_agency_list',{p_status:'pending'}),
+        call('admin_dashboard_summary'),
         call('admin_creator_list',{p_status:'pending'}),
         call('admin_export_distributors_list',{p_status:'pending'}),
-        call('admin_export_requests_list',{p_status:'requested'}),
-        call('admin_contact_list',{p_type:null,p_status:null,p_search:null,p_limit:300}),
-        call('admin_feedback_list',{p_type:null,p_status:null,p_search:null,p_limit:300}),
-        call('admin_list_data_deletion_requests')
+        call('admin_export_requests_list',{p_status:'requested'})
       ]);
-      setc('reviews',len(r[0]));
-      setc('agency',len(r[1]));
-      setc('creator',len(r[2]));
-      if(Array.isArray(r[3])||Array.isArray(r[4]))setc('exportnet',(len(r[3])||0)+(len(r[4])||0));
-      if(Array.isArray(r[5]))setc('contact',r[5].filter(function(x){return x&&x.status==='New'}).length);
-      if(Array.isArray(r[6]))setc('feedback',r[6].filter(function(x){return String((x&&x.status)||'').toLowerCase().replace(/\s+/g,'_')==='new'}).length);
-      setc('datareq',len(r[7]));
+      var q=r[0]&&r[0].queues;
+      if(q){
+        setc('reviews',q.reviews);
+        setc('agency',q.agencies);
+        setc('partner',q.partners);
+        setc('contact',q.contacts);
+        setc('feedback',q.feedback);
+        setc('datareq',q.deletions_due);
+        setc('payments',(Number(q.failed_payouts)||0)+(Number(q.kyc_pending)||0));
+      }
+      setc('creator',len(r[1]));
+      if(Array.isArray(r[2])||Array.isArray(r[3]))setc('exportnet',(len(r[2])||0)+(len(r[3])||0));
       applyBadges();
     }finally{busy=false}
   }
 
-  /* ---------- Clients: Instagram / WhatsApp buttons ---------- */
-  var conns={};
-  function mkLink(cls,text,href){
-    var a=document.createElement('a');
-    a.className='gm-b '+cls;a.textContent=text;a.href=href;
-    a.target='_blank';a.rel='noopener noreferrer';
-    return a;
-  }
-  function connCell(cid){
-    var td=document.createElement('td');
-    td.setAttribute('data-gm','1');
-    td.setAttribute('data-label','Connected');
-    var wrap=document.createElement('div');wrap.className='gm-conn';
-    var c=conns[cid]||{},shown=0;
-    var ig=c.instagram;
-    if(ig&&ig.status==='connected'&&/^[A-Za-z0-9._]{1,30}$/.test(ig.username||'')){
-      wrap.appendChild(mkLink('ig','Instagram @'+ig.username,'https://www.instagram.com/'+ig.username+'/'));shown++;
-    }
-    var wa=c.whatsapp;
-    var digits=String((wa&&wa.display_phone_number)||'').replace(/\D/g,'');
-    if(wa&&wa.status==='connected'&&digits.length>=8){
-      wrap.appendChild(mkLink('wa','WhatsApp +'+digits,'https://wa.me/'+digits));shown++;
-    }
-    if(!shown){
-      var n=document.createElement('span');n.className='gm-none';
-      n.textContent=(ig||wa)?'Disconnected':'Not connected';
-      wrap.appendChild(n);
-    }
-    td.appendChild(wrap);
-    return td;
-  }
-  function decorate(){
-    var tb=document.getElementById('clientRows');
-    if(!tb)return;
-    var table=tb.closest('table');
-    var hr=table&&table.tHead&&table.tHead.rows[0];
-    if(hr&&!hr.querySelector('[data-gm]')){
-      var th=document.createElement('th');th.setAttribute('data-gm','1');th.textContent='Connected';
-      hr.insertBefore(th,hr.lastElementChild);
-    }
-    [].forEach.call(tb.rows,function(tr){
-      if(tr.cells.length<3||tr.querySelector('td[data-gm]'))return;
-      var sub=tr.cells[0].querySelector('.sub');
-      var cid=sub?sub.textContent.trim():'';
-      tr.insertBefore(connCell(cid),tr.lastElementChild);
-    });
-  }
-  async function loadConns(){
-    var d=await call('admin_client_connections_list');
-    if(!Array.isArray(d))return;
-    var m={};
-    d.forEach(function(x){if(x&&x.client_id)m[x.client_id]=x});
-    conns=m;
-    var tb=document.getElementById('clientRows');
-    if(tb)[].forEach.call(tb.querySelectorAll('td[data-gm]'),function(td){td.remove()});
-    decorate();
-  }
-  var ctb=document.getElementById('clientRows');
-  if(ctb)new MutationObserver(decorate).observe(ctb,{childList:true});
-
   function tick(){
-    if(app.classList.contains('hidden'))return;
+    if(app.classList.contains('hidden')||document.hidden)return;
     refreshCounts();
-    loadConns();
   }
-  setInterval(tick,60000);
+  setInterval(tick,120000);
   new MutationObserver(function(){if(!app.classList.contains('hidden'))tick()}).observe(app,{attributes:true,attributeFilter:['class']});
   var rb=document.getElementById('refreshBtn');
   if(rb)rb.addEventListener('click',function(){setTimeout(tick,1500)});

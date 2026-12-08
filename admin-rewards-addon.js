@@ -2,19 +2,18 @@
    GLIME ADMIN - Give Tokens (AI credits) and Wallet adjust
    Adds a "Tokens & Wallet" tab to the admin sidebar with two cards:
    Give Tokens and Wallet Adjust.
-   RPCs: admin_clients_list, admin_grant_ai_credits, admin_wallet_adjust
+   RPCs: admin_clients_page, admin_grant_ai_credits, admin_wallet_adjust, admin_session_status
    Edge function: admin-billing-read (balances and history)
-   Only admin@glime.online with 2FA can use it (backend enforces this).
-   Does not change admin.html or any other addon.
+   v2: no admin email in the browser (the server says who is admin), uses the shared admin client,
+   and finds clients with the server-side paged search.
+   Only the admin with 2FA can use it (the backend enforces this for every call).
 ========================================================= */
 (() => {
   "use strict";
-  const SUPABASE_URL = "https://ufoulgbiqgjriwapuopc.supabase.co";
-  const SUPABASE_KEY = "sb_publishable_BRqfs9ElsX5mPJgrIxdFrQ_884V2SwA";
-  const ADMIN_EMAIL = "admin@glime.online";
   const VIEW = "view-tokens";
 
-  const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
+  const sb = window.supabaseClient;
+  if (!sb) return;
   const $ = (id) => document.getElementById(id);
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const dt = (v) => (v ? new Date(v).toLocaleString("en-IN") : "—");
@@ -39,7 +38,7 @@
     return m || "Request failed.";
   }
 
-  let selected = null, tokenKey = "", walletRef = "", results = [], timer = null, busy = false;
+  let selected = null, tokenKey = "", walletRef = "", results = [], timer = null, busy = false, searchSeq = 0;
 
   const uuid = () => (window.crypto && crypto.randomUUID ? crypto.randomUUID() : "k-" + Date.now() + "-" + Math.random().toString(16).slice(2));
   function suggestRef() {
@@ -81,7 +80,7 @@
       <h3 style="margin-bottom:4px">Tokens & Wallet</h3>
       <p class="gt-sub">Give a client AI tokens (credits) or adjust their wallet balance. Every action is recorded in Audit Logs. These cannot be taken back.</p>
       <div id="gtAuth"></div>
-      <label for="gtSearch">Find a client (email or client ID)</label>
+      <label for="gtSearch">Find a client (name, email or client ID)</label>
       <input id="gtSearch" type="search" autocomplete="off" placeholder="e.g. GLM-0002 or name@email.com">
       <div class="gt-res" id="gtResults"></div>
       <div id="gtSel"></div>
@@ -100,32 +99,33 @@
     </div>`;
   }
 
-  /* ---------- admin check ---------- */
+  /* ---------- admin check: the server decides, not this file ---------- */
   async function checkAdmin() {
     const box = $("gtAuth");
     try {
-      const { data } = await sb.auth.getSession();
-      const email = (data && data.session && data.session.user && data.session.user.email) || "";
-      box.innerHTML = email.toLowerCase() === ADMIN_EMAIL ? "" : `<div class="gt-msg w">यह सुविधा सिर्फ़ ${ADMIN_EMAIL} (2FA के साथ) के लिए है। बाक़ी खातों को backend मना कर देगा।</div>`;
+      const r = await sb.rpc("admin_session_status");
+      const ok = !r.error && r.data && r.data.is_admin;
+      box.innerHTML = ok ? "" : `<div class="gt-msg w">यह सुविधा सिर्फ़ admin (2FA के साथ) के लिए है। बाकी खातों को backend मना कर देगा।</div>`;
     } catch (e) { box.innerHTML = ""; }
   }
 
-  /* ---------- client search ---------- */
+  /* ---------- client search (server side) ---------- */
   async function search(text) {
-    const box = $("gtResults");
+    const box = $("gtResults"), my = ++searchSeq;
     if (text.trim().length < 2) { box.innerHTML = ""; return; }
     try {
-      const { data, error } = await sb.rpc("admin_clients_list", { p_search: text.trim(), p_status: null, p_limit: 20 });
+      const { data, error } = await sb.rpc("admin_clients_page", { p_search: text.trim(), p_status: "all", p_limit: 20, p_offset: 0 });
+      if (my !== searchSeq) return;
       if (error) throw error;
-      results = Array.isArray(data) ? data : [];
-      box.innerHTML = results.length ? results.map((c, i) => `<button type="button" class="gt-pick" data-i="${i}">${esc(c.business_name || c.full_name || c.client_id)}<small>${esc(c.client_id)} · ${esc(c.email || "")}</small></button>`).join("") : `<div class="gt-sub">कोई client नहीं मिला।</div>`;
+      results = (data && data.rows) || [];
+      box.innerHTML = results.length ? results.map((c, i) => `<button type="button" class="gt-pick" data-i="${i}">${esc(c.business_name || c.full_name || c.client_name || c.client_id)}<small>${esc(c.client_id)} · ${esc(c.email || "")}</small></button>`).join("") : `<div class="gt-sub">कोई client नहीं मिला।</div>`;
     } catch (e) { box.innerHTML = `<div class="gt-msg e">${esc(errText(e))}</div>`; }
   }
 
   function pick(c) {
     selected = c; tokenKey = uuid(); walletRef = suggestRef();
     $("gtResults").innerHTML = ""; $("gtSearch").value = "";
-    $("gtSel").innerHTML = `<div class="gt-sel"><b>${esc(c.business_name || c.full_name || c.client_id)}</b><small>${esc(c.client_id)} · ${esc(c.email || "")}</small><div class="gt-bal"><div><small>Tokens balance</small><strong id="gtBalT">…</strong></div><div><small>Wallet balance</small><strong id="gtBalW">…</strong></div></div></div>`;
+    $("gtSel").innerHTML = `<div class="gt-sel"><b>${esc(c.business_name || c.full_name || c.client_name || c.client_id)}</b><small>${esc(c.client_id)} · ${esc(c.email || "")}</small><div class="gt-bal"><div><small>Tokens balance</small><strong id="gtBalT">…</strong></div><div><small>Wallet balance</small><strong id="gtBalW">…</strong></div></div></div>`;
     $("gtCards").style.display = "grid";
     $("gtRef").value = walletRef;
     ["gtTMsg", "gtWMsg"].forEach((id) => { $(id).className = "gt-msg"; $(id).textContent = ""; });
