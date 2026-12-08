@@ -230,9 +230,9 @@ h1,h2,h3,p{margin:0}
 </section>
 
 <section class="section card" id="metaNote">
-  <h3>WhatsApp message charges</h3>
-  <div class="small muted">WhatsApp charges are paid directly to Meta. Add your own payment method (card or UPI) in Meta when you connect WhatsApp. Replies inside 24 hours have a free monthly allowance, after which Meta charges per message. Messages after 24 hours (Utility and Marketing templates) are charged by Meta. GLIME adds nothing on top.</div>
-  <div class="actions"><a class="btn sm" data-support-link target="_blank" rel="noopener noreferrer" href="https://wa.me/918504926242?text=Hi%20GLIME%20Team!">💬 Ask us on WhatsApp</a></div>
+  <h3>WhatsApp message charges — Meta's new policy</h3>
+  <div class="small muted">From 1 October 2026, Meta charges per message on WhatsApp, including template messages (Utility and Marketing). You can pay in either one place: add your own payment method in Meta when you connect WhatsApp, or keep balance in your GLIME wallet.</div>
+  <div class="actions"><a class="btn sm primary" target="_blank" rel="noopener noreferrer" href="https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing">Read Meta's policy ↗</a><a class="btn sm" data-support-link target="_blank" rel="noopener noreferrer" href="https://wa.me/918504926242?text=Hi%20GLIME%20Team!">💬 Ask us on WhatsApp</a></div>
 </section>
 
 <section class="section card" id="ratesCard">
@@ -257,7 +257,7 @@ h1,h2,h3,p{margin:0}
   <div class="modal-card">
     <div class="kicker">Notice</div>
     <h3 id="autopayTitle">Use wallet for AI tokens?</h3>
-    <p id="autopayText"></p>
+    <p id="autopayText">If your AI tokens run out, more tokens will be bought automatically from your wallet balance, using the same token plans listed under AI Credits. If your wallet balance is not enough, AI replies will stop. You can turn this off at any time.</p>
     <div class="actions"><button class="btn primary" type="button" data-autopay="confirm">Turn on</button><button class="btn" type="button" data-autopay="cancel">Cancel</button></div>
   </div>
 </div>
@@ -268,7 +268,7 @@ const SUPABASE_KEY='sb_publishable_BRqfs9ElsX5mPJgrIxdFrQ_884V2SwA';
 const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 /* support-verify-addon.js looks for this name to create the one-time verify code for WhatsApp support. */
 var supabaseClient=sb;
-const state={cycle:'monthly',catalog:{growth:null,omni:null,data:[],credits:[],all:[]},billing:null,billingLoaded:false,catalogLoaded:false,rates:null,userEmail:'',autopay:{on:false,loaded:false,price:null,block:10000,busy:false}};
+const state={cycle:'monthly',catalog:{growth:null,omni:null,data:[],credits:[],all:[]},billing:null,billingLoaded:false,catalogLoaded:false,rates:null,userEmail:'',clientId:'',clientName:'',autopay:{on:false,loaded:false,busy:false}};
 /* ?plan=omni (e.g. from the Connector page upgrade button) scrolls to and highlights that plan card. */
 const wantedPlan=(()=>{try{const v=new URLSearchParams(location.search).get('plan');return v?'glime_'+String(v).toLowerCase().replace(/[^a-z0-9_]/g,''):''}catch(e){return ''}})();
 let planFocusDone=false;
@@ -277,14 +277,25 @@ const CLIENT_SUPPORT_NUMBER='918504926242';
 function nameFromEmail(email){const v=(email||'').split('@')[0]||'Client';return v.charAt(0).toUpperCase()+v.slice(1)}
 function supportWhatsAppLink(topic){
   const b=state.billing||{};
-  const id=b.account_state?.client_id||b.client_id||'Not available';
-  const msg=`Hi GLIME Team!\n\nI need help with my account.\n\nClient Name: ${nameFromEmail(state.userEmail)}\nEmail: ${state.userEmail||''}\nClient ID: ${id}${topic?'\nTopic: '+topic:''}\n\nMessage:`;
+  const id=state.clientId||b.customer?.client_id||b.account_state?.client_id||b.client_id||'Not available';
+  const name=state.clientName||b.customer?.name||nameFromEmail(state.userEmail);
+  const msg=`Hi GLIME Team!\n\nI need help with my account.\n\nClient Name: ${name}\nEmail: ${state.userEmail||''}\nClient ID: ${id}${topic?'\nTopic: '+topic:''}\n\nMessage:`;
   return `https://wa.me/${CLIENT_SUPPORT_NUMBER}?text=${encodeURIComponent(msg)}`;
 }
-/* Fills every "Support" button on the page with the client's own details. */
+/* Fills every support button on the page with the client's own details (name, email, Client ID). */
 function updateSupportLinks(){
   const href=supportWhatsAppLink('Billing help');
   document.querySelectorAll('[data-support-link]').forEach(a=>{a.href=href});
+  const c=document.getElementById('customWaBtn');
+  if(c)c.href=supportWhatsAppLink('Custom plan request');
+}
+/* The Client ID comes from the client's own record, the same place the dashboard reads it from. */
+async function loadClientInfo(session){
+  try{
+    const {data}=await sb.from('client_data').select('client_id,full_name').eq('auth_user_id',session.user.id).maybeSingle();
+    if(data){state.clientId=data.client_id||'';state.clientName=data.full_name||''}
+  }catch(e){}
+  updateSupportLinks();
 }
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
@@ -585,39 +596,24 @@ function renderCredits(){
 function renderWallet(){const w=state.billing?.wallet;$('wallet').classList.remove('loader');if(!w){$('wallet').innerHTML='<div class="empty">Wallet balance is not available yet.</div>';return}$('wallet').innerHTML=`<div class="stat"><span class="muted">Balance</span><b class="success" style="font-size:22px">${money(w.balance)}</b></div><div class="stat"><span class="muted">Status</span>${statusBadge(w.status||'active')}</div>`}
 
 /* ---------- Wallet auto-pay for AI tokens ----------
-   When this is ON and the client's AI tokens run out, the backend buys more tokens
-   from the wallet balance (in blocks) instead of stopping AI replies. */
+   When this is ON and the client's AI tokens run out, the backend buys the existing
+   AI token plans from the wallet balance instead of stopping AI replies. */
 async function loadAutopay(){
   try{
     const {data:{session}}=await sb.auth.getSession();
     if(!session)return;
-    const [w,r]=await Promise.all([
-      sb.from('glime_billing_wallets').select('auto_token_topup').eq('auth_user_id',session.user.id).maybeSingle(),
-      sb.from('glime_billing_usage_rates').select('metadata').eq('usage_code','ai_token').eq('active',true).limit(1).maybeSingle()
-    ]);
-    state.autopay.on=!!w?.data?.auto_token_topup;
-    const m=r?.data?.metadata||{};
-    state.autopay.price=Number(m.wallet_price_per_token)>0?Number(m.wallet_price_per_token):null;
-    state.autopay.block=Number(m.wallet_block_tokens)>0?Number(m.wallet_block_tokens):10000;
+    const {data}=await sb.from('glime_billing_wallets').select('auto_token_topup').eq('auth_user_id',session.user.id).maybeSingle();
+    state.autopay.on=!!data?.auto_token_topup;
   }catch(e){}
   state.autopay.loaded=true;
   renderAutopay();
 }
-function autopayPriceText(){
-  const a=state.autopay;
-  if(!a.price)return '';
-  return `${money(a.price*1000)} per 1,000 tokens, bought in blocks of ${num(a.block)} tokens (${money(a.price*a.block)})`;
-}
 function renderAutopay(){
   const box=$('autopayBox');if(!box)return;
   const a=state.autopay;
-  box.innerHTML=`<div class="ap-row"><div><b>Use wallet for AI tokens</b><div class="small muted">${a.on?'ON — when your AI tokens run out, more tokens are bought from your wallet balance.':'OFF — when your AI tokens run out, AI replies stop until you buy credits.'}</div></div><button type="button" class="switch${a.on?' on':''}" id="autopaySwitch" role="switch" aria-checked="${a.on?'true':'false'}" aria-label="Use wallet for AI tokens" data-autopay="toggle" ${(!a.loaded||a.busy)?'disabled':''}><i></i></button></div><div id="autopayMessage" class="action-message hidden" role="alert"></div>`;
+  box.innerHTML=`<div class="ap-row"><div><b>Use wallet for AI tokens</b><div class="small muted">${a.on?'ON — when your AI tokens run out, a token plan is bought from your wallet balance.':'OFF — when your AI tokens run out, AI replies stop until you buy credits.'}</div></div><button type="button" class="switch${a.on?' on':''}" id="autopaySwitch" role="switch" aria-checked="${a.on?'true':'false'}" aria-label="Use wallet for AI tokens" data-autopay="toggle" ${(!a.loaded||a.busy)?'disabled':''}><i></i></button></div><div id="autopayMessage" class="action-message hidden" role="alert"></div>`;
 }
-function openAutopayModal(){
-  const p=autopayPriceText();
-  $('autopayText').textContent=`If your AI tokens run out, more tokens will be bought automatically from your wallet balance${p?' at '+p:''}. If your wallet balance is not enough, AI replies will stop. You can turn this off at any time.`;
-  $('autopayModal').classList.remove('hidden');
-}
+function openAutopayModal(){$('autopayModal').classList.remove('hidden')}
 function closeAutopayModal(){$('autopayModal').classList.add('hidden')}
 async function setAutopay(on){
   const a=state.autopay;a.busy=true;renderAutopay();
@@ -911,6 +907,7 @@ async function loadAll(){
   const {data:{session}}=await sb.auth.getSession();if(!session){location.replace('login.html');return}
   state.userEmail=session.user?.email||'';
   updateSupportLinks();
+  loadClientInfo(session);
   showLoadNote(true);
   const cached=readCatalogCache();
   if(cached){applyCatalog(cached);renderCatalogParts()}
