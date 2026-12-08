@@ -219,7 +219,7 @@
      An account made from the WhatsApp chat (GLM-0006) has its mobile number verified by WhatsApp.
      An account made on the website (OTP or Google) has its email verified. The server tells which
      one it is (admin_signup_sources), so nothing is guessed in the browser. */
-  const srcMap = {}; let srcBusy = false, srcTimer = null;
+  const srcMap = {}; let srcBusy = false, srcTimer = null, srcDirty = false;
   const CID = /GLM-[A-Z0-9]+/i;
   function badgeHtml(src) {
     if (src === "whatsapp") return `<span class="gc-ver wa" title="Account created on WhatsApp. The mobile number was verified by WhatsApp.">Mobile number verified</span>`;
@@ -276,9 +276,9 @@
         else x.el.parentNode.insertBefore(node, x.el);
       });
     } catch (e) { console.warn("Verified badge:", (e && e.message) || e); }
-    finally { srcBusy = false; schedule(); }
+    finally { srcBusy = false; if (srcDirty) { srcDirty = false; schedule(); } }
   }
-  function schedule() { clearTimeout(srcTimer); srcTimer = setTimeout(decorate, 200); }
+  function schedule() { if (srcBusy) { srcDirty = true; return; } clearTimeout(srcTimer); srcTimer = setTimeout(decorate, 200); }
   new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
 
   function init() {
