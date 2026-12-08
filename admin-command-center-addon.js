@@ -6,6 +6,7 @@
    - Signups per week, trials ending soon, recent signups.
    - Quick search (press / or Ctrl+K, or the Search button): finds any client on the server
      (name, email, GLM id, phone, business) or jumps to any admin section.
+   - "Email verified" / "Mobile number verified" label next to a client's name everywhere.
    Needs window.supabaseClient (set by admin.html).
 ========================================================= */
 (() => {
@@ -213,6 +214,72 @@
     if (rf) rf.addEventListener("click", () => { const a = document.querySelector("nav button[data-view].active"); if (!a || a.dataset.view === "overview") load(); });
     return true;
   }
+
+  /* ---------- "Email verified" / "Mobile number verified" next to a client's name ----------
+     An account made from the WhatsApp chat (GLM-0006) has its mobile number verified by WhatsApp.
+     An account made on the website (OTP or Google) has its email verified. The server tells which
+     one it is (admin_signup_sources), so nothing is guessed in the browser. */
+  const srcMap = {}; let srcBusy = false, srcTimer = null;
+  const CID = /GLM-[A-Z0-9]+/i;
+  function badgeHtml(src) {
+    if (src === "whatsapp") return `<span class="gc-ver wa" title="Account created on WhatsApp. The mobile number was verified by WhatsApp.">Mobile number verified</span>`;
+    if (src === "website") return `<span class="gc-ver em" title="Account created on the website. The email was verified.">Email verified</span>`;
+    return "";
+  }
+  function badgeStyle() {
+    if ($(STYLE + "-ver")) return;
+    const s = document.createElement("style"); s.id = STYLE + "-ver";
+    s.textContent = `.gc-ver{display:inline-block;margin-left:7px;padding:1px 8px;border-radius:999px;font-size:.62rem;font-weight:600;line-height:1.5;vertical-align:middle;white-space:nowrap}
+      .gc-ver.wa{background:rgba(37,211,102,.15);color:#4ade80;border:1px solid rgba(37,211,102,.35)}
+      .gc-ver.em{background:rgba(96,165,250,.14);color:#7db8fb;border:1px solid rgba(96,165,250,.35)}`;
+    document.head.appendChild(s);
+  }
+  /* every place that shows a client's name -> [element to put the badge after / before, client id] */
+  function targets() {
+    const out = [];
+    document.querySelectorAll("#clientRows tr").forEach((tr) => {
+      const td = tr.cells && tr.cells[0], b = td && td.querySelector("b"), sub = td && td.querySelector(".sub");
+      const m = sub && CID.exec(sub.textContent || ""); if (b && m) out.push({ el: b, mode: "after", id: m[0].toUpperCase() });
+    });
+    document.querySelectorAll("#" + ID + " .gc-row").forEach((row) => {
+      const btn = row.querySelector("button[data-open]"), small = row.querySelector("small");
+      if (btn && small) out.push({ el: small, mode: "before", id: String(btn.dataset.open || "").toUpperCase() });
+    });
+    document.querySelectorAll("#gcRes .gc-item").forEach((it) => {
+      const small = it.querySelector("small"), m = small && CID.exec(small.textContent || "");
+      if (small && m) out.push({ el: small, mode: "before", id: m[0].toUpperCase() });
+    });
+    const dn = $("detailName"), ds = $("detailSub"), cm = ds && CID.exec(ds.textContent || "");
+    if (dn && cm) out.push({ el: dn, mode: "inside", id: cm[0].toUpperCase() });
+    return out;
+  }
+  async function decorate() {
+    if (srcBusy) return; srcBusy = true;
+    try {
+      const c = getSb(); if (!c || !appVisible()) return;
+      badgeStyle();
+      const t = targets().filter((x) => /^GLM-/.test(x.id));
+      const need = [...new Set(t.filter((x) => !(x.id in srcMap)).map((x) => x.id))].slice(0, 100);
+      if (need.length) {
+        const r = await c.rpc("admin_signup_sources", { p_client_ids: need });
+        if (!r.error && r.data) need.forEach((id) => { srcMap[id] = r.data[id] || "unknown"; });
+        else return;
+      }
+      targets().forEach((x) => {
+        const h = badgeHtml(srcMap[x.id]); if (!h) return;
+        if (x.mode === "inside") { if (x.el.querySelector(".gc-ver")) return; }
+        else if (x.mode === "after") { if (x.el.nextElementSibling && x.el.nextElementSibling.classList.contains("gc-ver")) return; }
+        else if (x.el.previousElementSibling && x.el.previousElementSibling.classList.contains("gc-ver")) return;
+        const tmp = document.createElement("span"); tmp.innerHTML = h; const node = tmp.firstChild;
+        if (x.mode === "inside") x.el.appendChild(node);
+        else if (x.mode === "after") x.el.after(node);
+        else x.el.parentNode.insertBefore(node, x.el);
+      });
+    } catch (e) { console.warn("Verified badge:", (e && e.message) || e); }
+    finally { srcBusy = false; schedule(); }
+  }
+  function schedule() { clearTimeout(srcTimer); srcTimer = setTimeout(decorate, 200); }
+  new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
 
   function init() {
     let tries = 0;
