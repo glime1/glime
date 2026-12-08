@@ -1,31 +1,29 @@
 /* =========================================================
-   GLIME ADMIN — Command Center (replaces the old Overview numbers)
-   - Real KPIs from admin_clients_list (no placeholder counts).
-   - "Needs your attention": every queue that is waiting for the admin,
-     each with a one-tap jump to its tab.
+   GLIME ADMIN - Command Center (Overview)
+   - ONE server call (admin_dashboard_summary): the numbers are counted in the database,
+     so it stays fast and exact however many clients GLIME has.
+   - "Needs your attention": every queue waiting for the admin, each with a one-tap jump.
    - Signups per week, trials ending soon, recent signups.
-   - Quick search (press / or Ctrl+K, or the Search button): jump to any
-     client or any admin tab.
-   Uses only existing RPCs. A source that fails is simply skipped.
+   - Quick search (press / or Ctrl+K, or the Search button): finds any client on the server
+     (name, email, GLM id, phone, business) or jumps to any admin section.
    Needs window.supabaseClient (set by admin.html).
 ========================================================= */
 (() => {
   "use strict";
   const ID = "glime-cmd", STYLE = ID + "-style";
-  let clients = [], busy = false, started = false, tick = null;
+  let busy = false, started = false, tick = null;
 
   const $ = (id) => document.getElementById(id);
   const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
   const num = (v) => Number(v) || 0;
+  const nf = (v) => num(v).toLocaleString("en-IN");
   const day = (v) => { const d = new Date(v); return v && !isNaN(d) ? d.toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : "—"; };
-  const rowsOf = (r) => (r && !r.error && r.data ? (Array.isArray(r.data) ? r.data : Array.isArray(r.data.rows) ? r.data.rows : null) : null);
   const getSb = () => (window.supabaseClient && window.supabaseClient.rpc ? window.supabaseClient : null);
-  const nameOf = (c) => c.full_name || c.client_name || c.business_name || c.email || c.client_id || "Client";
+  const nameOf = (c) => c.full_name || c.client_name || c.name || c.business_name || c.email || c.client_id || "Client";
   const DAY = 864e5;
-  const DONE = new Set(["resolved", "closed", "done", "spam", "cancelled", "completed"]);
-  const isOpen = (r) => !DONE.has(String((r && r.status) || "").toLowerCase());
 
   function go(view) { const b = document.querySelector('nav button[data-view="' + view + '"]'); if (b) b.click(); }
+  const appVisible = () => { const a = $("app"); return a && !a.classList.contains("hidden"); };
 
   function styles() {
     if ($(STYLE)) return;
@@ -69,146 +67,107 @@
     document.head.appendChild(s);
   }
 
-  /* ---------- data ---------- */
-  async function fetchAll() {
+  /* ---------- data: one call ---------- */
+  async function fetchSummary() {
     const c = getSb(); if (!c) return null;
-    const call = (fn, a) => c.rpc(fn, a).then((r) => r, () => ({ error: true }));
-    const [cl, rev, ag, ct, fb, del, pay, par] = await Promise.all([
-      call("admin_clients_list", { p_search: null, p_status: null, p_limit: 500 }),
-      call("admin_account_review_list", { p_status: "pending", p_limit: 200 }),
-      call("admin_agency_list", { p_status: "pending" }),
-      call("admin_contact_list", { p_type: null, p_status: null, p_search: null, p_limit: 500 }),
-      call("admin_feedback_list", { p_type: null, p_status: null, p_search: null, p_limit: 500 }),
-      call("admin_list_data_deletion_requests", {}),
-      call("admin_payments_list", { p_search: null, p_limit: 500 }),
-      call("admin_partner_list", { p_status: null })
-    ]);
-    const cr = rowsOf(cl);
-    if (!cr) return null;
-    return { clients: cr.map((x) => x.client || x).filter(Boolean), rev: rowsOf(rev), ag: rowsOf(ag), ct: rowsOf(ct), fb: rowsOf(fb), del: rowsOf(del), pay: rowsOf(pay), par: rowsOf(par) };
-  }
-
-  function compute(d) {
-    const now = Date.now(), cl = d.clients;
-    const st = (c) => String(c.account_status || "").toLowerCase();
-    const tr = (c) => String(c.free_trial_status || "").toLowerCase();
-    const ts = (c) => (c.created_at ? new Date(c.created_at).getTime() : 0);
-    const k = {
-      total: cl.length,
-      active: cl.filter((c) => st(c) === "active").length,
-      suspended: cl.filter((c) => st(c) === "suspended").length,
-      trial: cl.filter((c) => tr(c) === "active").length,
-      converted: cl.filter((c) => tr(c) === "converted").length,
-      expired: cl.filter((c) => tr(c) === "expired").length,
-      new7: cl.filter((c) => now - ts(c) <= 7 * DAY).length,
-      new30: cl.filter((c) => now - ts(c) <= 30 * DAY).length
-    };
-    const trials = cl.filter((c) => tr(c) === "active" && c.free_trial_ends_at).map((c) => ({ c, left: Math.ceil((new Date(c.free_trial_ends_at).getTime() - now) / DAY) })).sort((a, b) => a.left - b.left);
-    k.trialsSoon = trials.filter((t) => t.left <= 7);
-    const weeks = Array.from({ length: 8 }, (_, i) => ({ start: now - (7 - i) * 7 * DAY, n: 0 }));
-    cl.forEach((c) => { const i = 7 - Math.floor((now - ts(c)) / (7 * DAY)); if (i >= 0 && i <= 7) weeks[i].n++; });
-    k.weeks = weeks;
-    k.recent = cl.slice().sort((a, b) => ts(b) - ts(a)).slice(0, 8);
-    const pay = d.pay || [], par = d.par || [];
-    const KYC_WAIT = ["submitted", "pending", "under_review", "in_review"];
-    k.q = {
-      reviews: d.rev ? d.rev.length : 0,
-      agencies: d.ag ? d.ag.length : 0,
-      partnersPending: par.filter((p) => String(p.status).toLowerCase() === "pending").length,
-      contacts: d.ct ? d.ct.filter(isOpen).length : 0,
-      feedback: d.fb ? d.fb.filter(isOpen).length : 0,
-      deletionsDue: d.del ? d.del.filter((r) => r.is_due).length : 0,
-      failedPayouts: pay.reduce((t, p) => t + num(p.failed_payouts), 0),
-      kycPending: pay.filter((p) => KYC_WAIT.includes(String(p.kyc_status).toLowerCase())).length,
-      trialsEnding: trials.filter((t) => t.left <= 3).length
-    };
-    k.hasPay = !!d.pay; k.hasPar = !!d.par;
-    k.payAccounts = pay.length; k.payVerified = pay.filter((p) => String(p.kyc_status).toLowerCase() === "verified").length;
-    k.partners = par.length; k.partnerSignups = par.reduce((t, p) => t + num(p.signups), 0);
-    return k;
+    const r = await c.rpc("admin_dashboard_summary");
+    return r.error || !r.data ? null : r.data;
   }
 
   /* ---------- render ---------- */
   const ATT = [
     ["reviews", "Suspended clients asking for an account review", "reviews", 1],
     ["agencies", "Agency applications waiting for approval", "agency", 1],
-    ["partnersPending", "Partner applications waiting", "partner", 1],
-    ["deletionsDue", "Data deletion requests past the 30-day wait", "datareq", 1],
-    ["failedPayouts", "Failed payouts", "payments", 1],
+    ["partners", "Partner applications waiting", "partner", 1],
+    ["deletions_due", "Data deletion requests past the 30-day wait", "datareq", 1],
+    ["failed_payouts", "Failed payouts", "payments", 1],
     ["contacts", "Open contact leads and support requests", "contact", 0],
     ["feedback", "Open feedback items", "feedback", 0],
-    ["kycPending", "Payment accounts waiting for KYC review", "payments", 0],
-    ["trialsEnding", "Free trials ending within 3 days", "clients", 0]
+    ["kyc_pending", "Payment accounts waiting for KYC review", "payments", 0],
+    ["trials_ending", "Free trials ending within 3 days", "clients", 0]
   ];
 
-  function render(k) {
+  function render(d) {
     const box = $("gcBody"); if (!box) return;
+    const c = d.clients || {}, q = d.queues || {}, par = d.partners || {}, pay = d.payments || {};
+    const total = num(c.total);
     const pct = (a, b) => (b ? Math.round((a / b) * 100) + "%" : "—");
-    const conv = k.converted + k.expired;
+    const conv = num(c.trial_converted) + num(c.trial_expired);
+    const now = Date.now();
+    const trials = (d.trials_ending || []).map((t) => ({ t, left: Math.ceil((new Date(t.ends_at).getTime() - now) / DAY) }));
     const kpis = [
-      ["Total clients", k.total, k.new7 + " new in 7 days · " + k.new30 + " in 30 days"],
-      ["Active accounts", k.active, pct(k.active, k.total) + " of all clients"],
-      ["On free trial", k.trial, k.trialsSoon.length + " ending within 7 days"],
-      ["Trial conversion", conv ? pct(k.converted, conv) : "—", k.converted + " converted · " + k.expired + " expired"],
-      ["Suspended", k.suspended, "accounts blocked by admin"]
+      ["Total clients", nf(total), nf(c.new_7d) + " new in 7 days · " + nf(c.new_30d) + " in 30 days"],
+      ["Active accounts", nf(c.active), pct(num(c.active), total) + " of all clients"],
+      ["On free trial", nf(c.trial_active), trials.length + " ending within 7 days"],
+      ["Trial conversion", conv ? pct(num(c.trial_converted), conv) : "—", nf(c.trial_converted) + " converted · " + nf(c.trial_expired) + " expired"],
+      ["Suspended", nf(c.suspended), "accounts blocked by admin"]
     ];
-    if (k.hasPar) kpis.push(["Partners", k.partners, k.partnerSignups + " signups via referral"]);
-    if (k.hasPay) kpis.push(["Payment accounts", k.payAccounts, k.payVerified + " KYC verified"]);
-    const att = ATT.filter((a) => k.q[a[0]] > 0);
-    const max = Math.max(1, ...k.weeks.map((w) => w.n));
+    if (d.partners) kpis.push(["Partners", nf(par.total), nf(par.referral_signups) + " signups via referral"]);
+    if (d.payments) kpis.push(["Payment accounts", nf(pay.accounts), nf(pay.kyc_verified) + " KYC verified"]);
+    const att = ATT.filter((a) => num(q[a[0]]) > 0);
+    const weeks = d.signups_by_week || [];
+    const max = Math.max(1, ...weeks.map((w) => num(w.count)));
+    const recent = d.recent_signups || [];
     box.innerHTML = `
-      <div class="gc-kpis">${kpis.map(([a, b, c]) => `<div class="gc-kpi"><small>${esc(a)}</small><b>${esc(b)}</b><span>${esc(c)}</span></div>`).join("")}</div>
-      <div class="gc-card"><h3>Needs your attention</h3>${att.length ? att.map(([key, label, view, hot]) => `<div class="gc-row"><div><span class="gc-n${hot ? " hot" : ""}">${k.q[key]}</span>${esc(label)}</div><button data-go="${view}">Open</button></div>`).join("") : `<div class="gc-clear">All clear. Nothing is waiting for you.</div>`}</div>
+      <div class="gc-kpis">${kpis.map(([a, b, x]) => `<div class="gc-kpi"><small>${esc(a)}</small><b>${esc(b)}</b><span>${esc(x)}</span></div>`).join("")}</div>
+      <div class="gc-card"><h3>Needs your attention</h3>${att.length ? att.map(([key, label, view, hot]) => `<div class="gc-row"><div><span class="gc-n${hot ? " hot" : ""}">${nf(q[key])}</span>${esc(label)}</div><button data-go="${view}">Open</button></div>`).join("") : `<div class="gc-clear">All clear. Nothing is waiting for you.</div>`}</div>
       <div class="gc-two">
-        <div class="gc-card"><h3>New signups per week</h3><div class="gc-chart">${k.weeks.map((w) => `<div class="gc-bar"><b>${w.n}</b><i style="height:${Math.round((w.n / max) * 90)}px"></i>${esc(day(w.start))}</div>`).join("")}</div></div>
-        <div class="gc-card"><h3>Free trials ending soon</h3>${k.trialsSoon.length ? k.trialsSoon.slice(0, 6).map((t) => `<div class="gc-row"><div>${esc(nameOf(t.c))}<small>${t.left < 0 ? "ended " + Math.abs(t.left) + " day(s) ago" : t.left === 0 ? "ends today" : t.left + " day(s) left"} · ${esc(t.c.client_id || "")}</small></div><button data-open="${esc(t.c.id)}">View</button></div>`).join("") : `<div class="gc-note">No trial ends in the next 7 days.</div>`}</div>
+        <div class="gc-card"><h3>New signups per week</h3><div class="gc-chart">${weeks.map((w) => `<div class="gc-bar"><b>${nf(w.count)}</b><i style="height:${Math.round((num(w.count) / max) * 90)}px"></i>${esc(day(w.week_start))}</div>`).join("")}</div></div>
+        <div class="gc-card"><h3>Free trials ending soon</h3>${trials.length ? trials.slice(0, 6).map(({ t, left }) => `<div class="gc-row"><div>${esc(t.name || t.client_id)}<small>${left < 0 ? "ended " + Math.abs(left) + " day(s) ago" : left === 0 ? "ends today" : left + " day(s) left"} · ${esc(t.client_id || "")}</small></div><button data-open="${esc(t.client_id)}">View</button></div>`).join("") + (trials.length > 6 ? `<div class="gc-note" style="margin-top:8px">and ${trials.length - 6} more. Use Clients → Free trial.</div>` : "") : `<div class="gc-note">No trial ends in the next 7 days.</div>`}</div>
       </div>
-      <div class="gc-card"><h3>Recent signups</h3>${k.recent.length ? k.recent.map((c) => `<div class="gc-row"><div>${esc(nameOf(c))}<small>${esc(c.client_id || "")}${c.business_name ? " · " + esc(c.business_name) : ""} · ${esc(day(c.created_at))}</small></div><button data-open="${esc(c.id)}">View</button></div>`).join("") : `<div class="gc-note">No clients yet.</div>`}</div>`;
+      <div class="gc-card"><h3>Recent signups</h3>${recent.length ? recent.map((x) => `<div class="gc-row"><div>${esc(nameOf(x))}<small>${esc(x.client_id || "")}${x.business_name ? " · " + esc(x.business_name) : ""} · ${esc(day(x.created_at))}</small></div><button data-open="${esc(x.client_id)}">View</button></div>`).join("") : `<div class="gc-note">No clients yet.</div>`}</div>`;
     const up = $("gcUpdated"); if (up) up.textContent = "Updated " + new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
   }
 
   async function load() {
     if (busy) return; busy = true;
     try {
-      const d = await fetchAll();
-      if (!d) { const b = $("gcBody"); if (b && !started) b.innerHTML = `<div class="gc-note">Loading...</div>`; return; }
-      clients = d.clients;
-      render(compute(d));
-      started = true;
-      const legacy = $("legacyOverview"); if (legacy) legacy.style.display = "none";
-    } catch (e) { console.warn("Command center:", e && e.message || e); }
+      const d = await fetchSummary();
+      const b = $("gcBody");
+      if (!d) { if (b && !started) b.innerHTML = `<div class="gc-note">Loading...</div>`; return; }
+      render(d); started = true;
+    } catch (e) { console.warn("Command center:", (e && e.message) || e); }
     finally { busy = false; }
   }
 
-  /* ---------- quick search ---------- */
-  let pal = null, active = 0, items = [];
+  /* ---------- quick search (clients are searched on the server) ---------- */
+  let pal = null, active = 0, items = [], seq = 0, timer = null;
   function buildPalette() {
     if (pal) return;
     pal = document.createElement("div");
     pal.id = "gcPalette";
-    pal.innerHTML = `<div class="gc-box"><input id="gcQ" type="search" autocomplete="off" placeholder="Search a client (name, email, GLM id, business) or jump to a tab"><div class="gc-res" id="gcRes"></div></div>`;
+    pal.innerHTML = `<div class="gc-box"><input id="gcQ" type="search" autocomplete="off" placeholder="Search a client (name, email, GLM id, phone, business) or jump to a section"><div class="gc-res" id="gcRes"></div></div>`;
     document.body.appendChild(pal);
     pal.addEventListener("click", (e) => { if (e.target === pal) closePal(); });
-    $("gcQ").addEventListener("input", () => { active = 0; paint(); });
+    $("gcQ").addEventListener("input", () => { active = 0; clearTimeout(timer); timer = setTimeout(search, 250); paint([]); });
     $("gcQ").addEventListener("keydown", (e) => {
       if (e.key === "Escape") closePal();
-      else if (e.key === "ArrowDown") { e.preventDefault(); active = Math.min(items.length - 1, active + 1); paint(true); }
-      else if (e.key === "ArrowUp") { e.preventDefault(); active = Math.max(0, active - 1); paint(true); }
+      else if (e.key === "ArrowDown") { e.preventDefault(); active = Math.min(items.length - 1, active + 1); paint(null, true); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); active = Math.max(0, active - 1); paint(null, true); }
       else if (e.key === "Enter") { e.preventDefault(); pick(active); }
     });
     $("gcRes").addEventListener("click", (e) => { const b = e.target.closest("[data-i]"); if (b) pick(Number(b.dataset.i)); });
   }
-  function viewList() {
-    return [...document.querySelectorAll("#app nav button[data-view]")].map((b) => ({ type: "view", label: b.textContent.trim(), view: b.dataset.view })).filter((v) => v.label);
+  const viewList = () => [...document.querySelectorAll("#app nav button[data-view]")].map((b) => ({ type: "view", label: b.textContent.trim(), view: b.dataset.view })).filter((v) => v.label);
+  let found = [];
+  async function search() {
+    const t = ($("gcQ").value || "").trim(), my = ++seq;
+    if (t.length < 2) { found = []; paint(found); return; }
+    const c = getSb(); if (!c) return;
+    const r = await c.rpc("admin_clients_page", { p_search: t, p_status: "all", p_limit: 8, p_offset: 0 });
+    if (my !== seq) return;
+    found = r.error ? [] : (r.data.rows || []);
+    paint(found);
   }
-  function paint(keep) {
+  function paint(cl, keep) {
+    if (cl) found = cl;
     const t = ($("gcQ").value || "").trim().toLowerCase();
-    const cl = t ? clients.filter((c) => [c.client_id, c.email, c.full_name, c.client_name, c.business_name, c.phone, c.mobile].join(" ").toLowerCase().includes(t)).slice(0, 8).map((c) => ({ type: "client", c })) : [];
+    const cs = found.map((c) => ({ type: "client", c }));
     const vw = viewList().filter((v) => !t || v.label.toLowerCase().includes(t)).slice(0, t ? 5 : 20);
-    items = [...cl, ...vw];
+    items = [...cs, ...vw];
     let h = "";
-    if (cl.length) h += `<div class="gc-h">Clients</div>` + cl.map((x, i) => `<button class="gc-item${i === active ? " on" : ""}" data-i="${i}">${esc(nameOf(x.c))}<small>${esc(x.c.client_id || "")} · ${esc(x.c.email || "")}${x.c.business_name ? " · " + esc(x.c.business_name) : ""}</small></button>`).join("");
-    if (vw.length) h += `<div class="gc-h">Go to</div>` + vw.map((x, j) => { const i = cl.length + j; return `<button class="gc-item${i === active ? " on" : ""}" data-i="${i}">${esc(x.label)}</button>`; }).join("");
+    if (cs.length) h += `<div class="gc-h">Clients</div>` + cs.map((x, i) => `<button class="gc-item${i === active ? " on" : ""}" data-i="${i}">${esc(nameOf(x.c))}<small>${esc(x.c.client_id || "")} · ${esc(x.c.email || "")}${x.c.business_name ? " · " + esc(x.c.business_name) : ""}</small></button>`).join("");
+    if (vw.length) h += `<div class="gc-h">Go to</div>` + vw.map((x, j) => { const i = cs.length + j; return `<button class="gc-item${i === active ? " on" : ""}" data-i="${i}">${esc(x.label)}</button>`; }).join("");
     $("gcRes").innerHTML = h || `<div class="gc-h">No match</div>`;
     if (keep) { const on = $("gcRes").querySelector(".on"); if (on) on.scrollIntoView({ block: "nearest" }); }
   }
@@ -216,12 +175,11 @@
     const x = items[i]; if (!x) return;
     closePal();
     if (x.type === "view") go(x.view);
-    else if (typeof window.openClient === "function") window.openClient(x.c.id);
+    else if (typeof window.openClient === "function") window.openClient(x.c.client_id || x.c.id);
   }
   function openPal() {
-    const app = $("app"); if (!app || app.classList.contains("hidden")) return;
-    buildPalette(); pal.classList.add("open"); $("gcQ").value = ""; active = 0; paint();
-    if (!clients.length) load().then(() => pal.classList.contains("open") && paint());
+    if (!appVisible()) return;
+    buildPalette(); pal.classList.add("open"); $("gcQ").value = ""; active = 0; found = []; paint([]);
     setTimeout(() => $("gcQ").focus(), 30);
   }
   function closePal() { if (pal) pal.classList.remove("open"); }
@@ -252,7 +210,7 @@
     const rf = $("refreshBtn");
     if (rf && rf.parentNode === top) top.insertBefore(sb, rf); else top.appendChild(sb);
     sb.addEventListener("click", openPal);
-    if (rf) rf.addEventListener("click", load);
+    if (rf) rf.addEventListener("click", () => { const a = document.querySelector("nav button[data-view].active"); if (!a || a.dataset.view === "overview") load(); });
     return true;
   }
 
@@ -261,9 +219,8 @@
     const t = setInterval(() => {
       tries++;
       if (create()) {
-        const app = $("app"), c = getSb();
-        if (app && !app.classList.contains("hidden") && c && !started) load();
-        if (!tick) tick = setInterval(() => { const a = $("app"); if (a && !a.classList.contains("hidden") && !document.hidden) load(); }, 300000);
+        if (appVisible() && getSb() && !started) load();
+        if (!tick) tick = setInterval(() => { if (appVisible() && !document.hidden) load(); }, 300000);
         if (started || tries > 600) clearInterval(t);
       } else if (tries > 60) clearInterval(t);
     }, 1000);
