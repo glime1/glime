@@ -5,23 +5,36 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#070b12">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="robots" content="noindex,nofollow">
 <title>GLIME Admin Panel</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <link rel="stylesheet" href="./admin-mobile.css">
+<style>
+  .pager{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:12px}
+  .pager .sub{margin:0}
+  .pager .btns{display:flex;gap:8px}
+  .pager .btn{min-height:38px;padding:6px 14px}
+  .pager .btn:disabled{opacity:.45;cursor:not-allowed}
+  .picklist{max-height:260px;overflow:auto}
+  .pickrow{display:flex;gap:10px;align-items:center;padding:8px 4px;cursor:pointer;border-bottom:1px solid rgba(255,255,255,.06)}
+  .pickrow input{width:18px;height:18px;min-width:18px;min-height:0;flex:none;margin:0}
+  .pickrow span{min-width:0}
+  .toolbar .grow{flex:1 1 220px}
+</style>
 </head>
 <body>
 
 <section id="login">
   <div class="card loginbox" id="login1">
     <h1>GLIME Admin</h1><p class="sub">Secure Admin Control Center</p>
-    <label>Admin Email</label><input id="email" type="email" autocomplete="username">
-    <label style="margin-top:10px">Password</label><input id="password" type="password" autocomplete="current-password">
+    <label for="email">Admin Email</label><input id="email" type="email" autocomplete="username">
+    <label for="password" style="margin-top:10px">Password</label><input id="password" type="password" autocomplete="current-password">
     <button class="btn primary" style="width:100%;margin-top:14px" id="loginBtn">Login</button>
     <div class="message" id="loginMsg"></div>
   </div>
   <div class="card loginbox" id="login2fa">
     <h1>Two-Factor Authentication</h1><p class="sub">Enter the 6-digit code from your authenticator app.</p>
-    <input id="otp" inputmode="numeric" maxlength="6" placeholder="000000">
+    <input id="otp" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="one-time-code">
     <button class="btn primary" style="width:100%;margin-top:14px" id="verifyBtn">Verify</button>
     <div class="message" id="mfaMsg"></div>
   </div>
@@ -30,7 +43,7 @@
     <p class="sub">GLIME Admin access requires a verified authenticator app. Scan the QR code with Google Authenticator, Authy, 1Password, or another TOTP app.</p>
     <div id="loginQr" style="text-align:center;margin:14px 0"></div>
     <div id="loginSecret" class="notice" style="word-break:break-all"></div>
-    <input id="setupOtp" inputmode="numeric" maxlength="6" placeholder="Enter 6-digit code">
+    <input id="setupOtp" inputmode="numeric" maxlength="6" placeholder="Enter 6-digit code" autocomplete="one-time-code">
     <button class="btn primary" style="width:100%;margin-top:14px" id="setupVerifyBtn">Verify & Enable 2FA</button>
     <div class="message" id="setupMsg"></div>
   </div>
@@ -39,18 +52,16 @@
 <div class="app hidden" id="app">
   <aside class="sidebar">
     <div class="logo">GLIME</div>
-    <div class="admin-pill"><small>Signed in as</small><b id="adminEmail">admin@glime.online</b></div>
+    <div class="admin-pill"><small>Signed in as</small><b id="adminEmail"></b></div>
     <nav>
       <button class="active" data-view="overview">Overview</button>
       <button data-view="clients">Clients</button>
       <button data-view="modules">Modules</button>
       <button data-view="billing">Billing</button>
-      <button data-view="rewards">Rewards</button>
+      <button data-view="rewards">Reward History</button>
       <button data-view="notifications">Notifications</button>
       <button data-view="storage">Storage</button>
       <button data-view="safety">Safety Monitor</button>
-      <button data-view="care">CARE</button>
-      <button data-view="voice">Voice AI</button>
       <button data-view="settings">Settings</button>
       <button class="logout" id="logoutBtn">Logout</button>
     </nav>
@@ -59,100 +70,87 @@
   <main>
     <div class="topbar"><div><h1 id="title">Overview</h1><div class="sub">GLIME operational control center</div></div><button class="btn" id="refreshBtn">↻ Refresh</button></div>
 
-    <section class="view active" id="view-overview">
-      <!-- Old placeholder cards. Hidden by admin-command-center-addon.js once the real Command Center loads.
-           Kept in the page so admin.html's renderOverview() keeps working. -->
-      <div id="legacyOverview">
-      <div class="grid">
-        <div class="card metric"><small>Total Clients</small><strong id="mTotal">0</strong></div>
-        <div class="card metric"><small>Active</small><strong id="mActive">0</strong></div>
-        <div class="card metric"><small>Free Trial</small><strong id="mTrial">0</strong></div>
-        <div class="card metric"><small>Suspended / Expired</small><strong id="mSuspended">0</strong></div>
-      </div>
-      <div class="grid" style="margin-top:12px">
-        <div class="card metric"><small>Active Module Access</small><strong id="mModules">0</strong></div>
-        <div class="card metric"><small>Paid/Payment Records</small><strong id="mPayments">0</strong></div>
-        <div class="card metric"><small>Rewards / Grants</small><strong id="mRewards">0</strong></div>
-        <div class="card metric"><small>Safety Messages Reviewed</small><strong id="mSafety">0</strong></div>
-      </div>
-      <div class="split" style="margin-top:14px">
-        <div class="card"><h3>Recent Activity</h3><div id="activity"></div></div>
-        <div class="card"><h3>Safety Snapshot</h3><div id="safetySnapshot"></div></div>
-      </div>
-      </div>
-    </section>
+    <!-- The Command Center (admin-command-center-addon.js) fills this view. -->
+    <section class="view active" id="view-overview"></section>
 
     <section class="view" id="view-clients">
       <div class="card">
-        <div class="toolbar"><input class="search" id="clientSearch" placeholder="Search GLM-0002, email, name or business"><select id="clientFilter" style="max-width:220px"><option value="all">All statuses</option><option value="active">Active</option><option value="trial">Trial</option><option value="suspended">Suspended</option><option value="expired">Expired</option></select></div>
-        <div style="overflow:auto"><table><thead><tr><th>Client</th><th>Email</th><th>Status</th><th>Trial</th><th>Created</th><th></th></tr></thead><tbody id="clientRows"></tbody></table></div>
+        <div class="toolbar">
+          <input class="search grow" id="clientSearch" type="search" autocomplete="off" placeholder="Search name, email, GLM ID, phone or business">
+          <select id="clientFilter" style="max-width:220px"><option value="all">All statuses</option><option value="active">Active</option><option value="trial">Free trial</option><option value="suspended">Suspended</option><option value="expired">Expired</option><option value="archived">Archived</option></select>
+        </div>
+        <div style="overflow:auto"><table><thead><tr><th>Client</th><th>Email</th><th>Status</th><th>Trial ends</th><th>Created</th><th>Connected</th><th></th></tr></thead><tbody id="clientRows"></tbody></table></div>
+        <div class="pager" id="clientPager"></div>
       </div>
     </section>
 
-    <section class="view" id="view-modules"><div class="card"><h3>Module Access</h3><p class="sub">Client module access follows the existing client_modules architecture.</p><div style="overflow:auto"><table><thead><tr><th>Client</th><th>Module</th><th>Enabled</th><th>Status</th><th>Plan</th><th>Expiry</th></tr></thead><tbody id="moduleRows"></tbody></table></div></div></section>
+    <section class="view" id="view-modules">
+      <div class="card"><h3>Module Access</h3><p class="sub">How many clients use each module. A client's own modules are in the Modules tab of that client.</p>
+        <div style="overflow:auto"><table><thead><tr><th>Module</th><th>Enabled</th><th>Active</th><th>Trial</th><th>Expired</th></tr></thead><tbody id="moduleRows"></tbody></table></div>
+      </div>
+    </section>
 
-    <section class="view" id="view-billing"><div class="card"><h3>Billing — Read Only</h3><div class="notice">Payment status is displayed from the existing billing system. This Admin Panel does not manually change payment/subscription state.</div><div style="overflow:auto"><table><thead><tr><th>Client</th><th>Status</th><th>Plan</th><th>Created</th><th>Provider</th></tr></thead><tbody id="billingRows"></tbody></table></div></div></section>
+    <!-- Live billing (subscriptions, payments, invoices) is loaded here by admin-audit-billing-addon.js -->
+    <section class="view" id="view-billing"><div class="card"><div class="sub">Loading billing…</div></div></section>
 
     <section class="view" id="view-rewards">
-      <div class="split">
-        <div class="card"><h3>Give Reward</h3>
-          <p class="sub">Choose one or several clients, or all eligible clients.</p>
-          <label>Recipients</label><select id="rewardRecipients"><option value="selected">Selected clients</option><option value="all">All clients</option></select>
-          <label style="margin-top:9px">Clients (comma-separated GLM IDs)</label><input id="rewardClients" placeholder="GLM-0002, GLM-0003">
-          <label style="margin-top:9px">Reward / Grant Code</label><input id="rewardCode" placeholder="e.g. GLIME_CREDIT_BONUS">
-          <label style="margin-top:9px">Quantity</label><input id="rewardQty" type="number" min="1" step="1">
-          <label style="margin-top:9px">Unit</label><input id="rewardUnit" placeholder="GLIME_CREDIT / WHATSAPP_MESSAGE / ...">
-          <label style="margin-top:9px">Reason</label><textarea id="rewardReason" rows="3"></textarea>
-          <label style="margin-top:9px">Valid Until</label><input id="rewardEnd" type="datetime-local">
-          <button class="btn primary" style="margin-top:12px" id="rewardBtn">Issue Reward</button>
-          <div class="message" id="rewardMsg"></div>
-        </div>
-        <div class="card"><h3>Promotional Code</h3>
-          <p class="sub">Reserved for the future subscription-discount workflow.</p>
-          <div class="notice">The Admin UI can prepare promotional-code data, but it will not invent or alter a payment discount flow until the billing backend provides the secure code-validation/redemption endpoint.</div>
-          <label>Code</label><input id="promoCode" placeholder="GLIME10">
-          <label style="margin-top:9px">Discount / Offer</label><input id="promoOffer" placeholder="Future billing rule">
-        </div>
+      <div class="card"><h3>Reward History</h3>
+        <p class="sub">Every reward, grant and promo benefit given to clients. To give tokens or wallet balance use <b>Tokens &amp; Wallet</b>; to make promo codes use <b>Promo Codes</b>.</p>
+        <div style="overflow:auto"><table><thead><tr><th>Client</th><th>Code</th><th>Type</th><th>Qty</th><th>Status</th><th>Reason</th><th>Date</th></tr></thead><tbody id="rewardRows"></tbody></table></div>
+        <div class="pager" id="rewardPager"></div>
       </div>
-      <div class="card" style="margin-top:14px"><h3>Reward History</h3><div style="overflow:auto"><table><thead><tr><th>Client</th><th>Code</th><th>Type</th><th>Qty</th><th>Status</th><th>Reason</th><th>Date</th></tr></thead><tbody id="rewardRows"></tbody></table></div></div>
     </section>
 
     <section class="view" id="view-notifications">
       <div class="card"><h3>Send Notification</h3>
         <p class="sub">The notification appears in the client's dashboard bell as a message from the GLIME Team. Send it to one client, several clients, or everyone.</p>
-        <label>Recipients</label>
+        <label for="notifyRecipients">Recipients</label>
         <select id="notifyRecipients"><option value="all">All clients</option><option value="selected">Selected clients (choose below)</option></select>
         <div id="notifyPicker" style="display:none;margin-top:9px">
-          <input class="search" id="notifySearch" placeholder="Search by name, email, business or GLM ID">
+          <input class="search" id="notifySearch" type="search" autocomplete="off" placeholder="Search by name, email, business or GLM ID">
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0">
             <button class="btn" type="button" id="notifySelectShown">Select all shown</button>
             <button class="btn" type="button" id="notifyClearSel">Clear selection</button>
             <span class="sub" id="notifyCount">0 selected</span>
           </div>
-          <div id="notifyList" style="max-height:260px;overflow:auto"></div>
+          <div id="notifyList" class="picklist"></div>
         </div>
-        <label style="margin-top:12px">Title</label><input id="notifyTitle" maxlength="140" placeholder="e.g. New feature is live">
-        <label style="margin-top:9px">Message</label><textarea id="notifyBody" rows="4" maxlength="500" placeholder="Write the message clients will see (up to 500 characters)"></textarea>
-        <label style="margin-top:9px">Link (optional)</label><input id="notifyLink" placeholder="billing.html or https://glime.online/...">
+        <label for="notifyTitle" style="margin-top:12px">Title</label><input id="notifyTitle" maxlength="140" placeholder="e.g. New feature is live">
+        <label for="notifyBody" style="margin-top:9px">Message</label><textarea id="notifyBody" rows="4" maxlength="500" placeholder="Write the message clients will see (up to 500 characters)"></textarea>
+        <label for="notifyLink" style="margin-top:9px">Link (optional)</label><input id="notifyLink" placeholder="billing.html or https://glime.online/...">
         <button class="btn primary" style="margin-top:12px" id="notifyBtn">Send Notification</button>
         <div class="message" id="notifyMsg"></div>
       </div>
     </section>
 
-    <section class="view" id="view-storage"><div class="card"><h3>Client Storage</h3><p class="sub">Existing storage RPC is used for the selected client. Storage controls remain separate from billing payment state.</p><div id="storageContent"></div></div></section>
-
-    <section class="view" id="view-safety">
-      <div class="card"><h3>Meta Safety Monitor</h3><p class="sub">Read-only monitoring of WhatsApp and Instagram conversations/messages. The counters show the real totals; the table below lists the latest 100 messages. Admin reviews activity and can suspend an account when misuse is identified.</p>
-        <div class="grid" style="margin-bottom:14px"><div class="card metric"><small>WhatsApp Messages</small><strong id="waCount">0</strong></div><div class="card metric"><small>Instagram Messages</small><strong id="igCount">0</strong></div><div class="card metric"><small>WhatsApp Conversations</small><strong id="waConv">0</strong></div><div class="card metric"><small>Instagram Conversations</small><strong id="igConv">0</strong></div></div>
-        <div style="overflow:auto"><table><thead><tr><th>Platform</th><th>Client</th><th>Customer</th><th>Direction</th><th>Message</th><th>Time</th><th></th></tr></thead><tbody id="safetyRows"></tbody></table></div>
+    <section class="view" id="view-storage">
+      <div class="card"><h3>Client Storage</h3><p class="sub">Clients using the most storage come first. Open a client to see its quota and limits.</p>
+        <div style="overflow:auto"><table><thead><tr><th>Client</th><th>Used</th><th>Reserved</th><th>Quota</th><th>Usage</th><th></th></tr></thead><tbody id="storageRows"></tbody></table></div>
+        <div class="pager" id="storagePager"></div>
       </div>
     </section>
 
-    <section class="view" id="view-care"><div class="card"><h3>CARE</h3><p class="sub">Existing CARE access remains managed through the existing backend controls.</p><div id="careContent"></div></div></section>
-    <section class="view" id="view-voice"><div class="card"><h3>Voice AI</h3><p class="sub">Provider, agent and provisioning status for clients.</p><div id="voiceContent"></div></div></section>
+    <section class="view" id="view-safety">
+      <div class="card"><h3>Meta Safety Monitor</h3>
+        <p class="sub">Read-only monitoring of WhatsApp and Instagram messages. Filter by platform, client or words in the message. Admin can suspend an account from the client page when misuse is found.</p>
+        <div class="grid" style="margin-bottom:14px">
+          <div class="card metric"><small>WhatsApp Messages</small><strong id="waCount">—</strong></div>
+          <div class="card metric"><small>Instagram Messages</small><strong id="igCount">—</strong></div>
+          <div class="card metric"><small>WhatsApp Conversations</small><strong id="waConv">—</strong></div>
+          <div class="card metric"><small>Instagram Conversations</small><strong id="igConv">—</strong></div>
+        </div>
+        <div class="toolbar">
+          <select id="safePlatform" style="max-width:200px"><option value="whatsapp">WhatsApp</option><option value="instagram">Instagram</option></select>
+          <input class="search" id="safeClient" type="search" autocomplete="off" placeholder="Client ID (e.g. GLM-0002)" style="max-width:240px">
+          <input class="search grow" id="safeText" type="search" autocomplete="off" placeholder="Words in the message">
+        </div>
+        <div style="overflow:auto"><table><thead><tr><th>Client</th><th>Customer</th><th>Direction</th><th>Message</th><th>Status</th><th>Time</th><th></th></tr></thead><tbody id="safetyRows"></tbody></table></div>
+        <div class="pager" id="safetyPager"></div>
+      </div>
+    </section>
+
     <section class="view" id="view-settings">
-      <div class="card"><h3>Admin Security</h3><p class="sub">Two-factor authentication is handled through Supabase Auth MFA.</p><div id="mfaSettings"></div></div>
-      <div class="card" style="margin-top:14px"><h3>Payment Provider</h3><p class="sub">Existing payment-provider control remains backend-driven. This page does not expose payment credentials.</p><div id="paymentSettings"></div></div>
+      <div class="card"><h3>Admin Security</h3><p class="sub">Admin access needs the admin account <b>and</b> a verified two-factor code. Both are checked on the server for every admin action, not only in this page.</p><div id="mfaSettings"></div></div>
     </section>
   </main>
 </div>
@@ -160,48 +158,89 @@
 <div class="modal" id="clientModal"><div class="modalbox">
   <div class="modalhead"><div><h2 id="detailName">Client</h2><div class="sub" id="detailSub"></div></div><button class="btn" id="closeModal">Close</button></div>
   <div class="tabs">
-    <button class="btn active" data-tab="profile">Profile</button><button class="btn" data-tab="account">Account</button><button class="btn" data-tab="trial">Trial</button><button class="btn" data-tab="modules">Modules</button><button class="btn" data-tab="billing">Billing</button><button class="btn" data-tab="usage">Usage</button><button class="btn" data-tab="storage">Storage</button><button class="btn" data-tab="safety">Safety</button><button class="btn" data-tab="care">CARE</button><button class="btn" data-tab="voice">Voice AI</button></div>
-  <div class="tab active" id="tab-profile"></div><div class="tab" id="tab-account"></div><div class="tab" id="tab-trial"></div><div class="tab" id="tab-modules"></div><div class="tab" id="tab-billing"></div><div class="tab" id="tab-usage"></div><div class="tab" id="tab-storage"></div><div class="tab" id="tab-safety"></div><div class="tab" id="tab-care"></div><div class="tab" id="tab-voice"></div>
+    <button class="btn active" data-tab="profile">Profile</button><button class="btn" data-tab="account">Account</button><button class="btn" data-tab="trial">Trial</button><button class="btn" data-tab="modules">Modules</button><button class="btn" data-tab="storage">Storage</button><button class="btn" data-tab="voice">Voice AI</button></div>
+  <div class="tab active" id="tab-profile"></div><div class="tab" id="tab-account"></div><div class="tab" id="tab-trial"></div><div class="tab" id="tab-modules"></div><div class="tab" id="tab-storage"></div><div class="tab" id="tab-voice"></div>
 </div></div>
 
 <script>
 (() => {
+  'use strict';
+  // The publishable key is public by design. Every admin RPC checks the admin + 2FA on the server.
   const SUPABASE_URL='https://ufoulgbiqgjriwapuopc.supabase.co';
   const SUPABASE_KEY='sb_publishable_BRqfs9ElsX5mPJgrIxdFrQ_884V2SwA';
-  const ADMIN_EMAIL='admin@glime.online';
-  const ADMIN_UUID='c21669ee-04e2-4d8a-9ad2-98b969db57a3';
-  const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
-  // One shared client for every admin addon (avoids several GoTrue clients on one session).
+  const realSupabase=window.supabase;
+  const sb=realSupabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+  // One shared client for every admin addon: they all call createClient(), so hand them this one.
+  // (Several clients on one session fight over the auth lock and slow the page down.)
   window.supabaseClient=sb;
+  window.supabase=Object.assign({},realSupabase,{createClient:()=>sb});
+
   const $=id=>document.getElementById(id);
-  let clients=[],modules=[],clientModules=[],subs=[],rewards=[],current=null,mfaFactor=null,mfaChallenge=null,mfaEnrollmentBusy=false;
-  const notifySel=new Set();
+  const PAGE=25;
+  let current=null,mfaFactor=null,mfaEnrollmentBusy=false;
+  const notifySel=new Map();   // client_id -> label
 
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const dt=v=>v?new Date(v).toLocaleString():'—';
-  const statusBadge=s=>{s=(s||'').toLowerCase();return `<span class="badge ${s.includes('active')?'green':s.includes('trial')?'orange':s.includes('suspend')||s.includes('expired')?'red':'blue'}">${esc(s||'unknown')}</span>`};
-  function msg(id,t){$(id).textContent=t||''}
-  function go(name){document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));$('view-'+name).classList.add('active');document.querySelectorAll('nav button[data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view===name));$('title').textContent=name==='safety'?'Safety Monitor':name[0].toUpperCase()+name.slice(1)}
+  const dt=v=>v?new Date(v).toLocaleString('en-IN'):'—';
+  const nf=n=>Number(n||0).toLocaleString('en-IN');
+  const statusBadge=s=>{s=(s||'').toLowerCase();return `<span class="badge ${s.includes('active')?'green':s.includes('trial')?'orange':s.includes('suspend')||s.includes('expired')||s.includes('archiv')?'red':'blue'}">${esc(s||'unknown')}</span>`};
+  const nameOf=c=>c.full_name||c.client_name||c.name||c.business_name||c.email||c.client_id||'Client';
+  const msg=(id,t)=>{const e=$(id);if(e)e.textContent=t||''};
+  const fmtBytes=b=>{b=Number(b)||0;if(b<1024)return b+' B';const u=['KB','MB','GB','TB'];let i=-1;do{b/=1024;i++}while(b>=1024&&i<u.length-1);return b.toFixed(b>=100?0:1)+' '+u[i]};
+  const debounce=(fn,ms)=>{let t;return(...a)=>{clearTimeout(t);t=setTimeout(()=>fn(...a),ms)}};
+  const oops=(id,cols,e)=>{const t=$(id);if(t)t.innerHTML=`<tr><td colspan="${cols}" class="sub">Could not load: ${esc(e&&e.message||e)}</td></tr>`};
 
-  document.querySelectorAll('nav button[data-view]').forEach(b=>b.onclick=()=>go(b.dataset.view));
-  $('refreshBtn').onclick=loadAll;
+  /* ---------- navigation ---------- */
+  const TITLES={overview:'Overview',clients:'Clients',modules:'Modules',billing:'Billing',rewards:'Reward History',notifications:'Notifications',storage:'Storage',safety:'Safety Monitor',settings:'Settings'};
+  const loaders={};
+  function activeView(){const a=document.querySelector('nav button[data-view].active');return a?a.dataset.view:'overview'}
+  function go(name){
+    document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));
+    const v=$('view-'+name);if(v)v.classList.add('active');
+    document.querySelectorAll('nav button[data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view===name));
+    $('title').textContent=TITLES[name]||name;
+    if(loaders[name])loaders[name]();
+  }
+  document.querySelectorAll('nav button[data-view]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.view)));
+  // Re-loads whatever page is open now. Other admin files call this after they change something.
+  window.loadAll=async()=>{const f=loaders[activeView()];if(f)await f()};
+  $('refreshBtn').addEventListener('click',()=>window.loadAll());
   $('logoutBtn').onclick=async()=>{await sb.auth.signOut();location.reload()};
   $('closeModal').onclick=()=>$('clientModal').classList.remove('open');
+  $('clientModal').addEventListener('click',e=>{if(e.target===$('clientModal'))$('clientModal').classList.remove('open')});
   document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('active'));document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));b.classList.add('active');$('tab-'+b.dataset.tab).classList.add('active')});
 
+  /* ---------- reusable pager ---------- */
+  function pager(el,page,total,onPage,hasNext){
+    // total known (number) -> "x–y of total"; total null -> only Prev/Next
+    const known=typeof total==='number';
+    const from=page*PAGE+1,rows=known?Math.min(PAGE,Math.max(0,total-page*PAGE)):PAGE;
+    const last=known?Math.max(0,Math.ceil(total/PAGE)-1):null;
+    const label=known?(total?`Showing ${nf(from)}–${nf(from+rows-1)} of ${nf(total)}`:'Nothing to show'):`Page ${page+1}`;
+    const next=known?page<last:!!hasNext;
+    el.innerHTML=`<span class="sub">${label}</span><span class="btns"><button class="btn" data-p="-1" ${page<=0?'disabled':''}>‹ Prev</button><button class="btn" data-p="1" ${next?'':'disabled'}>Next ›</button></span>`;
+    el.onclick=e=>{const b=e.target.closest('button[data-p]');if(!b||b.disabled)return;onPage(page+Number(b.dataset.p))};
+  }
+
+  /* ---------- admin gate: the SERVER decides who is the admin (no email in this file) ---------- */
+  async function serverStatus(){const r=await sb.rpc('admin_session_status');return r.error?null:r.data}
   async function adminCheck(){
-    const {data}=await sb.auth.getSession(); const u=data.session?.user;
-    if(!u || (u.email||'').toLowerCase()!==ADMIN_EMAIL.toLowerCase()){showLogin();return false}
-    $('adminEmail').textContent=u.email;
+    const {data}=await sb.auth.getSession();const u=data.session?.user;
+    if(!u){showLogin();return false}
+    const st=await serverStatus();
+    // A normal client signed in on the same browser is simply shown the login box (and is not signed out).
+    if(!st||!st.candidate){showLogin();return false}
+    $('adminEmail').textContent=u.email||'';
     if(!u.email_confirmed_at){await sb.auth.signOut();msg('loginMsg','Admin email is not verified.');showLogin();return false}
     const aal=await sb.auth.mfa.getAuthenticatorAssuranceLevel();
-    if(aal.data?.currentLevel==='aal2'){showApp();return true}
+    if(aal.data?.currentLevel==='aal2'){
+      if(st.is_admin){showApp();return true}
+      await sb.auth.signOut();showLogin();return false;
+    }
     const f=await sb.auth.mfa.listFactors();
     const verified=(f.data?.totp||[]).find(x=>x.status==='verified');
     if(verified){mfaFactor=verified;showMfa();return false}
-    // Do not auto-enroll here. Enrollment must happen only after the user
-    // explicitly completes the password login flow. This prevents a race
-    // where page-load auth and the Login button both call enroll() together.
+    // Do not auto-enroll here: enrollment happens only after the password login button.
     showLogin();
     return false;
   }
@@ -214,50 +253,27 @@
   async function clearPendingAdminFactors(){
     const factors=await sb.auth.mfa.listFactors();
     if(factors.error)throw factors.error;
-
-    const pending=(factors.data?.totp||[])
-      .filter(x=>x.status==='unverified');
-
+    const pending=(factors.data?.totp||[]).filter(x=>x.status==='unverified');
     for(const factor of pending){
       const u=await sb.auth.mfa.unenroll({factorId:factor.id});
       if(u.error)console.warn('Unable to remove pending MFA factor:',u.error.message||u.error);
     }
-
     return (await sb.auth.mfa.listFactors()).data||{totp:[],phone:[]};
   }
 
   async function enrollAdminTotp(){
     const first=await sb.auth.mfa.listFactors();
     if(first.error)throw first.error;
-
     const verified=(first.data?.totp||[]).find(x=>x.status==='verified');
     if(verified)return {existing:true,factor:verified};
-
     await clearPendingAdminFactors();
-
-    // Use a unique, timestamped friendly name on every enrollment attempt.
-    // Previously this used fixed names ("GLIME Admin" / "GLIME Admin Setup"),
-    // so if a prior unverified factor failed to get deleted (network hiccup,
-    // race condition, etc.) the next login would collide with BOTH fixed
-    // names and enrollment would fail with "friendly name already exists".
-    // A unique name removes that entire class of bug.
+    // A unique friendly name on every attempt avoids "friendly name already exists" clashes.
     const uniqueName='GLIME Admin '+Date.now();
-    let r=await sb.auth.mfa.enroll({
-      factorType:'totp',
-      friendlyName:uniqueName
-    });
-
+    let r=await sb.auth.mfa.enroll({factorType:'totp',friendlyName:uniqueName});
     if(r.error && /friendly name|already exists|factor_name_conflict|mfa_factor_name_conflict/i.test(r.error.message||'')){
-      // Extremely unlikely with a timestamped name, but retry once more
-      // with an even more unique name after another cleanup pass, instead
-      // of giving up.
       await clearPendingAdminFactors();
-      r=await sb.auth.mfa.enroll({
-        factorType:'totp',
-        friendlyName:uniqueName+'-'+Math.random().toString(36).slice(2,7)
-      });
+      r=await sb.auth.mfa.enroll({factorType:'totp',friendlyName:uniqueName+'-'+Math.random().toString(36).slice(2,7)});
     }
-
     if(r.error)throw r.error;
     return {existing:false,factor:r.data};
   }
@@ -280,23 +296,16 @@
     mfaEnrollmentBusy=true;
     try{
       const enrolled=await enrollAdminTotp();
-      if(enrolled.existing){
-        mfaFactor=enrolled.factor;
-        showMfa();
-        return;
-      }
-
+      if(enrolled.existing){mfaFactor=enrolled.factor;showMfa();return}
       mfaFactor=enrolled.factor;
       showMfaSetup();
-      $('loginQr').innerHTML='<img style="max-width:220px;background:white;padding:10px;border-radius:10px" src=\''+mfaFactor.totp.qr_code+'\' alt="GLIME Admin TOTP QR">';
+      $('loginQr').innerHTML='<img style="max-width:220px;background:white;padding:10px;border-radius:10px" src="'+esc(mfaFactor.totp.qr_code)+'" alt="GLIME Admin TOTP QR">';
       $('loginSecret').textContent='Secret: '+mfaFactor.totp.secret;
       $('setupOtp').focus();
     }catch(e){
       msg('loginMsg','2FA setup failed: '+e.message);
       showLogin();
-    }finally{
-      mfaEnrollmentBusy=false;
-    }
+    }finally{mfaEnrollmentBusy=false}
   }
 
   $('loginBtn').onclick=async()=>{
@@ -304,23 +313,24 @@
     try{
       const {data,error}=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});
       if(error)throw error;
-      if((data.user.email||'').toLowerCase()!==ADMIN_EMAIL.toLowerCase()){await sb.auth.signOut();throw new Error('Unauthorized admin account.')}
+      const st=await serverStatus();
+      if(!st||!st.candidate){await sb.auth.signOut();throw new Error('Unauthorized admin account.')}
       if(!data.user.email_confirmed_at){await sb.auth.signOut();throw new Error('Admin email is not verified.')}
+      $('adminEmail').textContent=data.user.email||'';
       const aal=await sb.auth.mfa.getAuthenticatorAssuranceLevel();
-      if(aal.data?.currentLevel==='aal2'){showApp();await loadAll();return}
-      const f=await sb.auth.mfa.listFactors(); const verified=(f.data?.totp||[]).find(x=>x.status==='verified');
+      if(aal.data?.currentLevel==='aal2'){showApp();return}
+      const f=await sb.auth.mfa.listFactors();const verified=(f.data?.totp||[]).find(x=>x.status==='verified');
       if(verified){mfaFactor=verified;showMfa()}else{await beginMfaEnrollment()}
     }catch(e){msg('loginMsg',e.message)}finally{b.disabled=false}
   };
   $('verifyBtn').onclick=async()=>{
     try{
       if(!mfaFactor)throw new Error('No verified MFA factor found.');
-      const c=await sb.auth.mfa.challenge({factorId:mfaFactor.id});if(c.error)throw c.error;mfaChallenge=c.data;
-      const v=await sb.auth.mfa.verify({factorId:mfaFactor.id,challengeId:mfaChallenge.id,code:$('otp').value.trim()});if(v.error)throw v.error;
-      await sb.auth.refreshSession();showApp();await loadAll();
+      const c=await sb.auth.mfa.challenge({factorId:mfaFactor.id});if(c.error)throw c.error;
+      const v=await sb.auth.mfa.verify({factorId:mfaFactor.id,challengeId:c.data.id,code:$('otp').value.trim()});if(v.error)throw v.error;
+      await sb.auth.refreshSession();showApp();
     }catch(e){msg('mfaMsg',e.message)}
   };
-
   $('setupVerifyBtn').onclick=async()=>{
     const b=$('setupVerifyBtn');b.disabled=true;msg('setupMsg','Verifying 2FA...');
     try{
@@ -331,202 +341,162 @@
       const a=await sb.auth.mfa.getAuthenticatorAssuranceLevel();
       if(a.data?.currentLevel!=='aal2')throw new Error('2FA verification did not reach AAL2.');
       await finishAdminMfaCleanup();
-      showApp();await loadAll();
+      showApp();
     }catch(e){msg('setupMsg',e.message)}finally{b.disabled=false}
   };
 
-  async function q(table,columns='*'){const r=await sb.from(table).select(columns);if(r.error)throw r.error;return r.data||[]}
-  async function loadAll(){
-    try{
-      const [clientRpc,m,cm,s,rg]=await Promise.all([
-        sb.rpc('admin_clients_list',{p_search:null,p_status:null,p_limit:500}),
-        q('modules','*'),q('client_modules','*'),q('glime_billing_subscriptions','*'),q('glime_billing_promotional_grants','*')
-      ]);
-      if(clientRpc.error)throw clientRpc.error;
-      clients=(clientRpc.data||[]).map(x=>x.client||x).filter(Boolean);
-      modules=m;clientModules=cm;subs=s;rewards=rg;
-      renderOverview();renderClients();renderModules();renderBilling();renderRewards();renderNotifyList();renderMfa();
-      await renderSafety();renderSimpleSections();
-    }catch(e){console.error(e);alert('Admin data load failed: '+e.message)}
-  }
-
-  function renderOverview(){
-    const active=clients.filter(x=>['active'].includes((x.account_status||'').toLowerCase())).length;
-    const trial=clients.filter(x=>(x.free_trial_status||'').toLowerCase()==='active').length;
-    const sus=clients.filter(x=>['suspended','expired'].includes((x.account_status||'').toLowerCase()) || (x.free_trial_status||'').toLowerCase()==='expired').length;
-    $('mTotal').textContent=clients.length;$('mActive').textContent=active;$('mTrial').textContent=trial;$('mSuspended').textContent=sus;
-    $('mModules').textContent=clientModules.filter(x=>x.enabled && ['active','trial'].includes((x.status||'').toLowerCase())).length;
-    $('mPayments').textContent=subs.length;$('mRewards').textContent=rewards.length;
-    const acts=clients.slice().sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0)).slice(0,8);
-    $('activity').innerHTML=acts.length?acts.map(x=>`<div class="activity"><i class="dot"></i><div><b>${esc(x.full_name||x.client_name||x.email||x.client_id)}</b> signed up<br><span class="sub">${dt(x.created_at)}</span></div></div>`).join(''):'<div class="sub">No recent activity.</div>';
-  }
-  function renderClients(){
-    const term=($('clientSearch').value||'').toLowerCase(),filter=$('clientFilter').value;
-    const rows=clients.filter(x=>{
-      const s=(x.account_status||'').toLowerCase(),t=(x.free_trial_status||'').toLowerCase();
-      const ok=filter==='all'||(filter==='trial'&&t==='active')||(filter==='expired'&&(t==='expired'||s==='expired'))||(filter===s);
-      const blob=[x.client_id,x.email,x.full_name,x.client_name,x.business_name].join(' ').toLowerCase();
-      return ok&&blob.includes(term)
-    });
-    $('clientRows').innerHTML=rows.map(x=>`<tr><td><b>${esc(x.full_name||x.client_name||'—')}</b><br><span class="sub">${esc(x.client_id||'')}</span></td><td>${esc(x.email)}</td><td>${statusBadge(x.account_status||x.free_trial_status)}</td><td>${x.free_trial_ends_at?dt(x.free_trial_ends_at):'—'}</td><td>${dt(x.created_at)}</td><td><button class="btn primary" onclick="window.openClient('${esc(x.id)}')">View</button></td></tr>`).join('')||'<tr><td colspan="6" class="sub">No clients found.</td></tr>';
-  }
-  $('clientSearch').oninput=renderClients;$('clientFilter').onchange=renderClients;
-
-  function renderModules(){
-    $('moduleRows').innerHTML=clientModules.map(x=>{const c=clients.find(y=>y.id===x.client_id);const m=modules.find(y=>y.id===x.module_id);return `<tr><td>${esc(c?.client_id||x.client_id)}</td><td>${esc(m?.name||m?.slug||x.module_id)}</td><td>${x.enabled?'Yes':'No'}</td><td>${statusBadge(x.status)}</td><td>${esc(x.plan||'—')}</td><td>${dt(x.expires_at)}</td></tr>`}).join('')||'<tr><td colspan="6" class="sub">No module records.</td></tr>';
-  }
-  function renderBilling(){
-    $('billingRows').innerHTML=subs.map(x=>{const c=clients.find(y=>y.id===x.client_id)||clients.find(y=>y.client_id===x.client_id);return `<tr><td>${esc(c?.client_id||x.client_id||'—')}</td><td>${statusBadge(x.status)}</td><td>${esc(x.plan_name||x.plan_code||x.product_code||'—')}</td><td>${dt(x.created_at)}</td><td>${esc(x.provider||x.payment_provider||'—')}</td></tr>`}).join('')||'<tr><td colspan="5" class="sub">No subscription records.</td></tr>';
-  }
-  function renderRewards(){
-    $('rewardRows').innerHTML=rewards.slice().sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0)).slice(0,100).map(x=>`<tr><td>${esc(x.client_id)}</td><td>${esc(x.grant_code)}</td><td>${esc(x.grant_type)}</td><td>${esc(x.quantity)}</td><td>${statusBadge(x.status)}</td><td>${esc(x.reason||'')}</td><td>${dt(x.created_at)}</td></tr>`).join('')||'<tr><td colspan="7" class="sub">No rewards/grants yet.</td></tr>';
-  }
-
-  window.openClient=async id=>{
-    current=clients.find(x=>x.id===id);if(!current)return;
-    $('clientModal').classList.add('open');$('detailName').textContent=current.full_name||current.client_name||current.email||'Client';$('detailSub').textContent=`${current.client_id||'No Client ID'} • ${current.email||''}`;
-    renderDetail();await loadClientSafety();
+  /* ---------- Clients (server-side search, filter and pages) ---------- */
+  let cPage=0,cTotal=0,cRows=[],cSeq=0;
+  const connCell=c=>{
+    const ig=c._instagram,wa=c._whatsapp;let h='';
+    if(ig&&ig.status==='connected'&&/^[A-Za-z0-9._]{1,30}$/.test(ig.username||''))h+=`<a class="gm-b ig" target="_blank" rel="noopener noreferrer" href="https://www.instagram.com/${esc(ig.username)}/">Instagram @${esc(ig.username)}</a>`;
+    const d=String((wa&&wa.display_phone_number)||'').replace(/\D/g,'');
+    if(wa&&wa.status==='connected'&&d.length>=8)h+=`<a class="gm-b wa" target="_blank" rel="noopener noreferrer" href="https://wa.me/${d}">WhatsApp +${d}</a>`;
+    return `<div class="gm-conn">${h||`<span class="gm-none">${ig||wa?'Disconnected':'Not connected'}</span>`}</div>`;
   };
-  function renderDetail(){
-    const c=current,mods=clientModules.filter(x=>x.client_id===c.id),mySubs=subs.filter(x=>x.client_id===c.id||x.client_id===c.client_id);
-    $('tab-profile').innerHTML=`<div class="kv"><div><small>Client ID</small><b>${esc(c.client_id)}</b></div><div><small>Email</small><b>${esc(c.email)}</b></div><div><small>Name</small><b>${esc(c.full_name||c.client_name)}</b></div><div><small>Business</small><b>${esc(c.business_name)}</b></div><div><small>Phone</small><b>${esc(c.phone||c.mobile||'—')}</b></div><div><small>Signup</small><b>${dt(c.created_at)}</b></div></div><button class="btn orange" style="margin-top:12px" onclick="window.editProfile()">Edit Profile</button>`;
-    $('tab-account').innerHTML=`<div class="kv"><div><small>Account Status — Source of Truth</small><b>${statusBadge(c.account_status)}</b></div><div><small>Payment</small><b>${statusBadge(c.payment_status)}</b></div><div><small>Suspension Reason</small><b>${esc(c.suspension_reason||'—')}</b></div><div><small>Invoice</small><b>${c.invoice_link?`<a href="${esc(c.invoice_link)}" target="_blank">Open</a>`:'—'}</b></div></div><div style="margin-top:10px" class="notice">Account status is authoritative in client_data. Account review records are workflow/history only and cannot create a second account state.</div><div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">${(c.account_status||'').toLowerCase()==='suspended'?'<button class="btn green" onclick="window.reactivateClient()">Reactivate</button>':'<button class="btn red" onclick="window.suspendClient()">Suspend Client</button>'}<button class="btn" onclick="window.archiveClient()">Archive</button></div>`;
+  async function loadClients(){
+    const seq=++cSeq;
+    const r=await sb.rpc('admin_clients_page',{p_search:$('clientSearch').value.trim()||null,p_status:$('clientFilter').value,p_limit:PAGE,p_offset:cPage*PAGE});
+    if(seq!==cSeq)return;
+    if(r.error){oops('clientRows',7,r.error);return}
+    cRows=r.data.rows||[];cTotal=r.data.total||0;
+    if(!cRows.length&&cPage>0){cPage=Math.max(0,Math.ceil(cTotal/PAGE)-1);return loadClients()}
+    $('clientRows').innerHTML=cRows.map(x=>`<tr><td><b>${esc(nameOf(x))}</b><br><span class="sub">${esc(x.client_id||'')}${x.business_name?' · '+esc(x.business_name):''}</span></td><td>${esc(x.email)}</td><td>${statusBadge(x.account_status||x.free_trial_status)}</td><td>${x.free_trial_ends_at?dt(x.free_trial_ends_at):'—'}</td><td>${dt(x.created_at)}</td><td>${connCell(x)}</td><td><button class="btn primary" data-open="${esc(x.id)}">View</button></td></tr>`).join('')||'<tr><td colspan="7" class="sub">No clients found.</td></tr>';
+    pager($('clientPager'),cPage,cTotal,p=>{cPage=p;loadClients()});
+  }
+  loaders.clients=loadClients;
+  $('clientRows').addEventListener('click',e=>{const b=e.target.closest('button[data-open]');if(b)window.openClient(b.dataset.open)});
+  $('clientSearch').addEventListener('input',debounce(()=>{cPage=0;loadClients()},300));
+  $('clientFilter').addEventListener('change',()=>{cPage=0;loadClients()});
+
+  /* ---------- Modules summary ---------- */
+  loaders.modules=async()=>{
+    const r=await sb.rpc('admin_modules_summary');
+    if(r.error){oops('moduleRows',5,r.error);return}
+    $('moduleRows').innerHTML=(r.data||[]).map(m=>`<tr><td><b>${esc(m.name||m.slug)}</b><br><span class="sub">${esc(m.slug||'')}</span></td><td>${nf(m.enabled)}</td><td>${nf(m.active)}</td><td>${nf(m.trial)}</td><td>${nf(m.expired)}</td></tr>`).join('')||'<tr><td colspan="5" class="sub">No modules.</td></tr>';
+  };
+
+  /* ---------- Reward history (paged) ---------- */
+  let gPage=0;
+  async function loadRewards(){
+    const r=await sb.rpc('admin_grants_page',{p_limit:PAGE,p_offset:gPage*PAGE});
+    if(r.error){oops('rewardRows',7,r.error);return}
+    $('rewardRows').innerHTML=(r.data.rows||[]).map(x=>`<tr><td>${esc(x.client_id)}</td><td>${esc(x.grant_code)}</td><td>${esc(x.grant_type)}</td><td>${esc(x.quantity)}${x.unit?' '+esc(x.unit):''}</td><td>${statusBadge(x.status)}</td><td>${esc(x.reason||'')}</td><td>${dt(x.created_at)}</td></tr>`).join('')||'<tr><td colspan="7" class="sub">No rewards or grants yet.</td></tr>';
+    pager($('rewardPager'),gPage,r.data.total||0,p=>{gPage=p;loadRewards()});
+  }
+  loaders.rewards=loadRewards;
+
+  /* ---------- Storage (paged, biggest first) ---------- */
+  let stPage=0;
+  async function loadStorage(){
+    const r=await sb.rpc('admin_storage_page',{p_limit:PAGE,p_offset:stPage*PAGE});
+    if(r.error){oops('storageRows',6,r.error);return}
+    $('storageRows').innerHTML=(r.data.rows||[]).map(x=>{const pct=x.quota_bytes?Math.min(100,Math.round(Number(x.used_bytes||0)/Number(x.quota_bytes)*100))+'%':'—';return `<tr><td><b>${esc(x.name||x.client_id)}</b><br><span class="sub">${esc(x.client_id)}</span></td><td>${fmtBytes(x.used_bytes)}</td><td>${fmtBytes(x.reserved_bytes)}</td><td>${x.quota_bytes?fmtBytes(x.quota_bytes):'—'}${x.enabled===false?' <span class="badge red">off</span>':''}</td><td>${pct}</td><td><button class="btn" data-open="${esc(x.client_id)}">View</button></td></tr>`}).join('')||'<tr><td colspan="6" class="sub">No storage records yet.</td></tr>';
+    pager($('storagePager'),stPage,r.data.total||0,p=>{stPage=p;loadStorage()});
+  }
+  loaders.storage=loadStorage;
+  $('storageRows').addEventListener('click',e=>{const b=e.target.closest('button[data-open]');if(b)window.openClient(b.dataset.open)});
+
+  /* ---------- Safety monitor (one platform at a time, paged) ---------- */
+  const SAFE={
+    whatsapp:{table:'whatsapp_messages',cols:'id,client_id,conversation_id,direction,message_type,text_body,status,sender_phone,recipient_phone,created_at',who:m=>/^in/i.test(m.direction||'')?m.sender_phone:m.recipient_phone},
+    instagram:{table:'instagram_messages',cols:'id,client_id,conversation_id,direction,message_type,text_body,status,sender_instagram_user_id,recipient_instagram_user_id,created_at',who:m=>/^in/i.test(m.direction||'')?m.sender_instagram_user_id:m.recipient_instagram_user_id}
+  };
+  let sPage=0,sSeq=0;
+  const clean=s=>s.replace(/[%_,()*]/g,'');
+  async function loadSafetyStats(){
+    const r=await sb.rpc('admin_safety_stats');
+    if(r.error||!r.data)return;
+    const f=k=>{const x=r.data[k];return x?(x.exact?'':'~')+nf(x.count):'—'};
+    $('waCount').textContent=f('whatsapp_messages');$('igCount').textContent=f('instagram_messages');$('waConv').textContent=f('whatsapp_conversations');$('igConv').textContent=f('instagram_conversations');
+  }
+  async function loadSafety(){
+    const seq=++sSeq,cfg=SAFE[$('safePlatform').value];
+    let q=sb.from(cfg.table).select(cfg.cols).order('created_at',{ascending:false}).range(sPage*PAGE,sPage*PAGE+PAGE);
+    const cid=clean($('safeClient').value.trim()),txt=clean($('safeText').value.trim());
+    if(cid)q=q.ilike('client_id','%'+cid+'%');
+    if(txt)q=q.ilike('text_body','%'+txt+'%');
+    const r=await q;
+    if(seq!==sSeq)return;
+    if(r.error){oops('safetyRows',7,r.error);return}
+    const rows=r.data||[],hasNext=rows.length>PAGE,shown=rows.slice(0,PAGE);
+    $('safetyRows').innerHTML=shown.map(x=>`<tr><td>${esc(x.client_id)}</td><td>${esc(cfg.who(x)||'—')}</td><td>${esc(x.direction)}</td><td style="max-width:420px;word-break:break-word">${esc(x.text_body||'['+(x.message_type||'message')+']')}</td><td>${statusBadge(x.status)}</td><td>${dt(x.created_at)}</td><td><button class="btn" data-open="${esc(x.client_id)}">View</button></td></tr>`).join('')||'<tr><td colspan="7" class="sub">No messages found.</td></tr>';
+    pager($('safetyPager'),sPage,null,p=>{sPage=p;loadSafety()},hasNext);
+  }
+  loaders.safety=()=>{loadSafetyStats();return loadSafety()};
+  $('safetyRows').addEventListener('click',e=>{const b=e.target.closest('button[data-open]');if(b)window.openClient(b.dataset.open)});
+  $('safePlatform').addEventListener('change',()=>{sPage=0;loadSafety()});
+  const safeReload=debounce(()=>{sPage=0;loadSafety()},350);
+  $('safeClient').addEventListener('input',safeReload);$('safeText').addEventListener('input',safeReload);
+
+  /* ---------- Client detail ---------- */
+  let openSeq=0;
+  window.openClient=async ref=>{
+    const seq=++openSeq,key=String(ref??'').trim();
+    let c=cRows.find(x=>String(x.id)===key||x.client_id===key);
+    if(!c&&key){
+      const r=await sb.rpc('admin_clients_page',{p_search:key,p_status:'all',p_limit:5,p_offset:0});
+      const rows=(r.data&&r.data.rows)||[];
+      c=rows.find(x=>String(x.id)===key||String(x.client_id).toLowerCase()===key.toLowerCase())||rows[0];
+    }
+    if(seq!==openSeq)return;
+    if(!c){current=null;$('detailName').textContent='Client not found';$('detailSub').textContent='';$('clientModal').classList.add('open');return}
+    current=c;
+    $('clientModal').classList.add('open');
+    $('detailName').textContent=nameOf(c);
+    $('detailSub').textContent=`${c.client_id||'No Client ID'} • ${c.email||''}`;
+    document.querySelector('#clientModal .modalbox').scrollTop=0;
+    renderDetail(c);
+    loadClientModules(c.client_id,seq);loadClientStorage(c.client_id,seq);loadClientVoice(c.client_id,seq);
+  };
+  function renderDetail(c){
+    $('tab-profile').innerHTML=`<div class="kv"><div><small>Client ID</small><b>${esc(c.client_id)}</b></div><div><small>Email</small><b>${esc(c.email)}</b></div><div><small>Name</small><b>${esc(c.full_name||c.client_name||'—')}</b></div><div><small>Business</small><b>${esc(c.business_name||'—')}</b></div><div><small>Phone</small><b>${esc(c.phone||c.mobile||'—')}</b></div><div><small>Signup</small><b>${dt(c.created_at)}</b></div></div>`;
+    $('tab-account').innerHTML='<div class="sub">Loading account controls…</div>';
     $('tab-trial').innerHTML=`<div class="kv"><div><small>Trial Status</small><b>${statusBadge(c.free_trial_status)}</b></div><div><small>Trial Start</small><b>${dt(c.free_trial_started_at)}</b></div><div><small>Trial End</small><b>${dt(c.free_trial_ends_at)}</b></div><div><small>Account Status</small><b>${statusBadge(c.account_status)}</b></div></div>`;
-    $('tab-modules').innerHTML=`<div style="overflow:auto"><table><thead><tr><th>Module</th><th>Enabled</th><th>Status</th><th>Plan</th><th>Expiry</th></tr></thead><tbody>${mods.map(x=>{const m=modules.find(y=>y.id===x.module_id);return `<tr><td>${esc(m?.name||m?.slug||x.module_id)}</td><td>${x.enabled?'Yes':'No'}</td><td>${statusBadge(x.status)}</td><td>${esc(x.plan||'—')}</td><td>${dt(x.expires_at)}</td></tr>`}).join('')||'<tr><td colspan="5">No modules.</td></tr>'}</tbody></table></div>`;
-    $('tab-billing').innerHTML=`<div style="overflow:auto"><table><thead><tr><th>Status</th><th>Plan</th><th>Provider</th><th>Date</th></tr></thead><tbody>${mySubs.map(x=>`<tr><td>${statusBadge(x.status)}</td><td>${esc(x.plan_name||x.plan_code||x.product_code||'—')}</td><td>${esc(x.provider||x.payment_provider||'—')}</td><td>${dt(x.created_at)}</td></tr>`).join('')||'<tr><td colspan="4">No subscription records.</td></tr>'}</tbody></table></div>`;
-    const rw=rewards.filter(x=>x.client_id===c.client_id);
-    $('tab-usage').innerHTML=`<div class="kv"><div><small>Reward/Grant Records</small><b>${rw.length}</b></div><div><small>Modules</small><b>${mods.length}</b></div></div>`;
-    $('tab-storage').innerHTML=`<div id="detailStorage">Loading storage...</div>`;
-    $('tab-care').innerHTML='<div class="notice">CARE remains controlled by the existing CARE backend/RPC architecture. This new shell does not replace those controls.</div>';
-    $('tab-voice').innerHTML='<div class="notice">Voice Provider/Agent/Provisioning controls remain backend-driven and can be attached to this client detail view without changing the client dashboard.</div>';
+    ['tab-modules','tab-storage','tab-voice'].forEach(id=>{$(id).innerHTML='<div class="sub">Loading…</div>'});
+  }
+  async function loadClientModules(cid,seq){
+    const r=await sb.rpc('admin_client_modules',{p_client_id:cid});
+    if(seq!==openSeq)return;
+    $('tab-modules').innerHTML=r.error?`<div class="notice">${esc(r.error.message)}</div>`:`<div style="overflow:auto"><table><thead><tr><th>Module</th><th>Enabled</th><th>Status</th><th>Plan</th><th>Activated</th><th>Expiry</th></tr></thead><tbody>${(r.data||[]).map(x=>`<tr><td>${esc(x.name||x.slug||x.module_id)}</td><td>${x.enabled?'Yes':'No'}</td><td>${statusBadge(x.status)}</td><td>${esc(x.plan||'—')}</td><td>${dt(x.activated_at)}</td><td>${dt(x.expires_at)}</td></tr>`).join('')||'<tr><td colspan="6" class="sub">No modules for this client.</td></tr>'}</tbody></table></div>`;
+  }
+  async function loadClientStorage(cid,seq){
+    const r=await sb.rpc('admin_client_storage',{p_client_id:cid});
+    if(seq!==openSeq)return;
+    const s=r.data||{};
+    $('tab-storage').innerHTML=r.error?`<div class="notice">${esc(r.error.message)}</div>`:`<div class="kv"><div><small>Used</small><b>${fmtBytes(s.used_bytes)}</b></div><div><small>Reserved</small><b>${fmtBytes(s.reserved_bytes)}</b></div><div><small>Quota</small><b>${s.quota_bytes?fmtBytes(s.quota_bytes):'Not set'}</b></div><div><small>Largest file allowed</small><b>${s.max_file_bytes?fmtBytes(s.max_file_bytes):'—'}</b></div><div><small>Storage</small><b>${s.enabled===false?'<span class="badge red">off</span>':'<span class="badge green">on</span>'}</b></div><div><small>Last updated</small><b>${dt(s.updated_at)}</b></div></div>`;
+  }
+  async function loadClientVoice(cid,seq){
+    const r=await sb.rpc('admin_get_voice_agent_provider',{p_client_id:cid});
+    if(seq!==openSeq)return;
+    if(r.error){$('tab-voice').innerHTML=`<div class="notice">${esc(r.error.message)}</div>`;return}
+    const v=Array.isArray(r.data)?r.data[0]:r.data;
+    $('tab-voice').innerHTML=v?`<div class="kv"><div><small>Agent</small><b>${esc(v.agent_name||'—')}</b></div><div><small>Provider</small><b>${esc(v.provider_key||'—')}</b></div><div><small>Phone number</small><b>${esc(v.phone_number||'—')}</b></div><div><small>Incoming calls</small><b>${v.incoming_enabled?'On':'Off'}</b></div><div><small>Outgoing calls</small><b>${v.outbound_enabled?'On':'Off'}</b></div></div>`:'<div class="sub">This client has no Voice AI agent yet.</div>';
   }
 
-  async function refreshCurrentClientFromBackend(){
-    if(!current?.client_id)return;
-    const r=await sb.rpc('admin_client_account_state',{p_client_id:current.client_id});
-    if(r.error)throw r.error;
-    const next=r.data?.client;
-    if(!next)throw new Error('Client state not returned by secure backend.');
-    current=next;
-    clients=clients.map(x=>x.client_id===current.client_id?current:x);
-    renderClients();renderDetail();
-    return r.data;
-  }
-
-  window.editProfile=async()=>{
-    const name=prompt('Client name:',current.full_name||current.client_name||'');if(name===null)return;
-    const phone=prompt('Mobile number:',current.phone||current.mobile||'');if(phone===null)return;
-    const business=prompt('Business name:',current.business_name||'');if(business===null)return;
-    const r=await sb.rpc('admin_client_profile_update',{
-      p_client_id:current.client_id,
-      p_full_name:name,
-      p_mobile:phone,
-      p_business_name:business
-    });
-    if(r.error){alert(r.error.message);return}
-    await refreshCurrentClientFromBackend();
-    alert('Profile updated.');
-  };
-
-  window.suspendClient=async()=>{
-    const reason=prompt('Suspension reason (this will be shown to the client):');if(!reason||!reason.trim())return;
-    if(!confirm(`Suspend ${current.client_id||current.email}?`))return;
-    const r=await sb.rpc('admin_client_account_action',{
-      p_client_id:current.client_id,
-      p_action:'suspend',
-      p_reason:reason.trim()
-    });
-    if(r.error){alert(r.error.message);return}
-    await refreshCurrentClientFromBackend();
-    alert('Client suspended.');
-  };
-
-  window.reactivateClient=async()=>{
-    if(!confirm(`Reactivate ${current.client_id||current.email}?`))return;
-    const r=await sb.rpc('admin_client_account_action',{
-      p_client_id:current.client_id,
-      p_action:'reactivate',
-      p_reason:null
-    });
-    if(r.error){alert(r.error.message);return}
-    await refreshCurrentClientFromBackend();
-    alert('Client reactivated.');
-  };
-
-  window.archiveClient=async()=>{
-    if(!confirm('Archive this client? This uses the existing account_status field and does not permanently delete data.'))return;
-    const r=await sb.rpc('admin_client_account_action',{
-      p_client_id:current.client_id,
-      p_action:'archive',
-      p_reason:null
-    });
-    if(r.error){alert(r.error.message);return}
-    await refreshCurrentClientFromBackend();
-    alert('Client archived.');
-  };
-
-  async function loadClientSafety(){
-    if(!current)return;
-    const [wa,ig]=await Promise.all([
-      sb.from('whatsapp_messages').select('*').eq('client_id',current.client_id).order('created_at',{ascending:false}).limit(50),
-      sb.from('instagram_messages').select('*').eq('client_id',current.client_id).order('created_at',{ascending:false}).limit(50)
-    ]);
-    const rows=[...(wa.data||[]).map(x=>({...x,platform:'WhatsApp'})),...(ig.data||[]).map(x=>({...x,platform:'Instagram'}))].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
-    $('tab-safety').innerHTML=`<div class="notice">Read-only message review. Admin can suspend the client from the Account tab if misuse is confirmed.</div><div style="overflow:auto"><table><thead><tr><th>Platform</th><th>Direction</th><th>Message</th><th>Status</th><th>Time</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${esc(x.platform)}</td><td>${esc(x.direction)}</td><td>${esc(x.text_body||'['+(x.message_type||'message')+']')}</td><td>${statusBadge(x.status)}</td><td>${dt(x.created_at)}</td></tr>`).join('')||'<tr><td colspan="5">No messages available.</td></tr>'}</tbody></table></div>`;
-  }
-
-  async function renderSafety(){
-    const [wa,ig,wc,ic]=await Promise.all([
-      sb.from('whatsapp_messages').select('id,client_id,text_body,direction,status,created_at,customer_phone').order('created_at',{ascending:false}).limit(80),
-      sb.from('instagram_messages').select('id,client_id,text_body,direction,status,created_at').order('created_at',{ascending:false}).limit(80),
-      sb.from('whatsapp_conversations').select('id,client_id,customer_name,customer_phone,last_message_at').order('last_message_at',{ascending:false}).limit(100),
-      sb.from('instagram_conversations').select('id,client_id,username,last_message_at').order('last_message_at',{ascending:false}).limit(100)
-    ]);
-    // Real totals (exact row counts), not the length of the limited lists above.
-    const cnt=async t=>{const r=await sb.from(t).select('id',{count:'exact',head:true});return r.error?'—':Number(r.count||0).toLocaleString('en-IN')};
-    const [nwa,nig,nwc,nic]=await Promise.all([cnt('whatsapp_messages'),cnt('instagram_messages'),cnt('whatsapp_conversations'),cnt('instagram_conversations')]);
-    $('waCount').textContent=nwa;$('igCount').textContent=nig;$('waConv').textContent=nwc;$('igConv').textContent=nic;$('mSafety').textContent=(wa.data||[]).length+(ig.data||[]).length;
-    const rows=[...(wa.data||[]).map(x=>({...x,platform:'WhatsApp',customer:x.customer_phone})),...(ig.data||[]).map(x=>({...x,platform:'Instagram',customer:'Instagram user'}))].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)).slice(0,100);
-    $('safetyRows').innerHTML=rows.map(x=>`<tr><td>${x.platform}</td><td>${esc(x.client_id)}</td><td>${esc(x.customer)}</td><td>${esc(x.direction)}</td><td style="max-width:420px">${esc(x.text_body||'['+(x.message_type||'message')+']')}</td><td>${dt(x.created_at)}</td><td><button class="btn" onclick="window.findClient('${esc(x.client_id)}')">View</button></td></tr>`).join('')||'<tr><td colspan="7">No messages available.</td></tr>';
-    $('safetySnapshot').innerHTML=rows.slice(0,5).map(x=>`<div class="activity"><i class="dot"></i><div><b>${esc(x.platform)} · ${esc(x.client_id)}</b><br>${esc((x.text_body||'').slice(0,100))}<br><span class="sub">${dt(x.created_at)}</span></div></div>`).join('')||'<div class="sub">No message records available.</div>';
-  }
-  window.findClient=id=>{const c=clients.find(x=>x.client_id===id);if(c)window.openClient(c.id)};
-
-  $('rewardBtn').onclick=async()=>{
-    const mode=$('rewardRecipients').value,code=$('rewardCode').value.trim(),qty=Number($('rewardQty').value),unit=$('rewardUnit').value.trim(),reason=$('rewardReason').value.trim(),end=$('rewardEnd').value;
-    if(!code||!qty||!unit){msg('rewardMsg','Reward code, quantity and unit are required.');return}
-    const ids=mode==='all'?clients.map(x=>x.client_id).filter(Boolean):$('rewardClients').value.split(',').map(x=>x.trim()).filter(Boolean);
-    if(!ids.length){msg('rewardMsg','Select at least one client.');return}
-    /*
-      Existing promotional-grants table is intentionally read-only to this browser
-      under the current RLS. We do not bypass RLS with a service key.
-      The secure admin grant endpoint should be connected here when the existing
-      billing backend exposes its admin grant RPC/Edge Function.
-    */
-    msg('rewardMsg',`Reward request prepared for ${ids.length} client(s). Secure grant endpoint is not exposed to this browser yet; no unsafe direct DB write was attempted.`);
-  };
-
-  // ---- Notifications: send to one, several or all clients ----
-  const notifyEligible=()=>clients.filter(x=>x.client_id&&(x.account_status||'').toLowerCase()!=='archived');
-  function notifyShown(){
-    const term=($('notifySearch').value||'').trim().toLowerCase();
-    return notifyEligible().filter(x=>!term||[x.client_id,x.email,x.full_name,x.client_name,x.name,x.business_name].join(' ').toLowerCase().includes(term));
-  }
+  /* ---------- Notifications: search on the server, pick one, several or all ---------- */
+  let nResults=[],nSeq=0;
   function updateNotifyCount(){$('notifyCount').textContent=`${notifySel.size} selected`}
-  function renderNotifyList(){
-    const rows=notifyShown();
-    $('notifyList').innerHTML=rows.map(x=>`<label style="display:flex;gap:10px;align-items:center;padding:8px 4px;cursor:pointer;border-bottom:1px solid rgba(255,255,255,.06)"><input type="checkbox" data-cid="${esc(x.client_id)}" style="width:18px;height:18px;min-width:18px;flex:none;margin:0" ${notifySel.has(x.client_id)?'checked':''}><span style="min-width:0"><b>${esc(x.full_name||x.client_name||x.name||x.email||x.client_id)}</b><br><span class="sub">${esc(x.client_id)}${x.business_name?' · '+esc(x.business_name):''}${x.email?' · '+esc(x.email):''}</span></span></label>`).join('')||'<div class="sub">No clients found.</div>';
+  async function searchNotify(){
+    const seq=++nSeq;
+    const r=await sb.rpc('admin_clients_page',{p_search:$('notifySearch').value.trim()||null,p_status:'all',p_limit:20,p_offset:0});
+    if(seq!==nSeq)return;
+    if(r.error){$('notifyList').innerHTML=`<div class="sub">${esc(r.error.message)}</div>`;return}
+    nResults=(r.data.rows||[]).filter(x=>x.client_id&&(x.account_status||'').toLowerCase()!=='archived');
+    $('notifyList').innerHTML=nResults.map(x=>`<label class="pickrow"><input type="checkbox" data-cid="${esc(x.client_id)}" ${notifySel.has(x.client_id)?'checked':''}><span><b>${esc(nameOf(x))}</b><br><span class="sub">${esc(x.client_id)}${x.business_name?' · '+esc(x.business_name):''}${x.email?' · '+esc(x.email):''}</span></span></label>`).join('')||'<div class="sub">No clients found.</div>';
     updateNotifyCount();
   }
-  $('notifyRecipients').onchange=()=>{$('notifyPicker').style.display=$('notifyRecipients').value==='selected'?'block':'none'};
-  $('notifySearch').oninput=renderNotifyList;
+  loaders.notifications=()=>{if($('notifyRecipients').value==='selected')searchNotify()};
+  $('notifyRecipients').onchange=()=>{const sel=$('notifyRecipients').value==='selected';$('notifyPicker').style.display=sel?'block':'none';if(sel)searchNotify()};
+  $('notifySearch').addEventListener('input',debounce(searchNotify,300));
   $('notifyList').onchange=e=>{
     const cb=e.target;if(!cb||!cb.dataset||!cb.dataset.cid)return;
-    if(cb.checked)notifySel.add(cb.dataset.cid);else notifySel.delete(cb.dataset.cid);
+    const x=nResults.find(y=>y.client_id===cb.dataset.cid);
+    if(cb.checked)notifySel.set(cb.dataset.cid,x?nameOf(x):cb.dataset.cid);else notifySel.delete(cb.dataset.cid);
     updateNotifyCount();
   };
-  $('notifySelectShown').onclick=()=>{notifyShown().forEach(x=>notifySel.add(x.client_id));renderNotifyList()};
-  $('notifyClearSel').onclick=()=>{notifySel.clear();renderNotifyList()};
+  $('notifySelectShown').onclick=()=>{nResults.forEach(x=>notifySel.set(x.client_id,nameOf(x)));searchNotify()};
+  $('notifyClearSel').onclick=()=>{notifySel.clear();searchNotify()};
 
   $('notifyBtn').onclick=async()=>{
     const title=$('notifyTitle').value.trim(),body=$('notifyBody').value.trim(),link=$('notifyLink').value.trim();
@@ -534,12 +504,12 @@
     if(!title){msg('notifyMsg','Title is required.');return}
     let ids=null,who;
     if(mode==='selected'){
-      const valid=new Set(notifyEligible().map(x=>x.client_id));
-      ids=[...notifySel].filter(id=>valid.has(id));
+      ids=[...notifySel.keys()];
       if(!ids.length){msg('notifyMsg','Select at least one client.');return}
       who=ids.length===1?`1 client (${ids[0]})`:`${ids.length} selected clients`;
     }else{
-      who=`all ${notifyEligible().length} clients`;
+      const t=await sb.rpc('admin_clients_page',{p_search:null,p_status:'all',p_limit:1,p_offset:0});
+      who=t.data&&typeof t.data.total==='number'?`all ${nf(t.data.total)} clients`:'all clients';
     }
     if(!confirm(`Send this notification to ${who}? This cannot be undone.`))return;
     const b=$('notifyBtn');b.disabled=true;msg('notifyMsg','Sending...');
@@ -548,70 +518,55 @@
       if(r.error)throw r.error;
       msg('notifyMsg',`Notification sent to ${r.data?.recipients??0} client(s).`);
       $('notifyTitle').value='';$('notifyBody').value='';$('notifyLink').value='';
-      notifySel.clear();renderNotifyList();
+      notifySel.clear();updateNotifyCount();if(mode==='selected')searchNotify();
     }catch(e){msg('notifyMsg','Could not send: '+(e.message||e))}finally{b.disabled=false}
   };
 
-  async function renderSimpleSections(){
-    $('storageContent').innerHTML=clients.map(c=>`<div class="card" style="margin:8px 0;display:flex;justify-content:space-between;gap:10px;align-items:center"><div><b>${esc(c.client_id)}</b><br><span class="sub">${esc(c.email)}</span></div><button class="btn" onclick="window.openClient('${esc(c.id)}')">View</button></div>`).join('')||'<div class="sub">No clients.</div>';
-    $('careContent').innerHTML=clients.map(c=>`<div class="activity"><i class="dot"></i><div><b>${esc(c.client_id)}</b> — CARE access is backend-controlled.</div></div>`).join('');
-    $('voiceContent').innerHTML=clients.map(c=>`<div class="activity"><i class="dot"></i><div><b>${esc(c.client_id)}</b> — Voice AI status can be inspected from the client detail.</div></div>`).join('');
-    $('paymentSettings').innerHTML='<div class="notice">Payment settings are not editable here. Existing backend/provider controls remain authoritative.</div>';
-  }
-
+  /* ---------- Admin 2FA settings ---------- */
   async function renderMfa(){
     const f=await sb.auth.mfa.listFactors();const verified=(f.data?.totp||[]).filter(x=>x.status==='verified');
-    $('mfaSettings').innerHTML=verified.length?`<p><span class="badge green">2FA Enabled</span></p><p class="sub">Verified TOTP factor is active for this admin account.</p>`:`<p><span class="badge red">2FA Not Enrolled</span></p><button class="btn orange" id="enrollMfa">Set up TOTP 2FA</button><div id="mfaEnrollBox"></div>`;
-    const b=$('enrollMfa');if(!b)return;b.onclick=async()=>{
+    $('mfaSettings').innerHTML=verified.length?`<p><span class="badge green">2FA Enabled</span></p><p class="sub">A verified authenticator app is active for this admin account.</p>`:`<p><span class="badge red">2FA Not Enrolled</span></p><button class="btn orange" id="enrollMfa">Set up TOTP 2FA</button><div id="mfaEnrollBox"></div>`;
+    const b=$('enrollMfa');if(!b)return;
+    b.onclick=async()=>{
       try{
         const enrolled=await enrollAdminTotp();
-        if(enrolled.existing){
-          mfaFactor=enrolled.factor;
-          alert('A verified GLIME Admin 2FA factor is already active.');
-          renderMfa();
-          return;
-        }
+        if(enrolled.existing){mfaFactor=enrolled.factor;alert('A verified GLIME Admin 2FA factor is already active.');renderMfa();return}
         mfaFactor=enrolled.factor;
-
-        $('mfaEnrollBox').innerHTML=`<p class="sub">Scan this QR in Google Authenticator/Authy, then enter the code.</p><img style="max-width:220px;background:white;padding:10px;border-radius:10px" src='${mfaFactor.totp.qr_code}' alt="TOTP QR"><p class="sub">Secret: ${esc(mfaFactor.totp.secret)}</p><input id="newMfaCode" inputmode="numeric" maxlength="6" placeholder="000000"><button class="btn primary" style="margin-top:8px" id="confirmMfa">Verify & Enable</button>`;
-
+        $('mfaEnrollBox').innerHTML=`<p class="sub">Scan this QR in Google Authenticator/Authy, then enter the code.</p><img style="max-width:220px;background:white;padding:10px;border-radius:10px" src="${esc(mfaFactor.totp.qr_code)}" alt="TOTP QR"><p class="sub">Secret: ${esc(mfaFactor.totp.secret)}</p><input id="newMfaCode" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="one-time-code"><button class="btn primary" style="margin-top:8px" id="confirmMfa">Verify & Enable</button>`;
         $('confirmMfa').onclick=async()=>{
           try{
-            const c=await sb.auth.mfa.challenge({factorId:mfaFactor.id});
-            if(c.error)throw c.error;
-            const v=await sb.auth.mfa.verify({factorId:mfaFactor.id,challengeId:c.data.id,code:$('newMfaCode').value.trim()});
-            if(v.error)throw v.error;
-            await sb.auth.refreshSession();
-            await finishAdminMfaCleanup();
-            alert('2FA enabled.');
-            renderMfa();
+            const c=await sb.auth.mfa.challenge({factorId:mfaFactor.id});if(c.error)throw c.error;
+            const v=await sb.auth.mfa.verify({factorId:mfaFactor.id,challengeId:c.data.id,code:$('newMfaCode').value.trim()});if(v.error)throw v.error;
+            await sb.auth.refreshSession();await finishAdminMfaCleanup();
+            alert('2FA enabled.');renderMfa();
           }catch(e){alert(e.message)}
         };
       }catch(e){alert(e.message)}
-    }
+    };
   }
+  loaders.settings=renderMfa;
 
-  (async()=>{if(!window.supabase){return}if(await adminCheck())await loadAll()})();
+  (async()=>{try{await adminCheck()}catch(e){console.error(e);showLogin()}})();
 })();
 </script>
-<script src="./admin-control-gap-addon.js"></script>
-<script src="./admin-client-detail-view-addon.js"></script> 
-<script src="./admin-client-profile-account-secure-addon.js"></script>  
+<script src="./admin-audit-billing-addon.js?v=20261208"></script>
+<script src="./admin-client-detail-view-addon.js"></script>
+<script src="./admin-client-profile-account-secure-addon.js"></script>
 <script src="./account-review-flow.js"></script>
 <script src="./admin-website-analytics-addon.js"></script>
-<script src="./admin-mobile.js"></script>
+<script src="./admin-mobile.js?v=20261208"></script>
 <script src="admin-agency-addon.js"></script>
 <script src="admin-agency-docs-addon.js"></script>
 <script src="admin-partner-addon.js?v=20261101"></script>
 <script src="admin-payments-addon.js?v=20261101"></script>
 <script src="admin-data-requests-addon.js?v=20261101"></script>
 <script src="admin-contact-addon.js"></script>
-<script src="admin-rewards-addon.js"></script>
+<script src="admin-rewards-addon.js?v=20261208"></script>
 <script src="admin-promo-addon.js?v=20261113"></script>
 <script src="admin-creator-addon.js?v=20261115"></script>
 <script src="admin-export-addon.js?v=20261124"></script>
 <script src="admin-feedback-addon.js?v=20261028"></script>
-<script src="admin-command-center-addon.js?v=20261101"></script>
+<script src="admin-command-center-addon.js?v=20261208"></script>
 <script src="admin-ml-learning-addon.js"></script>
 <script src="admin-upi-addon.js?v=20261122"></script>
 </body>

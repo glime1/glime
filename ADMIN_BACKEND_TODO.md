@@ -1,85 +1,33 @@
-# Admin Panel: Backend To-Do
+# Admin Panel: Backend Notes
 
-Everything below is what the admin frontend still needs from Supabase project "Glime 1".
-The frontend never breaks if an item is missing: the tab or card just says the backend is not ready,
-or the Command Center skips that source.
+Supabase project "Glime 1". Last updated 2026-12-08.
 
-## 1. What changed in the admin (summary)
+## 1. Already done in Supabase (migration `admin_scalable_read_rpcs`)
 
-| Area | Change |
+All are read-only, `security definer`, check `is_glime_admin()` (admin email + 2FA `aal2`) inside the function,
+and are callable only by signed-in users (not `anon`).
+
+| Function | Used for |
 | --- | --- |
-| `admin-command-center-addon.js` (new) | Real Overview: KPIs, "Needs your attention" queue, signups per week, trials ending soon, recent signups, quick search (press `/` or `Ctrl+K`). Replaces the old placeholder cards (the old "72 / 76" style numbers). |
-| `admin-payments-addon.js` (new) | **Payments** tab: every client payment account, KYC status, balances, GLIME fee earned, failed payouts; freeze payouts, suspend payments, edit fee / hold / settlement. Uses existing RPCs only. |
-| `admin-data-requests-addon.js` (new) | **Data Requests** tab: data-deletion requests with the 30-day wait, purge button with typed confirmation. Uses existing RPCs only. |
-| `admin-partner-addon.js` (new) | **Partners** tab. Needs the RPCs in section 2. |
-| `admin.html` | One shared Supabase client (`window.supabaseClient`) for all addons. Safety Monitor counters now show real totals (exact counts), not the length of a 80-row list. Old Overview cards are kept but hidden once the Command Center loads. |
-| `admin-control-gap-addon.js` | The duplicate "Permanent delete" button was removed. The one in `admin-client-profile-account-secure-addon.js` (typed client id + final confirm, enforced by the `admin-permanent-delete` Edge Function) is the only one now. |
-| Removed (loaded by no page) | `admin-modules-addon.js`, `admin-payment-addon.js`, `admin-instagram-addon.js`, `voice-provider-admin-addon.js`, `voice-provider-provision-addon.js`. `account-review-decision-addon.js` is no longer loaded on admin.html (it does nothing there); the file stays because `dashboard.html` uses it. |
+| `admin_session_status()` | Browser asks the SERVER who is the admin. No admin email or user id is kept in browser code any more. |
+| `admin_clients_page(p_search, p_status, p_limit, p_offset)` | Clients page: search + status filter + paging on the server. Returns `{ total, rows }`. Max 100 rows per call. Each row also has `_instagram` / `_whatsapp` connection status. |
+| `admin_modules_summary()` | Modules page: per module counts (enabled / active / trial / expired). |
+| `admin_client_modules(p_client_id)` | Modules tab inside one client. |
+| `admin_grants_page(p_limit, p_offset)` | Reward History, paged. |
+| `admin_safety_stats()` | Safety Monitor totals (exact below 100,000 rows, estimate above, shown with "~"). |
+| `admin_client_storage(p_client_id)` / `admin_storage_page(p_limit, p_offset)` | Storage tab of a client, and the biggest-first storage list. |
 
-The new tabs appear in the phone bottom-nav "More" sheet automatically.
+The Overview now uses the existing `admin_dashboard_summary()` (one call, counted in the database).
 
-## 2. Required: Partners RPCs
+## 2. Recommended next (when the client count grows)
 
-Full contract is in `ADMIN_PARTNER_BACKEND_SPEC.md`:
+1. **Indexes.** At thousands of clients add these. Search by name/email uses `position()` on lower-cased text, which is fine up to a few tens of thousands of rows; after that add `pg_trgm` indexes on `client_data (lower(email))`, `(lower(business_name))`, `(lower(full_name))`.
+2. **Safety Monitor.** `whatsapp_messages` and `instagram_messages` need an index on `(created_at desc)` and on `(client_id, created_at desc)` for fast paging and the client filter.
+3. **Server-side admin allow-list.** `is_glime_admin()` and `admin_get_voice_agent_provider*` still compare to the admin email / user id inside the database (that is the correct place). If you ever want a second admin, store admins in a table (`glime_admin_users(user_id, role)`) and make `is_glime_admin()` read it, so no code change is needed in the browser.
+4. **Revenue card.** `admin_revenue_summary(p_from, p_to)` already exists; a Revenue card can be added to the Overview when you want it.
+5. **Audit coverage.** Make sure `admin_client_account_action` and `admin_client_profile_update` write to `audit_log` (the browser-side audit wrappers were removed on 2026-12-08).
 
-- `admin_partner_list(p_status text default null) returns json`
-- `admin_partner_referrals(p_partner_id uuid default null, p_limit int default 500) returns json`
+## 3. Needs your decision
 
-The Command Center also reads `admin_partner_list` (partner count, pending applications, signups).
-
-## 3. Recommended
-
-### 3.1 Partner approve / reject / suspend
-`admin_partner_review(p_partner_id uuid, p_action text, p_note text) returns json`
-- Actions: `approve`, `reject`, `suspend`, `reactivate`. Note required for reject and suspend.
-- Update `glime_partners.status`, write an `audit_log` row, return `{ "ok": true }`.
-- Same pattern as `admin_agency_review`. Tell me when it exists and I add the buttons to the Partners tab.
-
-### 3.2 One-call dashboard numbers
-`admin_dashboard_summary() returns json`
-Today the Command Center loads up to 500 clients and counts in the browser. That works for hundreds of
-clients but not for tens of thousands. Suggested shape:
-```json
-{ "clients": { "total": 0, "active": 0, "suspended": 0, "trial_active": 0, "trial_converted": 0, "trial_expired": 0, "new_7d": 0, "new_30d": 0 },
-  "signups_by_week": [ { "week_start": "2026-09-14", "count": 0 } ],
-  "trials_ending": [ { "client_id": "GLM-0001", "name": "", "ends_at": "..." } ],
-  "queues": { "reviews": 0, "agencies": 0, "partners": 0, "contacts": 0, "feedback": 0, "deletions_due": 0, "failed_payouts": 0, "kyc_pending": 0 } }
-```
-Check `is_glime_admin()` first. Once it exists I switch the Command Center to it.
-
-### 3.3 Revenue (money in)
-`admin_revenue_summary(p_from date, p_to date) returns json`
-- Subscription revenue by month (from `glime_billing_subscriptions` / payments), active paying clients, MRR,
-  churned clients, trial to paid conversion.
-- GLIME fee earned from client payments (`gateway_payments.fee_paise` minus `fee_reversed_paise`).
-- The Overview currently shows "Paid / Payment Records: 0" because the subscriptions table is empty for the
-  admin read. This RPC would give the admin a real revenue card.
-
-### 3.4 Audit coverage
-`admin_client_account_action` and `admin_client_profile_update` should write to `audit_log`
-(`admin_payments_*` already do). The old browser-side audit wrappers in `admin-control-gap-addon.js`
-no longer fire because the secure account tab calls these RPCs directly. Also, that file only audits
-the login of `admin@glime.online`; use `is_glime_admin()` instead of a hardcoded email.
-
-### 3.5 Admin check on the server, not the email
-`admin.html` compares the login email with `admin@glime.online` in the browser. That is only a convenience.
-Make sure every `admin_*` RPC checks `is_glime_admin()` AND that the session is `aal2` (2FA),
-so a second admin or a stolen password alone is never enough.
-
-## 4. Optional, for later
-
-| Idea | Backend needed |
-| --- | --- |
-| Clients table with plan, MRR and last-active columns | Extend `admin_clients_list` with `plan_name`, `mrr`, `last_active_at`, `messages_30d` |
-| Per-client usage (WhatsApp / Instagram messages, AI tokens) in the Usage tab | `admin_client_usage(p_client_id text, p_days int)` |
-| Maintenance banner for all clients | table `glime_announcements` + `admin_set_announcement(...)` |
-| Admin team with roles (support, finance, read-only) | table `glime_admin_users(user_id, role)`, and make `is_glime_admin()` / a new `admin_role()` read it |
-| Audit log CSV export | `admin_audit_list` already exists; only a frontend button is needed |
-| Failed-webhook / error monitor | table of recent webhook failures + `admin_system_health()` |
-
-## 5. Needs your decision
-
-1. **Partner status values.** Real values in `glime_partners.status` (the filter assumes `active`, `pending`, `suspended`, `rejected`).
-2. **`reset-admin.html`.** It is linked from nowhere and hardcoded to `admin@glime.online`. Keep it only if you want a reset path.
-   If you keep it, in the Supabase dashboard set a rate limit on reset emails, and add `{{ .Token }}` to the recovery email
-   template (the page asks for a 6-digit code).
+- **`reset-admin.html`.** It is linked from nowhere and hardcoded to `admin@glime.online`. Keep it only if you want a password-reset path; if you keep it, set a rate limit on reset emails in the Supabase dashboard and add `{{ .Token }}` to the recovery email template.
+- **Partner status values.** The Partners tab assumes `active`, `pending`, `suspended`, `rejected` in `glime_partners.status`.
