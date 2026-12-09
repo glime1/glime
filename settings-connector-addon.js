@@ -6,6 +6,8 @@
    - ChatGPT / Claude: existing MCP status (read-only)
      When a client does not have the AI Connections module, the cards stay
      visible and the button opens the Omni plan (billing.html?plan=omni).
+     What ChatGPT / Claude may see or change is decided by the client with
+     ON / OFF switches (connector-permissions-addon.js).
    - Google Calendar: existing backend (glime-google-calendar-oauth +
      glime-calendar-gateway). No client ID / secret in the frontend.
    - Razorpay: client's own account via glime-razorpay-oauth.
@@ -76,6 +78,18 @@ function loadManage(){
     const s=document.createElement('script');
     s.src='connector-manage-addon.js';
     s.onload=function(){resolve(!!window.GLIME_CONNECTOR_MANAGE);};
+    s.onerror=function(){resolve(false);};
+    document.head.appendChild(s);
+  });
+}
+
+/* ON / OFF switches for what ChatGPT and Claude may do; loaded on demand and isolated. */
+function loadPermsAddon(){
+  return new Promise(function(resolve){
+    if(window.GLIME_CONNECTOR_PERMS)return resolve(true);
+    const s=document.createElement('script');
+    s.src='connector-permissions-addon.js';
+    s.onload=function(){resolve(!!window.GLIME_CONNECTOR_PERMS);};
     s.onerror=function(){resolve(false);};
     document.head.appendChild(s);
   });
@@ -221,7 +235,14 @@ S.register({
         banner:b
       });
       patchUpgradeButtons(hub);
-      if(res.entitled)UI.renderPermissions(perms,res.permissions);
+      if(res.entitled){
+        /* Old read-only list first (fallback), then the client's ON / OFF switches replace it. */
+        UI.renderPermissions(perms,res.permissions);
+        loadPermsAddon().then(function(ok){
+          if(!ok||!perms.isConnected||!api.supabase)return;
+          window.GLIME_CONNECTOR_PERMS.mount(perms,{sb:api.supabase,rows:res.permissions});
+        });
+      }
     }catch(error){
       console.error('GLIME Connector load error:',error);
       if(!hub.isConnected)return;
