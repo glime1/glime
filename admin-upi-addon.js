@@ -79,7 +79,7 @@
   function card(r) {
     return `<div class="gu-card" data-cid="${esc(r.client_id)}">
       <div><div class="gu-name">${esc(r.business_name || r.client_id)}</div>
-        <div class="gu-meta">${esc(r.client_id)}${r.upi_id ? " \u00b7 " + esc(r.upi_id) : ""}</div>
+        <div class="gu-meta">${esc(r.client_id)}${r.upi_id ? " · " + esc(r.upi_id) : ""}</div>
         <div class="gu-chips">
           <span class="gu-chip ${r.unlocked ? "on" : "off"}">${r.unlocked ? "Unlocked" : "Locked"}</span>
           ${r.unlocked ? `<span class="gu-chip ${r.enabled ? "on" : "off"}">${r.enabled ? "UPI on" : "UPI off"}</span>` : ""}
@@ -155,4 +155,13 @@
 
   let tries = 0;
   const t = setInterval(() => { tries++; if (create() || tries > 40) clearInterval(t); }, 800);
+})();
+
+/* COD Risk Network admin tab lives in admin-risk-addon.js.
+   admin.html is left untouched, so that file is loaded from here. */
+(() => {
+  if (document.querySelector('script[src^="admin-risk-addon.js"]')) return;
+  const s = document.createElement("script");
+  s.src = "admin-risk-addon.js?v=20261210";
+  document.head.appendChild(s);
 })();
