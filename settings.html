@@ -377,7 +377,7 @@ function channelCard(channel){
       <div class="row">
         <div class="row-info">
           <b>Channel enabled</b>
-          <small>Enable or disable GLIME processing for this channel without deleting its connection.</small>
+          <small>Turn this channel on or off. Your connection stays safe.</small>
         </div>
         ${switchHtml(channel.key,'enabled',!!s.enabled)}
       </div>
@@ -385,7 +385,7 @@ function channelCard(channel){
       <div class="row">
         <div class="row-info">
           <b>AI replies</b>
-          <small>Allow GLIME AI to handle incoming conversations on this channel.</small>
+          <small>Let GLIME AI reply to your customers on this channel.</small>
         </div>
         ${switchHtml(channel.key,'ai_enabled',!!s.ai_enabled)}
       </div>
@@ -393,7 +393,7 @@ function channelCard(channel){
       <div class="row">
         <div class="row-info">
           <b>Automation</b>
-          <small>Allow automated channel workflows that are supported by this client setup.</small>
+          <small>Let GLIME handle routine work on this channel for you.</small>
         </div>
         ${switchHtml(channel.key,'automation_enabled',!!s.automation_enabled)}
       </div>
@@ -401,7 +401,7 @@ function channelCard(channel){
       <div class="row">
         <div class="row-info">
           <b>Follow-ups</b>
-          <small>Allow the follow-up system to operate on this channel.</small>
+          <small>Let GLIME send follow-up messages to your customers on this channel.</small>
         </div>
         ${switchHtml(channel.key,'followups_enabled',!!s.followups_enabled)}
       </div>
@@ -409,7 +409,7 @@ function channelCard(channel){
       <div class="row">
         <div class="row-info">
           <b>AI mode</b>
-          <small>Controls how AI actions are handled. The available values match the existing database constraint.</small>
+          <small>Choose who sends replies: the AI by itself, the AI after your approval, or you manually.</small>
         </div>
         <select class="select" data-ch="${escapeHtml(channel.key)}" data-field="ai_mode">
           <option value="manual" ${s.ai_mode==='manual'?'selected':''}>Manual</option>
@@ -424,7 +424,7 @@ function channelCard(channel){
       </div>
 
       <p class="note">
-        Disconnecting changes the existing channel connection state; it does not delete saved customer/conversation data.
+        Disconnecting only stops this channel. Your customer chats and data stay safe.
       </p>
     </section>`;
 }
