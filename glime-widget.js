@@ -5,8 +5,8 @@
 
    Shows an animated chat bubble with Anaya, the GLIME AI assistant.
    Visitors chat with the client's GLIME AI, which answers only from the
-   client's own account data. When a visitor is ready to buy, the
-   client's WhatsApp button appears.
+   client's own account data and warmly moves them to the client's
+   WhatsApp (the WhatsApp button is shown under the latest reply).
 
    - Everything lives in a Shadow DOM, so it never clashes with the
      host website's styles.
@@ -239,6 +239,12 @@
       scroll();
     }
     function add(r, t, wa, greeting) {
+      /* only the latest reply keeps its WhatsApp button, so the chat never fills up with buttons */
+      if (wa) {
+        for (var k = 0; k < msgs.length; k++) msgs[k].wa = null;
+        var olds = list.querySelectorAll('.wa');
+        for (var j = 0; j < olds.length; j++) olds[j].remove();
+      }
       var m = { r: r, t: t, wa: wa || null, g: greeting ? 1 : 0 };
       msgs.push(m); save(); draw(m);
     }
