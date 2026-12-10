@@ -7,6 +7,13 @@
    - Shows a guided checklist: logo and business details, services,
      AI knowledge, WhatsApp, Instagram, test the AI, install the app,
      first lead.
+   - Each setup step opens the exact page it is about:
+       Logo and business details -> settings.html#profile
+       Services                  -> services.html
+       AI knowledge              -> settings.html#ai-knowledge
+   - "Stuck on a step?" opens WhatsApp support. The link is built the same
+     way as on the dashboard and billing pages, so support-verify-addon.js
+     adds the one-time Verify Code before WhatsApp opens.
    - Steps that can be verified are ticked automatically (READ-ONLY):
        WhatsApp / Instagram  -> client_channel_connections
        First lead            -> row count of leads
@@ -23,6 +30,8 @@
      instagram_messages. Read-only, own rows only.
    - Progress is kept on this device, per signed-in client, and a small
      summary is exposed for the dashboard (see GlimeOnboarding).
+   - Confirm boxes use GLIME_DIALOG (glime-dialog.js), not the browser's
+     "glime.online says" box.
 
    Nothing here writes to the backend. Authentication is never handled
    here; if no session is found the page only shows a sign-in note.
@@ -39,14 +48,16 @@
     LANG_KEY: 'glime_onb_lang',
     STATE_PREFIX: 'glime_onb_v1_',
     LAST_UID: 'glime_onb_last_uid',
-    SUMMARY_KEY: 'glime_onb_summary'
+    SUMMARY_KEY: 'glime_onb_summary',
+    /* Same WhatsApp support number the dashboard and billing pages use. */
+    SUPPORT_NUMBER: '918504926242'
   };
 
   /* Where each step sends the client. Change a link here if a page moves. */
   var STEPS = [
-    { id: 'profile',   phase: 'setup',    min: 3,  href: 'settings.html', auto: 'profile', manualOk: true },
-    { id: 'services',  phase: 'setup',    min: 5,  href: 'settings.html', auto: 'services', manualOk: true },
-    { id: 'knowledge', phase: 'setup',    min: 10, href: 'settings.html', auto: 'knowledge', manualOk: true },
+    { id: 'profile',   phase: 'setup',    min: 3,  href: 'settings.html#profile', auto: 'profile', manualOk: true },
+    { id: 'services',  phase: 'setup',    min: 5,  href: 'services.html', auto: 'services', manualOk: true },
+    { id: 'knowledge', phase: 'setup',    min: 10, href: 'settings.html#ai-knowledge', auto: 'knowledge', manualOk: true },
     { id: 'whatsapp',  phase: 'channels', min: 4,  href: 'whatsapp-sales-specialist.html', auto: 'whatsapp', skippable: true },
     { id: 'instagram', phase: 'channels', min: 4,  href: 'instagram-sales-specialist.html', auto: 'instagram', skippable: true },
     { id: 'testai',    phase: 'live',     min: 2,  href: 'client-assistant.html' },
@@ -144,24 +155,28 @@
       tplCopied: 'Template copied',
       tplFail: 'Could not copy. Please select the text and copy it.',
       helpTitle: 'Stuck on a step?',
-      helpText: 'Tell us where you are stuck. A real person reads every message.',
-      helpBtn: 'Ask for help',
+      helpText: 'Message us on WhatsApp and tell us where you are stuck. A real person reads every message.',
+      helpBtn: 'WhatsApp support',
+      helpNote: 'Your message carries a one-time verify code, so our team can confirm it is really you.',
       signinNote: 'Sign in to see your live progress.',
       signinLink: 'Sign in',
       reset: 'Reset checklist',
-      resetConfirm: 'Clear your progress on this checklist?',
+      resetTitle: 'Reset checklist',
+      resetConfirm: 'Clear your progress on this checklist? Steps GLIME detects by itself will tick again on their own.',
+      resetYes: 'Reset',
+      cancel: 'Cancel',
       profile_t: 'Add your logo and business details',
       profile_why: 'This is how GLIME knows who it is working for.',
-      profile_how: 'Open Settings, upload your logo, and fill in your business name, what you sell and where you operate.',
-      profile_cta: 'Open Settings',
+      profile_how: 'Open Profile, upload your logo, and fill in your business name, what you sell and where you operate.',
+      profile_cta: 'Open Profile',
       services_t: 'Add your services',
       services_why: 'Your AI can only talk about what it knows you sell, with the right names and prices.',
-      services_how: 'In Settings, add each service with a clear name, a short description and the price or price range.',
-      services_cta: 'Open Settings',
+      services_how: 'On the Services page, add each service with a clear name, a short description and the price or price range.',
+      services_cta: 'Open Services',
       knowledge_t: 'Teach your AI the basics',
       knowledge_why: 'Customers ask the same questions again and again. Answer them once and your AI can handle them from then on.',
-      knowledge_how: 'In Settings, fill in the AI knowledge: timings, location, delivery, payments, refunds and common questions. Use the starter template on this page to begin.',
-      knowledge_cta: 'Open Settings',
+      knowledge_how: 'In AI settings, fill in the knowledge: timings, location, delivery, payments, refunds and common questions. Use the starter template on this page to begin.',
+      knowledge_cta: 'Open AI settings',
       whatsapp_t: 'Connect WhatsApp',
       whatsapp_why: 'Once connected, your AI can reply when customers message you on WhatsApp.',
       whatsapp_how: 'Open the WhatsApp Sales Specialist and follow the connection steps. This step turns green by itself when WhatsApp is connected.',
@@ -280,24 +295,28 @@
       tplCopied: 'टेम्पलेट कॉपी हो गया',
       tplFail: 'कॉपी नहीं हो पाया। कृपया टेक्स्ट चुनकर खुद कॉपी करें।',
       helpTitle: 'किसी स्टेप पर अटके हैं?',
-      helpText: 'बताइए कहाँ अटके हैं। हर मैसेज एक असली इंसान पढ़ता है।',
-      helpBtn: 'मदद माँगें',
+      helpText: 'WhatsApp पर बताइए कहाँ अटके हैं। हर मैसेज एक असली इंसान पढ़ता है।',
+      helpBtn: 'WhatsApp पर मदद लें',
+      helpNote: 'आपके मैसेज में एक बार चलने वाला verify code जुड़ता है, ताकि हमारी टीम पक्का कर सके कि आप ही हैं।',
       signinNote: 'लाइव प्रोग्रेस देखने के लिए साइन इन करें।',
       signinLink: 'साइन इन',
       reset: 'चेकलिस्ट रीसेट करें',
-      resetConfirm: 'क्या आप इस चेकलिस्ट की प्रोग्रेस मिटाना चाहते हैं?',
+      resetTitle: 'चेकलिस्ट रीसेट करें',
+      resetConfirm: 'क्या आप इस चेकलिस्ट की प्रोग्रेस मिटाना चाहते हैं? जो स्टेप GLIME खुद पहचानता है, वे अपने-आप फिर पूरे दिखेंगे।',
+      resetYes: 'रीसेट करें',
+      cancel: 'रद्द करें',
       profile_t: 'अपना लोगो और बिज़नेस की जानकारी जोड़ें',
       profile_why: 'इसी से GLIME को पता चलता है कि वह किसके लिए काम कर रहा है।',
-      profile_how: 'Settings खोलें, अपना लोगो अपलोड करें और बिज़नेस का नाम, आप क्या बेचते हैं और कहाँ काम करते हैं, यह भरें।',
-      profile_cta: 'Settings खोलें',
+      profile_how: 'Profile खोलें, अपना लोगो अपलोड करें और बिज़नेस का नाम, आप क्या बेचते हैं और कहाँ काम करते हैं, यह भरें।',
+      profile_cta: 'Profile खोलें',
       services_t: 'अपनी सर्विसेज़ जोड़ें',
       services_why: 'आपका AI वही बता सकता है जो उसे पता है कि आप बेचते हैं, सही नाम और कीमत के साथ।',
-      services_how: 'Settings में हर सर्विस जोड़ें: साफ़ नाम, छोटा विवरण और कीमत या कीमत की रेंज।',
-      services_cta: 'Settings खोलें',
+      services_how: 'Services पेज पर हर सर्विस जोड़ें: साफ़ नाम, छोटा विवरण और कीमत या कीमत की रेंज।',
+      services_cta: 'Services खोलें',
       knowledge_t: 'अपने AI को बुनियादी बातें सिखाएँ',
       knowledge_why: 'ग्राहक बार-बार वही सवाल पूछते हैं। एक बार जवाब भरें, फिर आपका AI उन्हें संभाल सकता है।',
-      knowledge_how: 'Settings में AI knowledge भरें: समय, पता, डिलीवरी, पेमेंट, रिफ़ंड और आम सवाल। शुरू करने के लिए इस पेज का स्टार्टर टेम्पलेट इस्तेमाल करें।',
-      knowledge_cta: 'Settings खोलें',
+      knowledge_how: 'AI settings में knowledge भरें: समय, पता, डिलीवरी, पेमेंट, रिफ़ंड और आम सवाल। शुरू करने के लिए इस पेज का स्टार्टर टेम्पलेट इस्तेमाल करें।',
+      knowledge_cta: 'AI settings खोलें',
       whatsapp_t: 'WhatsApp कनेक्ट करें',
       whatsapp_why: 'कनेक्ट होने पर आपका AI WhatsApp पर आए ग्राहकों के मैसेज का जवाब दे सकता है।',
       whatsapp_how: 'WhatsApp Sales Specialist खोलें और कनेक्शन के स्टेप पूरे करें। WhatsApp कनेक्ट होते ही यह स्टेप अपने-आप हरा हो जाएगा।',
@@ -345,6 +364,7 @@
   var state = { done: {}, skipped: {}, celebrated: false };
   var auto = { whatsapp: null, instagram: null, leads: null, standalone: null, profile: null, services: null, knowledge: null };
   var det = { logo: null, name: null, desc: null, services: null, items: null };
+  var who = { cid: '', name: '', email: '' };
   var tab = 'setup';
   var per = 'week';
   var rep = {};
@@ -433,6 +453,39 @@
     if (pct >= 67) return 'level2';
     if (pct >= 34) return 'level1';
     return 'level0';
+  }
+
+  /* ---------- WhatsApp support link ---------- */
+  /* Built the same way as dashboard.html and billing.html. The text before
+     "Message:" is where support-verify-addon.js inserts the Verify Code. */
+  function nameFromEmail(email) {
+    var v = String(email || '').split('@')[0] || '';
+    return v ? v.charAt(0).toUpperCase() + v.slice(1) : '';
+  }
+
+  function supportHref() {
+    var step = null;
+    for (var i = 0; i < STEPS.length; i++) if (STEPS[i].id === openId) step = STEPS[i];
+    var topic = 'Get started checklist' + (step ? ': ' + I18N.en[step.id + '_t'] : '');
+    var name = who.name || nameFromEmail(who.email) || 'Client';
+    var msg = 'Hi GLIME Team!\n\nI need help with my account.\n\nClient Name: ' + name +
+      '\nEmail: ' + (who.email || '') +
+      '\nClient ID: ' + (who.cid || 'Not available') +
+      '\nTopic: ' + topic + '\n\nMessage:';
+    return 'https://wa.me/' + CFG.SUPPORT_NUMBER + '?text=' + encodeURIComponent(msg);
+  }
+
+  function updateHelp() {
+    var a = qs('#obHelp');
+    if (a) a.setAttribute('href', supportHref());
+  }
+
+  /* GLIME themed confirm box; falls back to the native one if glime-dialog.js is missing. */
+  function askConfirm(message, opts) {
+    if (window.GLIME_DIALOG && typeof window.GLIME_DIALOG.confirm === 'function') {
+      return window.GLIME_DIALOG.confirm(message, opts);
+    }
+    return Promise.resolve(window.confirm(message));
   }
 
   /* ---------- Rendering ---------- */
@@ -563,6 +616,7 @@
     }
 
     qs('#obSignin').hidden = signedIn !== false;
+    updateHelp();
 
     store(CFG.SUMMARY_KEY, JSON.stringify({ done: sum.done, total: sum.total, pct: sum.pct, complete: sum.complete, t: Date.now() }));
   }
@@ -598,13 +652,20 @@
   }
 
   /* Uses the page's own client when there is one; otherwise the same public
-     key the app shell uses. Calls back with null if neither is available. */
+     key the app shell uses. The client is shared as window.supabaseClient so
+     support-verify-addon.js can read the session for the WhatsApp verify code.
+     Calls back with null if neither is available. */
   function getClient(cb) {
     var tries = 0;
     (function loop() {
       if (window.supabaseClient && window.supabaseClient.auth) { cb(window.supabaseClient); return; }
       if (window.supabase && typeof window.supabase.createClient === 'function') {
-        try { cb(window.supabase.createClient(CFG.SB_URL, CFG.SB_KEY)); return; } catch (e) { /* fall through */ }
+        try {
+          var made = window.supabase.createClient(CFG.SB_URL, CFG.SB_KEY);
+          if (!window.supabaseClient) window.supabaseClient = made;
+          cb(made);
+          return;
+        } catch (e) { /* fall through */ }
       }
       if (tries === 0) loadLib();
       if (++tries < 30) { setTimeout(loop, 300); return; }
@@ -641,9 +702,16 @@
           if (!session) { signedIn = false; resolve(null); return; }
           signedIn = true;
           adoptUid(session.user.id);
-          return client.from('client_data').select('client_id').eq('auth_user_id', session.user.id).maybeSingle()
+          who.email = (session.user && session.user.email) || '';
+          return client.from('client_data').select('client_id,name,business_name').eq('auth_user_id', session.user.id).maybeSingle()
             .then(function (res) {
-              var cid = res && res.data && res.data.client_id;
+              var row = res && res.data;
+              var cid = row && row.client_id;
+              if (cid) {
+                who.cid = cid;
+                who.name = String(row.name || row.business_name || '').trim();
+              }
+              updateHelp();
               resolve(cid ? { client: client, cid: cid } : null);
             });
         }).catch(function () { resolve(null); });
@@ -805,19 +873,24 @@
       else if (hh === '#setup') setTab('setup', false);
     });
     qs('#obCopy').addEventListener('click', copyTemplate);
-    qs('#obHelp').addEventListener('click', function () {
-      if (window.GlimeFeedback && typeof window.GlimeFeedback.open === 'function') {
-        window.GlimeFeedback.open({ type: 'question' });
-      } else {
-        location.hash = '#feedback';
-      }
-    });
+
+    /* #obHelp is a plain WhatsApp link. support-verify-addon.js adds the Verify Code on tap. */
+    qs('#obHelp').addEventListener('focus', updateHelp);
+    qs('#obHelp').addEventListener('pointerdown', updateHelp);
+
     qs('#obReset').addEventListener('click', function () {
-      if (!window.confirm(t('resetConfirm'))) return;
-      state = { done: {}, skipped: {}, celebrated: false };
-      saveState();
-      openChosen = false;
-      render();
+      askConfirm(t('resetConfirm'), {
+        title: t('resetTitle'),
+        confirmText: t('resetYes'),
+        cancelText: t('cancel'),
+        danger: true
+      }).then(function (ok) {
+        if (!ok) return;
+        state = { done: {}, skipped: {}, celebrated: false };
+        saveState();
+        openChosen = false;
+        render();
+      });
     });
 
     document.addEventListener('visibilitychange', function () {
