@@ -3,12 +3,12 @@
   if (!window.GLIME_OTHERS) return;
 
   /* YouTube connect tab for the Others page.
-     - "Connect YouTube" asks the backend function "youtube-oauth-start" for the Google authorize URL.
-     - Google returns to the callback function (youtube-oauth-callback), which saves the connection
-       and sends the client back here with ?youtube_connected=1 or ?youtube_error=...
+     - "Connect YouTube" sends the signed-in user's access token to the Cloudflare OAuth Worker.
+     - The Worker forwards the request to youtube-oauth-start; Google returns through the Worker
+       callback, which saves the connection and sends the client back here.
      - Connection status comes from the RPC get_my_youtube_connection (no tokens are exposed). */
 
-  var START_FUNCTION = 'youtube-oauth-start';
+  var OAUTH_START_URL = 'https://glime-youtube-oauth.connect-glime.workers.dev/start';
 
   function injectCss() {
     if (document.getElementById('ytconn-css')) return;
@@ -86,9 +86,9 @@
       function say(text, bad) {
         msg.textContent = text || '';
         msg.className = 'ymsg' + (bad ? ' bad' : '');
-      }
+    }
 
-      function drawStatus(s) {
+          function drawStatus(s) {
         if (s && s.connected) {
           badge.textContent = 'Connected';
           badge.className = 'badge on';
@@ -123,14 +123,55 @@
         btn.disabled = true;
         say('Opening Google…');
         try {
-          var r = await sb.functions.invoke(START_FUNCTION, { body: {} });
-          if (r.error) throw r.error;
-          var url = r.data && r.data.url;
-          if (!url) throw new Error('No authorize URL returned');
-          location.href = url;
+          if (!sb || !sb.auth || typeof sb.auth.getSession !== 'function') {
+            throw new Error('Authentication client is unavailable');
+          }
+
+          var sessionResult = await sb.auth.getSession();
+          if (sessionResult.error) throw sessionResult.error;
+          var session = sessionResult.data && sessionResult.data.session;
+          var accessToken = session && session.access_token;
+          if (!accessToken) {
+            throw new Error('Your session has expired. Please sign in again.');
+          }
+
+          var response = await fetch(OAUTH_START_URL, {
+            method: 'POST',
+            headers: {
+              'Authorization': 'Bearer ' + accessToken,
+              'Content-Type': 'application/json'
+            },
+            body: '{}',
+            cache: 'no-store'
+          });
+
+          var responseText = await response.text();
+          var data = {};
+          if (responseText) {
+            try {
+              data = JSON.parse(responseText);
+            } catch (parseError) {
+              throw new Error('The YouTube connection service returned an invalid response.');
+            }
+          }
+
+          if (!response.ok) {
+            var serverMessage = data && (data.error || data.message || data.msg);
+            throw new Error(serverMessage || 'Could not start YouTube authorization (HTTP ' + response.status + ').');
+          }
+
+          var authorizeUrl = data && data.url;
+          if (!authorizeUrl) throw new Error('No Google authorization URL was returned.');
+
+          var parsedAuthorizeUrl = new URL(authorizeUrl);
+          if (parsedAuthorizeUrl.protocol !== 'https:' || parsedAuthorizeUrl.hostname !== 'accounts.google.com') {
+            throw new Error('The server returned an unexpected Google authorization URL.');
+          }
+
+          location.href = parsedAuthorizeUrl.toString();
         } catch (e) {
           console.error('YouTube connect error:', e);
-          say('Could not start the YouTube connection. Please try again.', true);
+          say(e && e.message ? e.message : 'Could not start the YouTube connection. Please try again.', true);
           btn.disabled = false;
         }
       };
