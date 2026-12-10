@@ -92,8 +92,8 @@
       '<circle cx="13.2" cy="31" r="1.7" fill="#ff8fab" opacity=".65"/><circle cx="34.8" cy="31" r="1.7" fill="#ff8fab" opacity=".65"/>' +
     '</svg>';
 
-  /* Anaya's photo, zoomed on the face and cropped to a circle. Two skin-coloured eyelids sit on top
-     of her eyes and close for a moment every few seconds, so she blinks. */
+  /* Anaya's photo, framed so her whole head shows, cropped to a circle. Two small skin-coloured
+     eyelids sit on top of her eyes and close for a moment every few seconds, so she blinks. */
   var AV = '<span class="ph"><span class="in"><img class="pimg" src="' + PHOTO + '" alt="" draggable="false" decoding="async"><i class="lid l"></i><i class="lid r"></i></span></span>';
 
   var CSS =
@@ -106,14 +106,14 @@
     '@keyframes blink{0%,91%,100%{transform:scaleY(1)}95%{transform:scaleY(.08)}}' +
     '@keyframes glow{0%,100%{opacity:1}50%{opacity:.35}}' +
 
-    /* Anaya's photo */
+    /* Anaya's photo: zoomed a little, anchored near the top so the hair and head are visible */
     '.ph{position:relative;display:block;width:100%;height:100%;border-radius:50%;overflow:hidden;background:#cfd8e3}' +
-    '.ph .in{position:absolute;left:0;top:0;width:100%;height:100%;transform:scale(1.85);transform-origin:54% 36%;animation:breathe 5s ease-in-out infinite}' +
+    '.ph .in{position:absolute;left:0;top:0;width:100%;height:100%;transform:scale(1.6);transform-origin:53.5% 12%;animation:breathe 5s ease-in-out infinite}' +
     '.ph img{display:block;width:100%;height:100%;object-fit:cover;user-select:none;-webkit-user-select:none;pointer-events:none}' +
-    '.lid{position:absolute;width:8.2%;height:4%;border-radius:50%;background:radial-gradient(ellipse at 50% 30%,#d8aa95 0%,#c9967f 70%,#b98672 100%);transform-origin:50% 0;transform:rotate(7deg) scaleY(0);animation:lid 4.6s infinite;pointer-events:none}' +
-    '.lid.l{left:44.8%;top:28.7%}.lid.r{left:54.9%;top:29.9%}' +
+    '.lid{position:absolute;width:6.2%;height:2.8%;border-radius:50%;background:radial-gradient(ellipse at 50% 30%,#d8aa95 0%,#c9967f 70%,#b98672 100%);transform-origin:50% 0;transform:rotate(7deg) scaleY(0);animation:lid 4.6s infinite;pointer-events:none}' +
+    '.lid.l{left:45.8%;top:29.4%}.lid.r{left:55.9%;top:30.6%}' +
     '@keyframes lid{0%,92%,100%{transform:rotate(7deg) scaleY(0)}95%{transform:rotate(7deg) scaleY(1)}}' +
-    '@keyframes breathe{0%,100%{transform:scale(1.85)}50%{transform:scale(1.92)}}' +
+    '@keyframes breathe{0%,100%{transform:scale(1.6)}50%{transform:scale(1.66)}}' +
     '.ph.robot{background:var(--c);display:flex;align-items:center;justify-content:center}' +
     '.ph.robot svg{width:72%;height:72%}' +
 
@@ -160,8 +160,7 @@
     '.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}' +
     '@keyframes b{0%,60%,100%{transform:translateY(0);opacity:.5}30%{transform:translateY(-4px);opacity:1}}' +
     '.bar{flex:none;display:flex;gap:8px;padding:10px;border-top:1px solid #e1e7ee;background:#fff}' +
-    '.in{flex:1;min-width:0}' +
-    '.bar .in{border:1px solid #d5dce4;border-radius:14px;padding:11px 13px;font-size:16px;color:#1b2430;background:#fff;outline:none}' +
+    '.bar .in{flex:1;min-width:0;border:1px solid #d5dce4;border-radius:14px;padding:11px 13px;font-size:16px;color:#1b2430;background:#fff;outline:none}' +
     '.bar .in:focus{border-color:var(--c)}' +
     '.send{flex:none;width:48px;border:0;border-radius:14px;background:var(--c);color:var(--ct);cursor:pointer;display:flex;align-items:center;justify-content:center}' +
     '.send:disabled{opacity:.5;cursor:default}' +
