@@ -9,43 +9,34 @@
    What it is
      A shared network that helps every approved client decide whether to
      offer Cash on Delivery. Clients never see another business's orders,
-     names or amounts. They see ONE indicator (Low / Medium / High / No
-     history) and only for a customer who has ALREADY contacted them.
-     Until that customer reaches the client, no lead or data is shown.
-     Clients help the network by reporting how each COD order ended.
+     names or amounts. They see ONE risk score from 0 to 100 (0 is safest,
+     100 is riskiest) with a level (Low / Medium / High / No history),
+     and only for a customer who has ALREADY contacted them. Until that
+     customer reaches the client, no lead or data is shown.
 
-   Backend
-     Built and live (access lock):
-       risk_network_my_access() -> { approved: true }
-         The lock fails closed: if the RPC is missing, errors, or returns
-         anything other than approved, the client sees the locked screen.
-       admin_risk_network_access_list(p_search) / admin_risk_network_access_set(...)
-         used by admin-risk-addon.js.
+   Where the signals come from (all automatic except the report form)
+     - customer paid online before            -> lowers the score
+     - COD order delivered (Shiprocket)       -> lowers the score
+     - COD order returned / refused (RTO)     -> raises the score
+     - COD order cancelled                    -> raises it slightly
+     - the client reports an outcome by hand  -> same as above
+     Failed COD counts for more than a success earns, and events older
+     than 180 days count less. Demo orders are never counted.
 
-     To be built (every RPC is security definer and must check
-     risk_network_is_approved()):
-
-       risk_network_my_customers( p_search text, p_risk text,
-                                  p_limit int, p_offset int ) -> jsonb
-         p_risk: '' (all) | low | medium | high | unknown
-         Only customers who are already this client's leads or orders.
-         {
-           "total": 40,
-           "summary": { "low": 20, "medium": 8, "high": 4, "unknown": 8 },
-           "items": [{
-             "id": "uuid", "name": "", "phone_masked": "+91 98••• ••142",
-             "channel": "whatsapp" | "instagram",
-             "risk": "low" | "medium" | "high" | "unknown",
-             "reasons": ["Refused a COD order before"],
-             "last_order_at": "2026-12-01T10:00:00Z" | null
-           }]
-         }
-
-       risk_network_report_outcome( p_order_ref text, p_outcome text,
-                                    p_note text ) -> jsonb
-         p_outcome: delivered | rto | refused | cancelled
-         { "ok": true }
-         Raises: not_approved, not_found, invalid.
+   Backend (built and live in Supabase)
+     risk_network_my_access() -> { approved: true }
+       The lock fails closed: if the RPC is missing, errors, or returns
+       anything other than approved, the client sees the locked screen.
+     risk_network_my_customers( p_search, p_risk, p_limit, p_offset ) -> jsonb
+       { total, summary: { low, medium, high, unknown },
+         items: [{ id, name, phone_masked, channel,
+                   risk: low | medium | high | unknown,
+                   risk_score: 0..100 | null,
+                   reasons: [text], last_order_at }] }
+     risk_network_report_outcome( p_order_ref, p_outcome, p_note ) -> jsonb
+       p_outcome: delivered | rto | refused | cancelled
+     Admin side: admin_risk_network_access_list / admin_risk_network_access_set
+     (admin-risk-addon.js).
 ========================================================= */
 (function () {
   'use strict';
@@ -118,6 +109,13 @@
       '.rkn .tip{font-size:.76rem;margin-top:6px}' +
       '.rkn .tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}' +
       '.rkn .tag{background:var(--surf2);border:1px solid var(--bd);border-radius:8px;padding:3px 8px;font-size:.7rem}' +
+      '.rkn .side{display:flex;flex-direction:column;align-items:flex-end;gap:6px;min-width:104px}' +
+      '.rkn .score{font-size:1.4rem;font-weight:800;line-height:1;letter-spacing:-.02em}' +
+      '.rkn .score small{font-size:.7rem;color:var(--mu);font-weight:700;letter-spacing:0}' +
+      '.rkn .meter{height:6px;width:104px;border-radius:99px;background:var(--surf2);border:1px solid var(--bd);overflow:hidden}' +
+      '.rkn .meter i{display:block;height:100%;border-radius:99px;background:var(--mu)}' +
+      '.rkn .meter i.ok{background:var(--gr)}.rkn .meter i.warn{background:#ffc857}.rkn .meter i.bad{background:var(--rd)}' +
+      'html[data-theme="light"] .rkn .meter i.ok{background:#059669}html[data-theme="light"] .rkn .meter i.warn{background:#d97706}' +
       '.rkn-chip{display:inline-flex;align-items:center;border:1px solid var(--bd);color:var(--mu);border-radius:99px;padding:3px 10px;font-size:.7rem;font-weight:800;white-space:nowrap}' +
       '.rkn-chip.ok{color:var(--gr);border-color:rgba(80,245,168,.4);background:rgba(80,245,168,.07)}' +
       '.rkn-chip.warn{color:#ffc857;border-color:rgba(255,200,87,.4);background:rgba(255,200,87,.07)}' +
@@ -127,7 +125,7 @@
       '.rkn .form{display:grid;gap:12px;max-width:520px}' +
       '.rkn .form label{display:block;font-size:.72rem;color:var(--mu);font-weight:800;margin-bottom:5px}' +
       '.rkn .how p{font-size:.84rem;margin:0 0 10px}.rkn .how b{font-weight:800}' +
-      '@media(max-width:700px){.rkn .filters{grid-template-columns:1fr 1fr}.rkn .filters .q{grid-column:1/-1}.rkn .sumrow{grid-template-columns:1fr 1fr}}';
+      '@media(max-width:700px){.rkn .filters{grid-template-columns:1fr 1fr}.rkn .filters .q{grid-column:1/-1}.rkn .sumrow{grid-template-columns:1fr 1fr}.rkn .side{flex-direction:row;align-items:center;min-width:0;flex-wrap:wrap}.rkn .meter{width:70px}}';
     document.head.appendChild(s);
   }
 
@@ -261,13 +259,21 @@
 
     function row(it) {
       var m = RISK[it.risk] || RISK.unknown;
+      var score = (typeof it.risk_score === 'number' && isFinite(it.risk_score))
+        ? Math.max(0, Math.min(100, Math.round(it.risk_score))) : null;
       var reasons = arr(it.reasons).map(function (x) { return '<span class="tag">' + esc(x) + '</span>'; }).join('');
+      var side = '<div class="side">' +
+        (score !== null
+          ? '<div class="score">' + score + '<small>/100</small></div>' +
+            '<div class="meter" role="img" aria-label="Risk score ' + score + ' out of 100"><i class="' + m.cls + '" style="width:' + score + '%"></i></div>'
+          : '') +
+        riskChip(it.risk) + '</div>';
       return '<div class="row"><div style="min-width:0">' +
         '<div class="rn">' + esc(it.name || 'Customer') + '</div>' +
         '<div class="rs">' + esc([it.phone_masked, it.channel, it.last_order_at ? 'Last order ' + fmtDate(it.last_order_at) : ''].filter(Boolean).join(' · ')) + '</div>' +
         '<div class="tip">' + esc(m.tip) + '</div>' +
         (reasons ? '<div class="tags">' + reasons + '</div>' : '') +
-      '</div>' + riskChip(it.risk) + '</div>';
+      '</div>' + side + '</div>';
     }
 
     function renderList() {
@@ -289,7 +295,7 @@
     function showReport() {
       body.innerHTML =
         '<div class="card"><div class="form">' +
-          '<p style="color:var(--mu);font-size:.8rem">Tell the network how a Cash on Delivery order ended. This keeps the indicator accurate for every business.</p>' +
+          '<p style="color:var(--mu);font-size:.8rem">Tell the network how a Cash on Delivery order ended. This keeps the score accurate for every business.</p>' +
           '<div><label for="rknRef">Order number</label><input id="rknRef" maxlength="60" placeholder="For example GLM-0006-20261001"></div>' +
           '<div><label for="rknOut">What happened?</label><select id="rknOut">' +
             '<option value="delivered">Delivered and paid</option>' +
@@ -328,10 +334,12 @@
     /* ----- how it works ----- */
     function showHow() {
       body.innerHTML = '<div class="card how">' +
-        '<p><b>What you see.</b> A single indicator for each customer: Low, Medium, High or No history.</p>' +
-        '<p><b>When you see it.</b> Only after that customer has contacted your business. Until then, nothing about them is shown to you.</p>' +
+        '<p><b>Risk score.</b> Every customer with history gets a score from 0 to 100. 0 is the safest and 100 is the riskiest. Under 36 is Low, 36 to 54 is Medium and 55 or more is High.</p>' +
+        '<p><b>What lowers it.</b> Paying online before, and Cash on Delivery orders that were delivered.</p>' +
+        '<p><b>What raises it.</b> Cash on Delivery orders that were returned, refused at the door or cancelled. A failed order counts for more than a successful one, and older history counts less.</p>' +
+        '<p><b>When you see it.</b> Only after that customer has contacted your business. Until then, nothing about them is shown to you. Customers with no history show No history instead of a score.</p>' +
         '<p><b>What stays private.</b> You never see another business’s orders, products, amounts or customer details, and they never see yours.</p>' +
-        '<p><b>How you help.</b> Report how your COD orders end, so the indicator stays accurate for everyone.</p>' +
+        '<p><b>How you help.</b> Delivery results from Shiprocket arrive on their own. For anything else, report how your Cash on Delivery orders end so the score stays accurate for everyone.</p>' +
       '</div>';
     }
 
