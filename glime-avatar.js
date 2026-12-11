@@ -489,6 +489,9 @@
   var CAM = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23031014' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 8h3l2-3h6l2 3h3v11H4z'/%3E%3Ccircle cx='12' cy='13' r='3.5'/%3E%3C/svg%3E\")";
   var CSS =
     '.gp-img{background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important}' +
+    /* Light mode: theme rules such as ".gas-avatar{background:... !important}" reset the photo's size and position, so only the white
+       top-left corner of the picture showed. This stronger rule keeps the photo centred and covering on every page. */
+    'html[data-theme="light"] .gp-img.gp-img.gp-img{background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important}' +
     ':where(.gp-edit){position:relative;cursor:pointer}' +
     '.gp-edit::after{content:"";position:absolute;right:0;bottom:0;width:30%;height:30%;min-width:16px;min-height:16px;max-width:26px;max-height:26px;' +
     'border-radius:50%;background:#19e68c ' + CAM + ' center/62% no-repeat;border:2px solid rgba(7,16,22,.92);box-sizing:border-box;opacity:.95}' +
