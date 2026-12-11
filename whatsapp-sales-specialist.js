@@ -510,6 +510,15 @@ async function resolveMedia(m) {
   if (!path) return '';
   const key = m.id, hit = st.mediaCache.get(key);
   if (hit && hit.exp > Date.now()) return hit.url;
+  /* Media stored in Cloudflare R2: the backend gives a short-lived signed link (media_url). Supabase Storage media below is unchanged. */
+  if (s.storage_provider === 'cloudflare_r2' || (s.storage_bucket || s.bucket) === 'glime1-media') {
+    try {
+      const d = await fn('whatsapp-chat-management', { action: 'media_url', conversation_id: m.conversation_id, message_id: m.id });
+      const url = safeUrl(d && d.url);
+      if (url) st.mediaCache.set(key, { url, exp: Date.now() + 3000 * 1000 });
+      return url;
+    } catch (e) { console.warn('[WA] r2 media url failed'); return ''; }
+  }
   try {
     const { data, error } = await sb.storage.from(s.bucket || s.storage_bucket || 'client-assets').createSignedUrl(path, 3600);
     if (error) throw error;
