@@ -56,6 +56,7 @@
         userId: null,
         items: [],
         byId: {},
+        expanded: {},
         unread: 0,
         hasMore: false,
         status: 'idle', // idle | loading | ready | unavailable | error
@@ -95,7 +96,7 @@
             id: String(row.id),
             type: type,
             title: truncate(row.title || info.label, 140),
-            body: truncate(row.body || '', 500),
+            body: truncate(row.body || '', 2000),
             link_url: row.link_url || null,
             data: row.data && typeof row.data === 'object' ? row.data : {},
             read_at: row.read_at || null,
@@ -174,7 +175,7 @@
             '.notify-tabs{display:flex;gap:6px;padding:10px 16px 0}' +
             '.notify-tab{border:1px solid var(--border,rgba(255,255,255,.07));background:transparent;color:var(--muted,#9ca3af);padding:5px 12px;border-radius:999px;font-size:.74rem;font-weight:600;cursor:pointer}' +
             '.notify-tab[aria-selected="true"]{color:#061018;background:linear-gradient(135deg,var(--green,#00ff88),var(--cyan,#00f0ff));border-color:transparent}' +
-            '.notify-list{list-style:none;margin:0;padding:8px;overflow-y:auto;flex:1 1 auto;overscroll-behavior:contain}' +
+            '.notify-list{list-style:none;margin:0;padding:8px;overflow-y:auto;flex:1 1 auto;min-height:0;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}' +
             '.notify-item{position:relative;display:flex;gap:11px;width:100%;text-align:left;padding:11px 10px;border-radius:12px;border:0;background:transparent;color:inherit;cursor:pointer;font:inherit}' +
             '.notify-item:hover{background:rgba(255,255,255,.05)}' +
             '.notify-item.unread{background:rgba(0,240,255,.06)}' +
@@ -186,6 +187,8 @@
             '.notify-time{white-space:nowrap;flex-shrink:0}' +
             '.notify-title{font-size:.84rem;font-weight:600;overflow-wrap:anywhere}' +
             '.notify-body{font-size:.78rem;color:var(--muted,#9ca3af);line-height:1.45;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}' +
+            '.notify-item.open .notify-body{display:block;-webkit-line-clamp:unset;overflow:visible;white-space:pre-wrap}' +
+            '.notify-more{font-size:.7rem;font-weight:700;color:var(--cyan,#00f0ff);margin-top:2px}' +
             '.notify-dot{width:8px;height:8px;border-radius:50%;background:var(--green,#00ff88);flex-shrink:0;margin-top:6px}' +
             '.notify-state{padding:26px 20px;text-align:center;color:var(--muted,#9ca3af);font-size:.8rem;line-height:1.6}' +
             '.notify-foot{display:flex;justify-content:center;padding:6px 8px 10px;border-top:1px solid var(--border,rgba(255,255,255,.07))}' +
@@ -199,7 +202,7 @@
             '@keyframes glimeToastIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}' +
             '@media (prefers-reduced-motion:reduce){.glime-toast{animation:none}.notify-slider,.notify-slider::after,.notify-bell{transition:none}}' +
             '@media (max-width:900px){.notify-row{justify-content:flex-start}}' +
-            '@media (max-width:640px){.notify-panel{position:fixed;left:12px;right:12px;top:auto;bottom:12px;width:auto;max-width:none;max-height:78vh}}';
+            '@media (max-width:640px){.notify-panel{position:fixed;left:12px;right:12px;top:auto;bottom:12px;bottom:max(12px,env(safe-area-inset-bottom));width:auto;max-width:none;max-height:78vh;max-height:78dvh}}';
 
         var style = document.createElement('style');
         style.textContent = css;
@@ -589,14 +592,29 @@
         }
     }
 
+    /* A notification with a page to open goes there. One without a page
+       (for example a message from the GLIME team) expands to show the full
+       text instead of doing nothing. */
+    function onItemActivate(item) {
+        if (safeLink(item)) {
+            onItemClick(item);
+            return;
+        }
+        state.expanded[item.id] = !state.expanded[item.id];
+        if (!item.read_at) { markRead(item); } else { render(); }
+    }
+
     /* ---------- UI ---------- */
 
     function buildItem(item) {
         var info = typeInfo(item.type);
+        var hasLink = !!safeLink(item);
+        var isOpen = !hasLink && !!state.expanded[item.id];
         var li = el('li');
-        var btn = el('button', 'notify-item' + (item.read_at ? '' : ' unread'));
+        var btn = el('button', 'notify-item' + (item.read_at ? '' : ' unread') + (isOpen ? ' open' : ''));
         btn.type = 'button';
         btn.setAttribute('data-type', item.type);
+        if (!hasLink) { btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false'); }
 
         var ico = el('span', 'notify-ico', info.icon);
         ico.setAttribute('aria-hidden', 'true');
@@ -614,6 +632,9 @@
         if (!item.read_at) { main.appendChild(el('span', 'notify-sr', 'Unread. ')); }
         main.appendChild(el('span', 'notify-title', item.title));
         if (item.body) { main.appendChild(el('span', 'notify-body', item.body)); }
+        if (!hasLink && item.body && item.body.length > 80) {
+            main.appendChild(el('span', 'notify-more', isOpen ? 'Show less' : 'Read full message'));
+        }
 
         btn.appendChild(ico);
         btn.appendChild(main);
@@ -624,7 +645,7 @@
             btn.appendChild(dot);
         }
 
-        btn.addEventListener('click', function () { onItemClick(item); });
+        btn.addEventListener('click', function () { onItemActivate(item); });
         li.appendChild(btn);
         return li;
     }
