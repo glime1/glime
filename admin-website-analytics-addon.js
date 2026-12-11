@@ -1,10 +1,12 @@
 /* =========================================================
    GLIME ADMIN — Website Analytics (Overview tab)
-   Frontend only. Reads two existing admin RPCs:
-   - website_analytics_admin_summary()      -> last 24 hours numbers + top pages
-   - website_analytics_admin_sources(hours) -> where visitors came from
+   Frontend only. Reads two admin endpoints on the Cloudflare Worker:
+   - GET /admin/summary          -> last 24 hours numbers + top pages
+   - GET /admin/sources?hours=N  -> where visitors came from
 
-   - Uses the shared admin client (window.supabaseClient).
+   - Sends the admin's Supabase access token (Authorization: Bearer).
+     The Worker checks admin email + 2FA (aal2) before returning data.
+   - Uses the shared admin client (window.supabaseClient) only for the login session.
    - Waits for admin login + 2FA, loads by itself, refreshes every minute.
    - "Where Visitors Come From": Google, Instagram, Facebook, WhatsApp,
      YouTube, Direct, other websites... with people + sessions each.
@@ -17,6 +19,7 @@
 
   const ID = 'glimeWebAnalytics';
   const STYLE_ID = 'glimeAnalyticsStyles';
+  const ANALYTICS_API = 'https://glime-analytics.connect-glime.workers.dev';
   const REFRESH_MS = 60000;
   const PAGES_SHOWN = 10;
   const BLOCK_ROWS = 8;
@@ -64,9 +67,33 @@
   const num = (value) => Number(value || 0).toLocaleString('en-IN');
 
   const getSb = () =>
-    window.supabaseClient && typeof window.supabaseClient.rpc === 'function'
+    window.supabaseClient && window.supabaseClient.auth &&
+    typeof window.supabaseClient.auth.getSession === 'function'
       ? window.supabaseClient
       : null;
+
+  // Reads analytics from the Cloudflare Worker using the admin's login token.
+  async function analyticsGet(sb, path) {
+    const sessionResult = await sb.auth.getSession();
+    const session = sessionResult && sessionResult.data && sessionResult.data.session;
+    const token = session && session.access_token;
+    if (!token) throw new Error('not authenticated');
+
+    const res = await fetch(ANALYTICS_API + path, {
+      method: 'GET',
+      headers: { Authorization: 'Bearer ' + token },
+      credentials: 'omit',
+      cache: 'no-store'
+    });
+
+    let body = {};
+    try {
+      body = await res.json();
+    } catch (_) {}
+
+    if (!res.ok) throw new Error((body && body.error) || 'HTTP ' + res.status);
+    return body;
+  }
 
   const appVisible = () => {
     const app = $('app');
@@ -453,10 +480,9 @@
     if (manual || !loadedOnce) setStatus('Loading…', false);
 
     try {
-      const result = await sb.rpc('website_analytics_admin_summary');
-      if (result.error) throw result.error;
+      const data = await analyticsGet(sb, '/admin/summary');
 
-      render(result.data || {});
+      render(data || {});
       loadedOnce = true;
       setStatus('Updated ' + new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' · refreshes every minute', false);
     } catch (error) {
@@ -487,12 +513,11 @@
     }
 
     try {
-      const result = await sb.rpc('website_analytics_admin_sources', { p_hours: requested });
-      if (result.error) throw result.error;
+      const data = await analyticsGet(sb, '/admin/sources?hours=' + encodeURIComponent(requested));
 
       // The range may have been changed while this request was running.
       if (requested === srcHours) {
-        renderSources(result.data || {});
+        renderSources(data || {});
         srcLoadedOnce = true;
       }
     } catch (error) {

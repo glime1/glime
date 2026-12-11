@@ -1,4 +1,3 @@
-
 /*
  * GLIME Website Analytics — v3.1.0
  * Website: https://glime.online
@@ -23,7 +22,7 @@
   window.__GLIME_WEBSITE_ANALYTICS_LOADED__ = true;
 
   const ENDPOINT =
-    'https://ufoulgbiqgjriwapuopc.supabase.co/functions/v1/website-analytics';
+    'https://glime-analytics.connect-glime.workers.dev/collect';
 
   const VISITOR_KEY = 'glime_visitor_id';
   const SESSION_KEY = 'glime_analytics_session';
@@ -869,4 +868,3 @@
     });
 
 })();
-        
