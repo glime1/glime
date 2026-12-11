@@ -19,7 +19,7 @@
 
   const ID = 'glimeWebAnalytics';
   const STYLE_ID = 'glimeAnalyticsStyles';
-  const ANALYTICS_API = 'https://glime-analytics.connect-glime.workers.dev';
+  const ANALYTICS_API = 'https://analytics.glime.online';
   const REFRESH_MS = 60000;
   const PAGES_SHOWN = 10;
   const BLOCK_ROWS = 8;

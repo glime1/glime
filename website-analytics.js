@@ -22,7 +22,7 @@
   window.__GLIME_WEBSITE_ANALYTICS_LOADED__ = true;
 
   const ENDPOINT =
-    'https://glime-analytics.connect-glime.workers.dev/collect';
+    'https://analytics.glime.online/collect';
 
   const VISITOR_KEY = 'glime_visitor_id';
   const SESSION_KEY = 'glime_analytics_session';
