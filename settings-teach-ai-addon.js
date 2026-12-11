@@ -83,7 +83,7 @@
 
   /* ---- Fixed Q&A ---- */
   const FQ_TABLE = 'client_fixed_qa';
-  const FQ_COLS = 'id,question,keywords,answer,is_active,use_count,last_used_at,created_at,updated_at';
+  const FQ_COLS = 'id,question,keywords,answer,is_active,use_count,last_used_at,created_at,updated_at,semantic_phrases';
   const FQ_Q_MIN = 2;
   const FQ_Q_MAX = 300; // main question: up to 300 characters
   const FQ_A_MIN = 2;
@@ -114,7 +114,8 @@
       search: '',
       editing: null,
       editKw: [],
-      newKw: []
+      newKw: [],
+      cache: { enabled: false, items: [] }
     }
   };
 
@@ -713,6 +714,118 @@
     S.fq.stats = st;
   }
 
+  /* ---- Suggested answers (cache) and similar wordings ---- */
+  async function loadCache() {
+    try {
+      const { data, error } = await db.rpc('get_my_fixed_qa_cache');
+      if (error) throw error;
+      const d = data || {};
+      S.fq.cache = { enabled: !!d.enabled, items: Array.isArray(d.items) ? d.items : [] };
+    } catch (e) {
+      if (!isMissingBackend(e)) console.warn('[GLIME Fixed Q&A] cache:', e);
+      S.fq.cache = { enabled: false, items: [] };
+    }
+  }
+
+  function renderFixedCache() {
+    const host = q('#fqCache');
+    if (!host) return;
+    const C = S.fq.cache;
+    if (!C.enabled) {
+      host.innerHTML = '';
+      return;
+    }
+    const sug = C.items.filter(i => i.status === 'suggested');
+    const live = C.items.filter(i => i.status !== 'suggested');
+    const sugHtml = sug.length
+      ? sug
+          .map(
+            i => `
+        <article class="lr-item" data-cache-id="${esc(i.id)}">
+          <div class="lr-q-label">Customer asked</div>
+          <h4>${esc(i.question)}</h4>
+          <div class="lr-q-label" style="margin-top:10px">Your AI answered (you can edit before approving)</div>
+          <textarea class="lr-textarea" data-cache-answer maxlength="600">${esc(i.answer)}</textarea>
+          <div class="lr-actions">
+            <button type="button" class="lr-btn small primary" data-act="cache-approve" data-id="${esc(i.id)}">Approve and reuse</button>
+            <button type="button" class="lr-btn small" data-act="cache-reject" data-id="${esc(i.id)}">Not this one</button>
+          </div>
+        </article>`
+          )
+          .join('')
+      : '<div class="lr-empty"><b>No suggestions right now.</b>When your AI answers a general question, it appears here so you can approve it.</div>';
+    const liveHtml = live.length
+      ? live
+          .map(
+            i => `
+        <article class="lr-item">
+          <h4>${esc(i.question)}</h4>
+          <p>${esc(i.answer)}</p>
+          <div class="lr-meta">
+            <span class="lr-pill on">${i.status === 'active' ? 'Active' : 'Starting'}</span>
+            <span class="lr-pill">Reused ${fmtNum(i.hit_count)} ${Number(i.hit_count) === 1 ? 'time' : 'times'}</span>
+            <span class="lr-pill on">0 tokens</span>
+          </div>
+          <div class="lr-actions"><button type="button" class="lr-btn small danger" data-act="cache-reject" data-id="${esc(i.id)}">Stop using</button></div>
+        </article>`
+          )
+          .join('')
+      : '';
+    host.innerHTML = `
+      <div class="lr-card">
+        <h3>Suggested answers from your AI chats</h3>
+        <p class="lr-sub">When your AI answers a general question, you can approve that answer so the next customer who asks something similar gets it with <b>0 tokens</b>. Nothing is reused until you approve it. Prices, orders and personal questions are never suggested. Approved answers are removed automatically after 30 days or when you change your AI or knowledge.</p>
+        ${sugHtml}
+        ${live.length ? '<h3 style="margin-top:18px">Approved answers</h3>' + liveHtml : ''}
+      </div>`;
+  }
+
+  async function cacheAction(btn, kind) {
+    const id = btn.dataset.id;
+    if (!id) return;
+    let args = { p_id: id };
+    let fn = 'reject_my_fixed_qa_cache';
+    if (kind === 'approve') {
+      const card = btn.closest('[data-cache-id]');
+      const ans = (card && card.querySelector('[data-cache-answer]')?.value) || '';
+      if (ans.trim().length < 5) return ui.toast('Write the answer first.', true);
+      fn = 'approve_my_fixed_qa_cache';
+      args = { p_id: id, p_answer: ans.trim() };
+    }
+    await withBusy(btn, '…', async () => {
+      try {
+        const { error } = await db.rpc(fn, args);
+        if (error) throw error;
+        await loadCache();
+        renderFixedCache();
+        ui.toast(kind === 'approve' ? 'Approved. It will start working within a few minutes.' : 'Done.');
+      } catch (e) {
+        console.error('[GLIME Fixed Q&A] cache action:', e);
+        ui.toast(errMsg(e), true);
+      }
+    });
+  }
+
+  async function removePhrase(btn) {
+    const id = btn.dataset.id;
+    const idx = Number(btn.dataset.i);
+    const item = S.fq.items.find(i => i.id === id);
+    if (!item || !Array.isArray(item.semantic_phrases)) return;
+    const next = item.semantic_phrases.filter((_, k) => k !== idx);
+    await withBusy(btn, '…', async () => {
+      try {
+        const { error } = await db.rpc('set_my_fixed_qa_phrases', { p_id: id, p_phrases: next });
+        if (error) throw error;
+        item.semantic_phrases = next;
+        renderFixedList();
+        ui.toast('Removed. It can take a few minutes to take effect.');
+      } catch (e) {
+        console.error('[GLIME Fixed Q&A] phrase:', e);
+        ui.toast(errMsg(e), true);
+      }
+    });
+  }
+
   async function loadFixed() {
     const F = S.fq;
     F.loading = true;
@@ -722,6 +835,7 @@
       F.items = await fetchFixedItems();
       F.unavailable = false;
       await refreshUsageStats();
+      await loadCache();
     } catch (e) {
       console.error('[GLIME Fixed Q&A] load:', e);
       if (isMissingBackend(e)) {
@@ -882,6 +996,8 @@
         <div id="fqTestResult"></div>
       </div>
 
+      <div id="fqCache"></div>
+
       <div class="lr-card">
         <h3>Your Fixed Q&amp;A</h3>
         <p class="lr-sub">Only <b>On</b> items are matched against customer messages.</p>
@@ -910,6 +1026,7 @@
     renderFixedLimit();
     renderFixedChips();
     renderFixedList();
+    renderFixedCache();
     renderKw('new');
     applyLimitState();
   }
@@ -1018,6 +1135,17 @@
         ${
           kws.length
             ? `<div class="fq-kws">${kws.map(k => `<span class="fq-kw">${esc(k)}</span>`).join('')}</div>`
+            : ''
+        }
+        ${
+          Array.isArray(i.semantic_phrases) && i.semantic_phrases.length
+            ? `<div class="lr-q-label" style="margin-top:10px">Also understood (made automatically, tap × to remove a wrong one)</div>
+               <div class="fq-kws">${i.semantic_phrases
+                 .map(
+                   (p, k) =>
+                     `<span class="fq-kw">${esc(p)}<button type="button" aria-label="Remove" data-act="fq-phrase-del" data-id="${esc(i.id)}" data-i="${k}">×</button></span>`
+                 )
+                 .join('')}</div>`
             : ''
         }
         <div class="lr-q-label" style="margin-top:10px">Fixed answer</div>
@@ -1470,6 +1598,15 @@
         break;
       case 'fq-retry':
         loadFixed();
+        break;
+      case 'cache-approve':
+        cacheAction(el, 'approve');
+        break;
+      case 'cache-reject':
+        cacheAction(el, 'reject');
+        break;
+      case 'fq-phrase-del':
+        removePhrase(el);
         break;
       default:
         break;
