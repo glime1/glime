@@ -171,7 +171,7 @@
             '.notify-head h3{margin:0;font-size:.95rem}' +
             '.notify-link-btn{background:none;border:0;color:var(--cyan,#00f0ff);font-size:.75rem;font-weight:700;cursor:pointer;padding:4px 6px;border-radius:6px}' +
             '.notify-link-btn:disabled{color:var(--muted,#9ca3af);cursor:default;opacity:.6}' +
-            '.notify-link-btn:focus-visible,.notify-tab:focus-visible,.notify-item:focus-visible{outline:2px solid var(--cyan,#00f0ff);outline-offset:2px}' +
+            '.notify-link-btn:focus-visible,.notify-tab:focus-visible,.notify-item:focus-visible,.notify-open:focus-visible{outline:2px solid var(--cyan,#00f0ff);outline-offset:2px}' +
             '.notify-tabs{display:flex;gap:6px;padding:10px 16px 0}' +
             '.notify-tab{border:1px solid var(--border,rgba(255,255,255,.07));background:transparent;color:var(--muted,#9ca3af);padding:5px 12px;border-radius:999px;font-size:.74rem;font-weight:600;cursor:pointer}' +
             '.notify-tab[aria-selected="true"]{color:#061018;background:linear-gradient(135deg,var(--green,#00ff88),var(--cyan,#00f0ff));border-color:transparent}' +
@@ -189,6 +189,7 @@
             '.notify-body{font-size:.78rem;color:var(--muted,#9ca3af);line-height:1.45;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}' +
             '.notify-item.open .notify-body{display:block;-webkit-line-clamp:unset;overflow:visible;white-space:pre-wrap}' +
             '.notify-more{font-size:.7rem;font-weight:700;color:var(--cyan,#00f0ff);margin-top:2px}' +
+            '.notify-open{display:inline-flex;align-items:center;margin:0 10px 10px 57px;padding:8px 14px;border-radius:10px;border:0;background:linear-gradient(135deg,var(--green,#00ff88),var(--cyan,#00f0ff));color:#061018;font:inherit;font-size:.76rem;font-weight:800;cursor:pointer}' +
             '.notify-dot{width:8px;height:8px;border-radius:50%;background:var(--green,#00ff88);flex-shrink:0;margin-top:6px}' +
             '.notify-state{padding:26px 20px;text-align:center;color:var(--muted,#9ca3af);font-size:.8rem;line-height:1.6}' +
             '.notify-foot{display:flex;justify-content:center;padding:6px 8px 10px;border-top:1px solid var(--border,rgba(255,255,255,.07))}' +
@@ -592,14 +593,9 @@
         }
     }
 
-    /* A notification with a page to open goes there. One without a page
-       (for example a message from the GLIME team) expands to show the full
-       text instead of doing nothing. */
+    /* Tapping a notification always opens it to show the full message.
+       If it also has a page to open, an "Open page" button appears inside. */
     function onItemActivate(item) {
-        if (safeLink(item)) {
-            onItemClick(item);
-            return;
-        }
         state.expanded[item.id] = !state.expanded[item.id];
         if (!item.read_at) { markRead(item); } else { render(); }
     }
@@ -609,12 +605,12 @@
     function buildItem(item) {
         var info = typeInfo(item.type);
         var hasLink = !!safeLink(item);
-        var isOpen = !hasLink && !!state.expanded[item.id];
+        var isOpen = !!state.expanded[item.id];
         var li = el('li');
         var btn = el('button', 'notify-item' + (item.read_at ? '' : ' unread') + (isOpen ? ' open' : ''));
         btn.type = 'button';
         btn.setAttribute('data-type', item.type);
-        if (!hasLink) { btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false'); }
+        btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
 
         var ico = el('span', 'notify-ico', info.icon);
         ico.setAttribute('aria-hidden', 'true');
@@ -632,7 +628,7 @@
         if (!item.read_at) { main.appendChild(el('span', 'notify-sr', 'Unread. ')); }
         main.appendChild(el('span', 'notify-title', item.title));
         if (item.body) { main.appendChild(el('span', 'notify-body', item.body)); }
-        if (!hasLink && item.body && item.body.length > 80) {
+        if (item.body && item.body.length > 60) {
             main.appendChild(el('span', 'notify-more', isOpen ? 'Show less' : 'Read full message'));
         }
 
@@ -647,6 +643,14 @@
 
         btn.addEventListener('click', function () { onItemActivate(item); });
         li.appendChild(btn);
+
+        if (isOpen && hasLink) {
+            var open = el('button', 'notify-open', 'Open page →');
+            open.type = 'button';
+            open.addEventListener('click', function () { onItemClick(item); });
+            li.appendChild(open);
+        }
+
         return li;
     }
 
