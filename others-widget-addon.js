@@ -7,13 +7,18 @@
 
    The client turns on a small chat bubble for their own website.
    The bubble answers visitors from the client's own GLIME data
-   (AI brain, knowledge, offers, business profile) and shows the
-   client's WhatsApp button when the visitor is ready to buy.
+   (AI brain, knowledge, offers, business profile) and moves them
+   to the client's WhatsApp.
 
-   This file only manages the settings and shows the embed code.
+   This file manages:
+   - the settings (on/off, title, first message, colour, position,
+     WhatsApp button name, allowed websites) and the embed code
+   - the website conversations: what visitors ask, who came to
+     WhatsApp (their number, tap to open WhatsApp), view and delete
+
    The chat bubble itself is glime-widget.js (the script the client
    pastes into their website). Backend: Edge Function
-   glime-website-widget (see WEBSITE_WIDGET_BACKEND_SPEC.md).
+   glime-website-widget.
 ========================================================= */
 (function () {
   'use strict';
@@ -64,7 +69,23 @@
       '.ww-bub{max-width:240px;background:#fff;color:#1b2430;border-radius:14px;border-bottom-right-radius:4px;padding:9px 12px;font-size:.8rem;line-height:1.45}' +
       '.ww-prev.left .ww-bub{border-bottom-right-radius:14px;border-bottom-left-radius:4px}' +
       '.ww-fab{width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none;box-shadow:0 6px 18px rgba(0,0,0,.3)}' +
-      '@media(max-width:760px){.ww-grid{grid-template-columns:1fr}}';
+
+      /* conversations */
+      '.ww-filters .btn.on{background:rgba(82,232,255,.12);border-color:rgba(82,232,255,.4);color:var(--cy)}' +
+      'html[data-theme="light"] .ww-filters .btn.on{color:#0e7490;background:rgba(14,116,144,.09);border-color:rgba(14,116,144,.45)}' +
+      '.ww-list{display:flex;flex-direction:column;gap:12px;margin-top:14px}' +
+      '.ww-conv{background:var(--surf2);border:1px solid var(--bd);border-radius:14px;padding:14px}' +
+      '.ww-conv-q{font-size:.88rem;font-weight:700;overflow-wrap:anywhere}' +
+      '.ww-conv-meta{color:var(--mu);font-size:.72rem;margin-top:4px}' +
+      '.ww-tag{color:#0e9f6e}' +
+      '.ww-conv-wa{margin-top:10px}' +
+      '.ww-wa{display:inline-flex;align-items:center;gap:8px;background:#25d366;color:#04230f;font-weight:800;font-size:.82rem;text-decoration:none;padding:9px 13px;border-radius:10px}' +
+      '.ww-conv-body{margin-top:12px;padding-top:12px;border-top:1px solid var(--bd);display:flex;flex-direction:column;gap:8px}' +
+      '.ww-b{max-width:88%;padding:9px 12px;border-radius:12px;font-size:.82rem;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}' +
+      '.ww-b.u{align-self:flex-end;background:rgba(82,232,255,.14);color:var(--tx)}' +
+      '.ww-b.a{align-self:flex-start;background:var(--surf);border:1px solid var(--bd);color:var(--tx)}' +
+      '.ww-b small{display:block;color:var(--mu);font-size:.66rem;margin-top:3px}' +
+      '@media(max-width:760px){.ww-grid{grid-template-columns:1fr}.ww-b{max-width:94%}}';
     document.head.appendChild(s);
   }
 
@@ -73,6 +94,11 @@
     if (h.length !== 6) return '#ffffff';
     var r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16);
     return (0.299 * r + 0.587 * g + 0.114 * b) > 160 ? '#0b1520' : '#ffffff';
+  }
+
+  function fmt(t) {
+    try { return new Date(t).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); }
+    catch (e) { return ''; }
   }
 
   function callFn(token, body) {
@@ -101,19 +127,25 @@
       var head =
         '<div class="section-head">' +
           '<h2>Website Widget</h2>' +
-          '<p>A chat bubble for your own website. It answers visitors from your GLIME account and shows your WhatsApp button when they are ready to buy.</p>' +
+          '<p>A chat bubble for your own website. It answers visitors from your GLIME account and moves them to your WhatsApp.</p>' +
         '</div>';
 
       function unavailable(msg) {
         box.innerHTML = head + '<div class="empty">' + esc(msg) + '</div>';
       }
 
-      var sess = await ctx.api.supabase.auth.getSession();
-      var token = sess && sess.data && sess.data.session ? sess.data.session.access_token : '';
-      if (!token) { location.href = 'login.html'; return; }
+      async function getToken() {
+        var s = await ctx.api.supabase.auth.getSession();
+        return s && s.data && s.data.session ? s.data.session.access_token : '';
+      }
+      async function api(body) {
+        var tk = await getToken();
+        if (!tk) { location.href = 'login.html'; return { j: { ok: false } }; }
+        return callFn(tk, body);
+      }
 
       var first;
-      try { first = await callFn(token, { action: 'owner_get' }); }
+      try { first = await api({ action: 'owner_get' }); }
       catch (e) { unavailable('Website Widget could not be reached right now. Please try again in a little while.'); return; }
       if (!first.j || !first.j.ok) {
         unavailable('Website Widget is not available yet. It is being set up and will appear here soon.');
@@ -141,7 +173,7 @@
               : '<div class="ww-note warn">No WhatsApp number found. Connect WhatsApp in Settings so the WhatsApp button can appear when a visitor wants to buy.</div>') +
             '<div class="ww-grid">' +
               '<div class="ww-field"><label for="wwTitle">Chat title</label><input type="text" id="wwTitle" maxlength="60" value="' + esc(s.title) + '"></div>' +
-              '<div class="ww-field"><label for="wwLabel">WhatsApp button text</label><input type="text" id="wwLabel" maxlength="30" value="' + esc(s.whatsapp_label) + '"></div>' +
+              '<div class="ww-field"><label for="wwLabel">WhatsApp button name</label><input type="text" id="wwLabel" maxlength="30" value="' + esc(s.whatsapp_label) + '"><span class="ww-hint">Write any name you like, for example: Order on WhatsApp, Book now, Talk to us.</span></div>' +
               '<div class="ww-field full"><label for="wwGreet">First message visitors see</label><textarea id="wwGreet" maxlength="300">' + esc(s.greeting) + '</textarea></div>' +
               '<div class="ww-field"><label for="wwColor">Colour</label><input type="color" id="wwColor" value="' + esc(s.color) + '"></div>' +
               '<div class="ww-field"><label for="wwPos">Position</label><select id="wwPos">' +
@@ -164,13 +196,27 @@
 
           '<div class="card">' +
             '<div class="ww-top"><div><h3>Your embed code</h3><p>Paste this just before the closing body tag of your website. It works on any website builder that allows custom code.</p></div></div>' +
-            '<div class="ww-row" style="margin-top:12px"></div>' +
-            '<textarea class="ww-code" id="wwCode" readonly spellcheck="false">' + esc(snippet(s.public_key)) + '</textarea>' +
+            '<textarea class="ww-code" id="wwCode" readonly spellcheck="false" style="margin-top:12px">' + esc(snippet(s.public_key)) + '</textarea>' +
             '<div class="ww-row"><button type="button" class="btn" id="wwCopy">Copy code</button></div>' +
             (s.enabled ? '' : '<div class="ww-note warn">The bubble stays hidden on your website until you turn it on and save.</div>') +
+          '</div>' +
+
+          '<div class="card" id="wwChats">' +
+            '<div class="ww-top"><div><h3>Website conversations</h3><p>What visitors ask on your website, and who moved to your WhatsApp. Each visitor sends a unique code with the WhatsApp message, so we know they came from your website.</p></div></div>' +
+            '<div class="ww-stats" style="margin:14px 0 0">' +
+              '<div class="ww-stat"><b id="wwSChats">\u2013</b><span>Chats started</span></div>' +
+              '<div class="ww-stat"><b id="wwSWa">\u2013</b><span>Came to WhatsApp</span></div>' +
+            '</div>' +
+            '<div class="ww-row ww-filters">' +
+              '<button type="button" class="btn on" data-f="all">All chats</button>' +
+              '<button type="button" class="btn" data-f="wa">Came to WhatsApp</button>' +
+              '<button type="button" class="btn" id="wwRefresh">Refresh</button>' +
+            '</div>' +
+            '<div class="ww-list" id="wwList"><div class="ww-hint">Loading\u2026</div></div>' +
           '</div>';
 
         bind();
+        loadChats();
       }
 
       function bind() {
@@ -208,9 +254,7 @@
           var btn = $('wwSave');
           btn.disabled = true; btn.textContent = 'Saving\u2026';
           try {
-            var fresh = await ctx.api.supabase.auth.getSession();
-            var tk = fresh && fresh.data && fresh.data.session ? fresh.data.session.access_token : token;
-            var res = await callFn(tk, {
+            var res = await api({
               action: 'owner_save',
               settings: {
                 enabled: $('wwEnabled').checked,
@@ -218,7 +262,7 @@
                 greeting: $('wwGreet').value,
                 color: $('wwColor').value,
                 position: $('wwPos').value,
-                whatsapp_label: $('wwLabel').value,
+                whatsapp_label: $('wwLabel').value.trim() || 'Order on WhatsApp',
                 allowed_domains: $('wwDomains').value.split(/[\s,;]+/).filter(Boolean)
               }
             });
@@ -236,6 +280,112 @@
           }
         };
       }
+
+      /* ---------- website conversations ---------- */
+      var chats = [];
+      var filter = 'all';
+
+      function rowHtml(c) {
+        var digits = String(c.phone || '').replace(/\D/g, '');
+        var n = Number(c.count) || 0;
+        return '<div class="ww-conv" data-id="' + esc(c.id) + '">' +
+          '<div class="ww-conv-q">' + esc(c.first_question || '(no message)') + '</div>' +
+          '<div class="ww-conv-meta">' + esc(fmt(c.last_at)) + ' \u00b7 ' + n + (n === 1 ? ' message' : ' messages') +
+            (digits ? ' \u00b7 <b class="ww-tag">Came to WhatsApp</b>' : '') + '</div>' +
+          (digits
+            ? '<div class="ww-conv-wa"><a class="ww-wa" href="https://wa.me/' + digits + '" target="_blank" rel="noopener noreferrer">Open WhatsApp: +' + esc(digits) + '</a></div>'
+            : '') +
+          '<div class="ww-row">' +
+            '<button type="button" class="btn" data-act="view">View chat</button>' +
+            '<button type="button" class="btn danger" data-act="del">Delete</button>' +
+          '</div>' +
+          '<div class="ww-conv-body" hidden></div>' +
+        '</div>';
+      }
+
+      function renderList() {
+        var list = box.querySelector('#wwList');
+        if (!list) return;
+        var rows = chats.filter(function (c) { return filter === 'all' || c.phone; });
+        if (!rows.length) {
+          list.innerHTML = '<div class="ww-hint">' + (filter === 'wa' ? 'Nobody has come from your website to WhatsApp yet.' : 'No website chats yet. They will appear here once visitors start chatting.') + '</div>';
+          return;
+        }
+        list.innerHTML = rows.map(rowHtml).join('');
+      }
+
+      async function loadChats() {
+        var list = box.querySelector('#wwList');
+        if (!list) return;
+        try {
+          var res = await api({ action: 'owner_chats' });
+          if (!res.j || !res.j.ok) { list.innerHTML = '<div class="ww-hint">Could not load the conversations. Please try again.</div>'; return; }
+          chats = res.j.chats || [];
+          var a = box.querySelector('#wwSChats'), b = box.querySelector('#wwSWa');
+          if (a) a.textContent = (res.j.stats && res.j.stats.chats) || 0;
+          if (b) b.textContent = (res.j.stats && res.j.stats.reached_whatsapp) || 0;
+          renderList();
+        } catch (e) {
+          list.innerHTML = '<div class="ww-hint">Could not load the conversations. Please try again.</div>';
+        }
+      }
+
+      box.addEventListener('click', async function (e) {
+        var t = e.target;
+        if (!t || !t.closest) return;
+
+        var f = t.closest('[data-f]');
+        if (f && box.contains(f)) {
+          filter = f.getAttribute('data-f');
+          box.querySelectorAll('.ww-filters [data-f]').forEach(function (x) { x.classList.toggle('on', x === f); });
+          renderList();
+          return;
+        }
+        if (t.closest('#wwRefresh')) { loadChats(); return; }
+
+        var actBtn = t.closest('[data-act]');
+        if (!actBtn) return;
+        var conv = actBtn.closest('.ww-conv');
+        if (!conv) return;
+        var id = conv.getAttribute('data-id');
+        var bodyEl = conv.querySelector('.ww-conv-body');
+
+        if (actBtn.getAttribute('data-act') === 'view') {
+          if (!bodyEl.hidden) { bodyEl.hidden = true; actBtn.textContent = 'View chat'; return; }
+          actBtn.disabled = true;
+          try {
+            var res = await api({ action: 'owner_chat', visitor_id: id });
+            var msgs = (res.j && res.j.messages) || [];
+            bodyEl.innerHTML = msgs.length
+              ? msgs.map(function (m) {
+                  return '<div class="ww-b u">' + esc(m.user_message || '') + '<small>' + esc(fmt(m.created_at)) + '</small></div>' +
+                         '<div class="ww-b a">' + esc(m.reply || '') + '</div>';
+                }).join('')
+              : '<div class="ww-hint">No messages found.</div>';
+            bodyEl.hidden = false;
+            actBtn.textContent = 'Hide chat';
+          } catch (err) {
+            ctx.ui.toast('Could not open the chat. Please try again.', true);
+          }
+          actBtn.disabled = false;
+          return;
+        }
+
+        if (actBtn.getAttribute('data-act') === 'del') {
+          var ok = await ctx.ui.confirm('Delete this website conversation? The chat messages will be removed for good.');
+          if (!ok) return;
+          actBtn.disabled = true;
+          try {
+            var del = await api({ action: 'owner_delete_chat', visitor_id: id });
+            if (!del.j || !del.j.ok) { ctx.ui.toast('Could not delete. Please try again.', true); actBtn.disabled = false; return; }
+            ctx.ui.toast('Conversation deleted');
+            loadChats();
+          } catch (err) {
+            ctx.ui.toast('Could not delete. Please try again.', true);
+            actBtn.disabled = false;
+          }
+        }
+      });
 
       draw();
     }
