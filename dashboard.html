@@ -976,6 +976,7 @@ supabaseClient.auth.onAuthStateChange(function(event, session) {
 initializeDashboard();
 </script>
 <script src="./support-verify-addon.js"></script>
+<script src="dashboard-support-btn.js"></script>
 <script>
 (function(){var n=0,t=setInterval(function(){var b=document.querySelector('.gas-topbar');if(++n>50)clearInterval(t);if(!b||document.getElementById('topSupportBtn'))return;clearInterval(t);var a=document.createElement('a');a.id='topSupportBtn';a.href='#';a.textContent='💬 Support';a.style.cssText='margin-left:auto;padding:8px 12px;border-radius:10px;background:#25d366;color:#04110a;font-weight:700;font-size:.8rem;text-decoration:none;white-space:nowrap';a.onclick=function(e){e.preventDefault();window.open(ctx.supportHref&&ctx.supportHref!=='#'?ctx.supportHref:'https://wa.me/918504926242','_blank','noopener')};var title=b.querySelector('.gas-title');b.insertBefore(a,title?title.nextSibling:null)},100)})();
 </script>
