@@ -7,10 +7,11 @@
    Needs the edge function `whatsapp-flow-manage` (verify_jwt = true). Until it is deployed (HTTP 404) the form can be
    designed here but Save / Publish / Turn on are disabled and a notice is shown.
    Actions (POST body {action, ...}, answers are JSON {ok, ...} or {ok:false, message}):
-     flow.status       -> {ok, flow:{title, intro, button_label, fields[], status, enabled, updated_at}|null, responses}
+     flow.status       -> {ok, flow:{title, intro, button_label, fields[], status, enabled, live, updated_at}|null, responses}
      flow.save         -> body {title, intro, button_label, fields[]}  -> {ok, flow:{status}}
      flow.publish      -> {ok}
      flow.set_enabled  -> body {enabled}  -> {ok}
+     flow.preview      -> body {title, intro, button_label, fields[]}  -> {ok, preview_url}  (Meta's real WhatsApp preview)
    field = {key, label (max 20), type: text|phone|number|state|pincode|email|longtext|choice, required, options[] (choice only)} */
 (function () {
   'use strict';
@@ -125,10 +126,36 @@
       '<div style="background:var(--gr);color:#031014;text-align:center;border-radius:99px;padding:9px;font-weight:800;font-size:.78rem;margin-top:6px">' + esc(clean(m.button, 30) || 'Submit') + '</div></div>';
   }
 
+  /* Real WhatsApp preview from Meta, shown in a popup with a phone-sized frame. */
+  function showLivePreview(url) {
+    let src = url;
+    try { const u = new URL(url); u.searchParams.set('interactive', 'true'); src = u.toString(); } catch (e) { /* keep as is */ }
+    const old = document.getElementById('flLiveModal');
+    if (old) old.remove();
+    const wrap = document.createElement('div');
+    wrap.id = 'flLiveModal';
+    wrap.setAttribute('role', 'dialog');
+    wrap.setAttribute('aria-modal', 'true');
+    wrap.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:12px';
+    wrap.innerHTML =
+      '<div style="background:var(--surf,#111c28);border:1px solid var(--bd,#25374a);border-radius:18px;width:100%;max-width:460px;max-height:96vh;display:flex;flex-direction:column;overflow:hidden">' +
+      '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px"><b style="font-size:.92rem">How it looks on WhatsApp</b>' +
+      '<button type="button" class="btn" id="flLiveClose">Close</button></div>' +
+      '<iframe id="flLiveFrame" title="WhatsApp form preview" style="border:0;width:100%;height:min(74vh,720px);background:#fff"></iframe>' +
+      '<p class="note" style="margin:0;padding:10px 14px">This is a test view. Nothing is sent to anyone. <a href="' + esc(src) + '" target="_blank" rel="noopener" style="color:var(--gr)">Open in a new tab</a></p></div>';
+    document.body.appendChild(wrap);
+    document.getElementById('flLiveFrame').src = src;
+    const close = () => { wrap.remove(); document.removeEventListener('keydown', onKey); };
+    const onKey = e => { if (e.key === 'Escape') close(); };
+    document.addEventListener('keydown', onKey);
+    document.getElementById('flLiveClose').onclick = close;
+    wrap.addEventListener('click', e => { if (e.target === wrap) close(); });
+  }
+
   async function render(ctx) {
     const container = ctx.container;
     let m = buildModel(null);
-    let meta = { status: 'none', enabled: false, updated_at: null, responses: 0 };
+    let meta = { status: 'none', enabled: false, live: false, updated_at: null, responses: 0 };
     let offline = false, loadFailed = false, busy = false;
 
     const st = await call('flow.status');
@@ -137,7 +164,7 @@
       const fl = st.data.flow;
       if (fl) {
         m = buildModel(fl);
-        meta = { status: fl.status || 'draft', enabled: !!fl.enabled, updated_at: fl.updated_at || null, responses: st.data.responses || 0 };
+        meta = { status: fl.status || 'draft', enabled: !!fl.enabled, live: !!fl.live, updated_at: fl.updated_at || null, responses: st.data.responses || 0 };
       }
     } else { loadFailed = true; toast(st.message || 'Could not load your form.', true); }
 
@@ -155,6 +182,8 @@
       if (!r.ok) { toast(r.message || 'Could not save the form.', true); return false; }
       const fl = r.data && r.data.flow;
       meta.status = (fl && fl.status) || (meta.status === 'none' ? 'draft' : meta.status);
+      if (fl && typeof fl.live === 'boolean') meta.live = fl.live;
+      if (fl && typeof fl.enabled === 'boolean') meta.enabled = fl.enabled;
       return true;
     }
 
@@ -183,13 +212,14 @@
       ).join('');
 
       const published = meta.status === 'published';
+      const canEnable = (published || meta.live) && !blocked();
       container.innerHTML =
         '<div class="section-head"><h2>Flows</h2><p>Instead of the AI asking for name, mobile and address one message at a time, the customer fills one native WhatsApp form. Fewer messages, less AI usage and cleaner details.</p></div>' +
         (warn.length ? '<div class="empty" style="margin-bottom:14px;color:#ffd58a">' + warn.map(w => '• ' + esc(w)).join('<br>') + '</div>' : '') +
         '<section class="channel-card">' +
         '<div class="channel-head"><div class="channel-name">Order details form</div><span class="badge ' + (published ? 'on' : '') + '">' + esc(STATUS_NAME[meta.status] || meta.status) + '</span></div>' +
-        '<div class="row" style="border-top:0"><div class="row-info"><b>Let the AI send this form</b><small>When a customer wants to order, the AI sends this form instead of asking questions one by one. You can turn it on after publishing.</small></div>' +
-        '<label class="sw"><input type="checkbox" id="flEnabled"' + (meta.enabled ? ' checked' : '') + (published && !blocked() ? '' : ' disabled') + '><span></span></label></div>' +
+        '<div class="row" style="border-top:0"><div class="row-info"><b>Let the AI send this form</b><small>When a customer wants to order, the AI sends this form instead of asking questions one by one. You can turn it on after publishing.' + (meta.live && !published ? ' You have unpublished changes: customers still get the last published version until you publish again.' : '') + '</small></div>' +
+        '<label class="sw"><input type="checkbox" id="flEnabled"' + (meta.enabled ? ' checked' : '') + (canEnable ? '' : ' disabled') + '><span></span></label></div>' +
         '</section>' +
         '<section class="channel-card">' +
         '<div class="row" style="border-top:0"><div class="row-info"><b>Form title</b><small>Shown at the top of the form. Up to 30 characters.</small></div><input id="flTitle" maxlength="30" value="' + esc(m.title) + '" style="' + INP + ';min-width:200px"></div>' +
@@ -201,9 +231,10 @@
         '<div class="actions"><button type="button" class="btn" id="flAdd">＋ Add your own question</button></div>' +
         '<p class="note">Name, mobile, address and pin code answers are saved to the customer profile, order and lead. Labels can be up to 20 characters.</p>' +
         '</section>' +
-        '<div class="section-head" style="margin-top:20px"><h2>Preview</h2></div>' +
+        '<div class="section-head" style="margin-top:20px"><h2>Preview</h2><p>A quick sketch of your form. Tap the button below to see the real thing as it opens on WhatsApp.</p></div>' +
         '<div id="flPrev">' + previewHtml(m) + '</div>' +
         '<div class="actions">' +
+        '<button type="button" class="btn" id="flLive"' + (blocked() ? ' disabled' : '') + '>See it on WhatsApp</button>' +
         '<button type="button" class="btn" id="flSave"' + (blocked() ? ' disabled' : '') + '>Save draft</button>' +
         '<button type="button" class="btn primary" id="flPublish"' + (blocked() ? ' disabled' : '') + '>Publish to WhatsApp</button></div>' +
         '<p class="note">After publishing, changing the questions creates a new version of the form.' + (meta.updated_at ? ' Last updated ' + esc(new Date(meta.updated_at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })) + '.' : '') + (meta.responses ? ' ' + esc(String(meta.responses)) + ' forms filled so far.' : '') + '</p>';
@@ -236,6 +267,19 @@
         draw();
       };
 
+      $('flLive').onclick = async e => {
+        if (busy) return;
+        const fields = collect(m), err = check(m, fields);
+        if (err) { toast(err, true); return; }
+        busy = true;
+        const b = e.currentTarget; b.disabled = true; b.textContent = 'Loading preview...';
+        const r = await call('flow.preview', { title: clean(m.title, 30), intro: clean(m.intro, 200), button_label: clean(m.button, 30), fields: fields });
+        busy = false;
+        b.disabled = blocked(); b.textContent = 'See it on WhatsApp';
+        if (!r.ok || !r.data || !r.data.preview_url) { toast(r.message || 'Could not load the preview.', true); return; }
+        showLivePreview(r.data.preview_url);
+      };
+
       $('flSave').onclick = async e => {
         if (busy) return; busy = true; const b = e.currentTarget; b.disabled = true;
         const ok = await save();
@@ -256,6 +300,7 @@
         busy = false;
         if (!r.ok) { toast(r.message || 'Could not publish the form.', true); draw(); return; }
         meta.status = 'published';
+        meta.live = true;
         toast('Form published.');
         draw();
       };
