@@ -44,6 +44,15 @@
 
   const clean = (v, n) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, n);
 
+  /* Meta sometimes refuses to publish for reasons about the WhatsApp account, not the form. Say so in plain words. */
+  function friendlyPublishError(msg) {
+    const m = String(msg || '');
+    if (/integrity/i.test(m)) {
+      return 'Meta has not allowed publishing for this WhatsApp account yet (an account check on Meta\'s side, not a problem with your form). Please check in Meta Business Manager: business verification is complete, there is no warning or restriction on the WhatsApp account, the display name is approved and billing is fine. Then try again. Meta said: ' + m;
+    }
+    return m || 'Could not publish the form.';
+  }
+
   function parseOpts(s) {
     const seen = {};
     return String(s || '').split(',').map(x => clean(x, 30)).filter(x => {
@@ -126,10 +135,17 @@
       '<div style="background:var(--gr);color:#031014;text-align:center;border-radius:99px;padding:9px;font-weight:800;font-size:.78rem;margin-top:6px">' + esc(clean(m.button, 30) || 'Submit') + '</div></div>';
   }
 
-  /* Real WhatsApp preview from Meta, shown in a popup with a phone-sized frame. */
+  /* Real WhatsApp preview from Meta, shown in a popup with a phone-sized frame.
+     Meta's preview page needs flow_action + flow_action_payload whenever interactive=true is used. */
   function showLivePreview(url) {
     let src = url;
-    try { const u = new URL(url); u.searchParams.set('interactive', 'true'); src = u.toString(); } catch (e) { /* keep as is */ }
+    try {
+      const u = new URL(url);
+      u.searchParams.set('interactive', 'true');
+      u.searchParams.set('flow_action', 'navigate');
+      u.searchParams.set('flow_action_payload', JSON.stringify({ screen: 'DETAILS' }));
+      src = u.toString();
+    } catch (e) { src = url; }
     const old = document.getElementById('flLiveModal');
     if (old) old.remove();
     const wrap = document.createElement('div');
@@ -301,7 +317,7 @@
         if (!ok) { busy = false; draw(); return; }
         const r = await call('flow.publish');
         busy = false;
-        if (!r.ok) { toast(r.message || 'Could not publish the form.', true); draw(); return; }
+        if (!r.ok) { toast(friendlyPublishError(r.message), true); draw(); return; }
         meta.status = 'published';
         meta.live = true;
         toast('Form published. Now you can turn on "Let the AI send this form".');
