@@ -213,12 +213,15 @@
 
       const published = meta.status === 'published';
       const canEnable = (published || meta.live) && !blocked();
+      const enableHint = canEnable
+        ? (meta.live && !published ? ' You have unpublished changes: customers still get the last published version until you publish again.' : '')
+        : ' This switch is off until you publish: scroll down and tap "Publish to WhatsApp" first, then come back and turn it on.';
       container.innerHTML =
         '<div class="section-head"><h2>Flows</h2><p>Instead of the AI asking for name, mobile and address one message at a time, the customer fills one native WhatsApp form. Fewer messages, less AI usage and cleaner details.</p></div>' +
         (warn.length ? '<div class="empty" style="margin-bottom:14px;color:#ffd58a">' + warn.map(w => '• ' + esc(w)).join('<br>') + '</div>' : '') +
         '<section class="channel-card">' +
         '<div class="channel-head"><div class="channel-name">Order details form</div><span class="badge ' + (published ? 'on' : '') + '">' + esc(STATUS_NAME[meta.status] || meta.status) + '</span></div>' +
-        '<div class="row" style="border-top:0"><div class="row-info"><b>Let the AI send this form</b><small>When a customer wants to order, the AI sends this form instead of asking questions one by one. You can turn it on after publishing.' + (meta.live && !published ? ' You have unpublished changes: customers still get the last published version until you publish again.' : '') + '</small></div>' +
+        '<div class="row" style="border-top:0"><div class="row-info"><b>Let the AI send this form</b><small>When a customer says they want to order, the AI sends this form instead of asking questions one by one.' + esc(enableHint) + '</small></div>' +
         '<label class="sw"><input type="checkbox" id="flEnabled"' + (meta.enabled ? ' checked' : '') + (canEnable ? '' : ' disabled') + '><span></span></label></div>' +
         '</section>' +
         '<section class="channel-card">' +
@@ -301,7 +304,7 @@
         if (!r.ok) { toast(r.message || 'Could not publish the form.', true); draw(); return; }
         meta.status = 'published';
         meta.live = true;
-        toast('Form published.');
+        toast('Form published. Now you can turn on "Let the AI send this form".');
         draw();
       };
       $('flEnabled').onchange = async e => {
