@@ -18,7 +18,11 @@
       accepted too (the old check only allowed www / web).
    4. If Meta returns to this page with ?code=..., the pending signup
       is completed from that code.
-   Backend, token handling and the rest of the page are not changed.
+   5. The connect dialog explains Coexistence and has an optional form
+      that pre-fills Meta's business screen (extras.setup.business).
+   6. Warnings (payment, verification, display name, billing currency)
+      are shown on the page, read from the database function
+      get_my_whatsapp_health (saved at connect and by the daily check).
    ========================================================= */
 (function () {
   'use strict';
@@ -76,6 +80,130 @@
       return Promise.reject(new Error('GLIME is still loading. Please try again in a moment.'));
     }
     return G.fn('whatsapp-connection', body);
+  }
+
+  /* ---- Coexistence note + optional business details in the dialog ---- */
+  function addStyles() {
+    var s = document.createElement('style');
+    s.textContent =
+      '#connectModal .modal-card{max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow-y:auto}' +
+      '.wa-coex{margin:12px 0;padding:10px 12px;border-left:3px solid #25d366;text-align:left;font-size:13px;line-height:1.5}' +
+      '.wa-pre{margin:12px 0;text-align:left;font-size:13px}' +
+      '.wa-pre label{display:block;margin-top:8px}' +
+      '.wa-pre input{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:10px;border-radius:8px;' +
+        'border:1px solid rgba(128,128,128,.45);background:transparent;color:inherit;font:inherit;font-size:16px}' +
+      '#waHealth{margin:8px 12px;padding:10px 14px;border:1px solid #e0a100;border-radius:10px;font-size:13px;' +
+        'line-height:1.5;max-height:28vh;overflow-y:auto;flex:none}' +
+      '#waHealth ul{margin:6px 0 0;padding-left:18px}' +
+      '#waHealth a{color:inherit;text-decoration:underline}';
+    document.head.appendChild(s);
+  }
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text) n.textContent = text;
+    return n;
+  }
+  function field(parent, id, label, type, placeholder) {
+    var l = el('label', '', label);
+    var i = el('input');
+    i.id = id; i.type = type; i.placeholder = placeholder; i.autocomplete = 'off';
+    l.appendChild(i);
+    parent.appendChild(l);
+  }
+  function buildDialog() {
+    var btn = $('startConnect');
+    if (!btn || $('waPre')) return;
+
+    var note = el('div', 'wa-coex');
+    note.appendChild(el('b', '', 'Use WhatsApp in both places. '));
+    note.appendChild(document.createTextNode(
+      'With Coexistence, keep using your existing WhatsApp Business app number on your phone while GLIME helps you reply to customers from the same number.'));
+
+    var box = el('div', 'wa-pre');
+    box.id = 'waPre';
+    box.appendChild(el('div', '', 'Optional: fill all three and Meta’s business screen is filled in for you (India).'));
+    field(box, 'waBizName', 'Business name', 'text', 'As on your business documents');
+    field(box, 'waBizEmail', 'Business email', 'email', 'name@example.com');
+    field(box, 'waBizWeb', 'Website or business page link', 'url', 'https://');
+
+    btn.parentNode.insertBefore(note, btn);
+    btn.parentNode.insertBefore(box, btn);
+  }
+  function fillFromAccount() {
+    var G = window.GWA;
+    if (!G || !G.sb || !G.st || !G.st.clientId) return;
+    G.sb.from('client_data').select('business_name,email')
+      .eq('client_id', G.st.clientId).maybeSingle()
+      .then(function (r) {
+        var d = r && r.data;
+        if (!d) return;
+        if ($('waBizName') && !$('waBizName').value) $('waBizName').value = d.business_name || '';
+        if ($('waBizEmail') && !$('waBizEmail').value) $('waBizEmail').value = d.email || '';
+      }, noop);
+  }
+  /* Read synchronously so FB.login() still runs inside the tap.
+     Incomplete details never block connecting: Meta just shows an empty screen. */
+  function setupData() {
+    var val = function (id) { var i = $(id); return i ? i.value.trim() : ''; };
+    var name = val('waBizName').slice(0, 100);
+    var email = val('waBizEmail');
+    var web = val('waBizWeb');
+    if (web && !/^https?:\/\//i.test(web)) web = 'https://' + web;
+    if (!name || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !/^https?:\/\/[^\s\/]+\.[^\s]+$/i.test(web)) return {};
+    return { business: { name: name, email: email, website: web, address: { country: 'IN' } } };
+  }
+
+  /* ---- account warnings ---- */
+  var ISSUE_TEXT = {
+    141006: 'Payment method problem: add or replace it in WhatsApp Manager.',
+    141010: 'Business verification is not complete: finish it in Meta business settings.'
+  };
+  function link(text, href) {
+    var a = el('a', '', text);
+    a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer';
+    return a;
+  }
+  function showHealth(d) {
+    var old = $('waHealth');
+    if (old) old.remove();
+    if (!d || !d.connected) return;
+
+    var lines = [];
+    (d.issues || []).forEach(function (i) {
+      var t = ISSUE_TEXT[i.code] || i.text;
+      if (t && lines.indexOf(t) < 0) lines.push(t);
+    });
+    if (d.can_send_message === 'BLOCKED' && !lines.length) lines.push('Meta is blocking messages from this number.');
+    if (Date.now() < Date.parse('2027-01-01T00:00:00+05:30')) {
+      lines.push('If your business is billed in India, check that your WhatsApp billing currency is INR before 31 December 2026, or messages may stop.');
+    }
+    if (!lines.length) return;
+
+    var box = el('div');
+    box.id = 'waHealth';
+    box.setAttribute('role', 'alert');
+    box.appendChild(el('b', '', d.can_send_message === 'BLOCKED' ? 'WhatsApp is connected, but sending is blocked' : 'Your WhatsApp account needs attention'));
+    var ul = el('ul');
+    lines.forEach(function (t) { ul.appendChild(el('li', '', t)); });
+    box.appendChild(ul);
+    box.appendChild(link('Open WhatsApp Manager', 'https://business.facebook.com/latest/whatsapp_manager/'));
+    box.appendChild(document.createTextNode('  |  '));
+    box.appendChild(link('Business settings', 'https://business.facebook.com/settings'));
+
+    var ws = $('workspace');
+    if (ws && ws.parentNode) ws.parentNode.insertBefore(box, ws);
+  }
+  var healthAsked = false;
+  function checkHealth() {
+    if (healthAsked) return;
+    healthAsked = true;
+    var G = window.GWA;
+    if (!G || !G.sb) return;
+    G.sb.rpc('get_my_whatsapp_health').then(function (r) {
+      if (r.error) { log('health check failed: ' + errText(r.error)); return; }
+      showHealth(r.data);
+    }, function (e) { log('health check failed: ' + errText(e)); });
   }
 
   /* ---- Meta SDK (loaded early, initialised once) ---- */
@@ -141,9 +269,11 @@
       phone_number_id: info.phone_number_id,
       coexistence: info.coexistence
     }).then(function () {
-      say('WhatsApp connected successfully.');
+      say(info.coexistence
+        ? 'WhatsApp connected. You can keep using the WhatsApp Business app on your phone too.'
+        : 'WhatsApp connected successfully.');
       try { localStorage.removeItem(LS_KEY); } catch (e) {}
-      setTimeout(function () { location.reload(); }, 800);
+      setTimeout(function () { location.reload(); }, info.coexistence ? 3000 : 800);
     }, function (e) {
       completing = false;
       prep = null;
@@ -178,8 +308,8 @@
       config_id: st.config_id,
       response_type: 'code',
       override_default_response_type: true,
-      /* Coexistence — unchanged */
-      extras: { setup: {}, featureType: 'whatsapp_business_app_onboarding', sessionInfoVersion: '3' }
+      /* Coexistence — unchanged; setup now carries the optional business details */
+      extras: { setup: setupData(), featureType: 'whatsapp_business_app_onboarding', sessionInfoVersion: '3' }
     });
   }
 
@@ -213,6 +343,7 @@
   document.addEventListener('click', function (e) {
     var t = e.target && e.target.closest ? e.target.closest('#connectBtn') : null;
     if (!t) return;
+    fillFromAccount();
     loadSdk().catch(noop);
     prepare(false).catch(function (err) { log('prepare failed: ' + errText(err)); });
   });
@@ -280,6 +411,10 @@
     complete(code, a.state);
   }
 
+  addStyles();
+  buildDialog();
+  document.addEventListener('gwa:ready', checkHealth);
+  if (window.GWA && window.GWA.st && window.GWA.st.booted) checkHealth();
   loadSdk().catch(noop);
   recoverFromUrl();
 })();
