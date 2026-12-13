@@ -165,3 +165,12 @@
   s.src = "admin-risk-addon.js?v=20261210";
   document.head.appendChild(s);
 })();
+
+/* WhatsApp Connections admin tab lives in admin-whatsapp-addon.js.
+   admin.html is left untouched, so that file is loaded from here. */
+(() => {
+  if (document.querySelector('script[src^="admin-whatsapp-addon.js"]')) return;
+  const s = document.createElement("script");
+  s.src = "admin-whatsapp-addon.js?v=20261213";
+  document.head.appendChild(s);
+})();
