@@ -412,11 +412,26 @@ body{padding-top:82px}
 .tr-b{display:flex;align-items:center;justify-content:center;gap:12px;min-height:84px;padding:10px 18px;background:#fff;border-radius:18px;color:#1c2b33}
 .tr-h{flex:0 1 calc(50% - 7px)}
 .tr-h img{display:block;width:auto;height:auto;max-width:100%;max-height:60px}
-.tr-meta{flex:1 1 100%;max-width:440px;gap:10px}
-.tr-meta img{width:auto;height:30px}
-.tr-meta b{font-size:2.1rem;font-weight:700;letter-spacing:-.04em;line-height:1}
-.tr-meta small{font-size:1.02rem;font-weight:800;letter-spacing:-.02em;color:#25282b}
+.tr-meta{flex:1 1 100%;max-width:440px;gap:12px;padding:12px 22px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+.tr-meta img{width:auto;height:34px}
+.tr-meta b{font-size:2.15rem;font-weight:500;letter-spacing:-.045em;line-height:1;color:#1c1e21}
+.tr-meta small{padding-left:14px;border-left:1.5px solid #ced0d4;font-size:1.05rem;font-weight:600;letter-spacing:-.01em;line-height:1.15;color:#1c1e21}
 .tr-g2{max-width:none}
+/* appointment agent icon */
+.av-ico{flex:none;display:grid;place-items:center;color:var(--cy);background:radial-gradient(circle at 30% 25%,rgba(80,245,168,.24),#0a141d 72%)}
+.av-ico svg{width:34px;height:34px}
+/* small moving listing badges */
+.tr .lbs-t{animation-duration:30s}
+.tr .lbs-g{gap:14px;padding-right:14px}
+.lb{flex:none;display:inline-flex;align-items:center;gap:10px;height:44px;padding:0 16px 0 9px;color:var(--tx);background:#121c24;border:1px solid rgba(184,222,234,.16);border-radius:12px;text-align:left;white-space:nowrap;transition:transform .2s,border-color .2s}
+.lb:hover{transform:translateY(-2px);border-color:rgba(82,232,255,.5)}
+.lb i{flex:none;width:26px;height:26px;display:grid;place-items:center;border-radius:50%;color:#fff;font:800 .8rem Manrope,Arial,sans-serif;font-style:normal}
+.lb i svg{width:26px;height:26px}
+.lb i.sl{color:#031014;background:linear-gradient(135deg,#50f5a8,#52e8ff)}
+.lb span{display:block;font-size:.84rem;font-weight:800;line-height:1.1}
+.lb small{display:block;margin-bottom:2px;color:var(--mu);font:700 .5rem 'DM Mono',monospace;letter-spacing:.1em;text-transform:uppercase}
+.lb-img{padding:0;background:none;border:0}
+.lb-img img{width:auto;height:44px;border-radius:12px}
 </style>
 </head>
 <body>
@@ -515,7 +530,7 @@ body{padding-top:82px}
 <article class="cd"><div style="display:flex;gap:12px;align-items:center"><img class="av" src="glime-library/glime-follow-up-specialist-1.webp" alt="" width="56" height="56" loading="lazy"><h3>Follow-up Specialist</h3></div><p>No lead goes cold because someone forgot.</p><ul><li>Follows up with people who did not reply or buy</li><li>Checks in after the sale</li><li>Keeps every lead moving towards an order</li></ul><a class="ag-more" href="agent-follow-up.html">See how it works →</a></article>
 <article class="cd"><div style="display:flex;gap:12px;align-items:center"><img class="av" src="glime-library/glime-business-growth-intelligence-1.webp" alt="" width="56" height="56" loading="lazy"><h3>Business Growth Intelligence</h3></div><p>Shows the owner what is turning into customers.</p><ul><li>Reads leads, orders and payments together</li><li>Turns them into clear insight for the next decision</li></ul><a class="ag-more" href="agent-growth-intelligence.html">See how it works →</a></article>
 <article class="cd"><div style="display:flex;gap:12px;align-items:center"><img class="av" src="glime-library/anaya-avatar-primary.webp" alt="" width="56" height="56" loading="lazy"><h3>AI Assistant</h3></div><p>Ask in plain language, get answers and get things done.</p><ul><li>Ask about leads, orders and payments</li><li>Drafts customer messages and sends only after you approve</li><li>Upload an image or PDF and ask questions about it</li></ul><a class="ag-more" href="agent-anaya.html">See how it works →</a></article>
-<article class="cd"><div style="display:flex;gap:12px;align-items:center"><img class="av" src="glime_logo_clean.svg" alt="" width="56" height="56" loading="lazy"><h3>Appointment Agent</h3></div><p>Books appointments right in the chat.</p><ul><li>Books from your available slots</li><li>Confirms on WhatsApp</li><li>Reminds 24 hours and 1 hour before</li></ul><a class="ag-more" href="agent-appointment.html">See how it works →</a></article>
+<article class="cd"><div style="display:flex;gap:12px;align-items:center"><span class="av av-ico" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M24 4.5v5.5"/><circle cx="24" cy="4" r="1.7" fill="currentColor"/><rect x="9" y="10" width="30" height="20" rx="7"/><path d="M5 17v6M43 17v6"/><circle cx="18" cy="19" r="2.1" fill="currentColor" stroke="none"/><circle cx="30" cy="19" r="2.1" fill="currentColor" stroke="none"/><path d="M19.5 24.5c2.8 2 6.2 2 9 0"/><rect x="14" y="33" width="20" height="12" rx="3"/><path d="M14 38h20M19.500 31.500v3M28.500 31.500v3"/><path d="M21 41.500l2 2 4-4"/></svg></span><h3>Appointment Agent</h3></div><p>Books appointments right in the chat.</p><ul><li>Books from your available slots</li><li>Confirms on WhatsApp</li><li>Reminds 24 hours and 1 hour before</li></ul><a class="ag-more" href="agent-appointment.html">See how it works →</a></article>
 </div>
 <article class="cd" style="max-width:640px;margin:22px auto 0"><h3>Works with many more sub-agents, all from the same business details</h3><ul class="ls" style="margin-top:12px"><li>One system behind every agent</li><li>Add more sub-agents as your business grows</li></ul></article>
 <div class="bs" style="justify-content:center"><a href="agent-team.html" class="b b2">How the six agents work together →</a></div>
@@ -573,24 +588,7 @@ body{padding-top:82px}
 <p class="m out pay"><img class="dp " src="glime-library/glime-whatsapp-sales-specialist-1.webp" alt="" width="20" height="20" loading="lazy"><span><b>Pay ₹1,299</b><small>Secure payment link · Razorpay</small></span><time>10:43</time></p>
 <p class="m sys">✓ Payment received · Order #GLM-1042 created · Follow-up scheduled</p>
 </div></div></div></div>
-<div class="fx"><div class="fx-t"><p class="fx-n">· 02</p><h3 class="fx-h">Every lead, tracked to the sale</h3><p class="lead">Each enquiry becomes a lead and moves along your pipeline, so you can see who is new, who is ready to buy and who has converted.</p><div class="sx-chips"><span>Pipeline</span><span>List</span><span>Analytics</span></div></div><div class="fx-m"><div class="win" data-ev='[{"t":1,"n":1},{"t":1,"n":1},{"n":-1,"q":1},{"q":-1,"c":1},{"t":1,"n":1},{"n":-1,"q":1}]'><div class="win-bar"><i></i><i></i><i></i><span>GLIME · Leads</span></div><div class="win-b">
-<div class="win-h">Pipeline <b>Sample data</b></div>
-<div class="st-row"><div><b class="cnt" data-n="24" data-k="t">24</b><span>Total leads</span></div><div><b class="cnt" data-n="7" data-k="n">7</b><span>New</span></div><div><b class="cnt" data-n="9" data-k="q">9</b><span>Qualified</span></div><div><b class="cnt" data-n="5" data-k="c">5</b><span>Converted</span></div></div>
-<div class="kb">
-<div class="kb-c"><h5>New <span>2</span></h5><div class="kb-k "><div class="kb-n"><img class="dp sm" src="glime-library/african-customer-05.webp" alt="" width="22" height="22" loading="lazy"><b>Amara O.</b></div><span><i class="d-ig"></i>Instagram</span><small>Asked the price</small></div><div class="kb-k "><div class="kb-n"><img class="dp sm" src="glime-library/indian-customer-04.webp" alt="" width="22" height="22" loading="lazy"><b>Rohan V.</b></div><span><i class="d-wa"></i>WhatsApp</span><small>Asked about sizes</small></div></div>
-<div class="kb-c"><h5>Qualified <span>3</span></h5><div class="kb-k hot"><div class="kb-n"><img class="dp sm" src="glime-library/indian-customer-01.webp" alt="" width="22" height="22" loading="lazy"><b>Ananya M.</b></div><span><i class="d-wa"></i>WhatsApp</span><small>Ready to buy</small></div><div class="kb-k "><div class="kb-n"><img class="dp sm" src="glime-library/uk-customer-03.webp" alt="" width="22" height="22" loading="lazy"><b>Emily C.</b></div><span><i class="d-ig"></i>Instagram</span><small>Needs a quote</small></div></div>
-<div class="kb-c"><h5>Won <span>1</span></h5><div class="kb-k won"><div class="kb-n"><img class="dp sm" src="glime-library/uae-customer-02.webp" alt="" width="22" height="22" loading="lazy"><b>Omar K.</b></div><span><i class="d-wa"></i>WhatsApp</span><small>Order paid</small></div></div>
-</div></div></div></div></div>
-<div class="fx"><div class="fx-t"><p class="fx-n">· 03</p><h3 class="fx-h">Orders and payments, in one list</h3><p class="lead">Every order, from WhatsApp, Instagram or entered by hand, shows its payment and delivery status. Payments go through Razorpay straight to your own account.</p><div class="sx-chips"><span>Payment status</span><span>Channel</span><span>Razorpay</span></div></div><div class="fx-m"><div class="win" data-ev='[{"rev":1299,"ord":1,"pen":1},{"rev":2400,"ord":1,"pen":1},{"pen":-1,"del":1},{"rev":850,"ord":1,"pen":1},{"pen":-1,"del":1}]'><div class="win-bar"><i></i><i></i><i></i><span>GLIME · Orders</span></div><div class="win-b">
-<div class="win-h">Order operations <b>Sample data</b></div>
-<div class="st-row"><div class="hl"><b class="cnt" data-n="18450" data-k="rev" data-pre="₹">₹18,450</b><span>Revenue</span></div><div><b class="cnt" data-n="13" data-k="ord">13</b><span>Orders</span></div><div><b class="cnt" data-n="4" data-k="pen">4</b><span>Pending</span></div><div><b class="cnt" data-n="6" data-k="del">6</b><span>Delivered</span></div></div>
-<ul class="od">
-<li><img class="dp " src="glime-library/riya-customer-dp.webp" alt="" width="34" height="34" loading="lazy"><div class="od-m"><b>Riya K.</b><span>Blue kurta × 1 · WhatsApp</span></div><div class="od-r"><b>₹1,299</b><em class="pl pl-paid">Paid</em></div></li>
-<li><img class="dp " src="glime-library/uae-customer-02.webp" alt="" width="34" height="34" loading="lazy"><div class="od-m"><b>Omar K.</b><span>Cotton set × 2 · WhatsApp</span></div><div class="od-r"><b>₹2,400</b><em class="pl pl-proc">Processing</em></div></li>
-<li><img class="dp " src="glime-library/uk-customer-03.webp" alt="" width="34" height="34" loading="lazy"><div class="od-m"><b>Emily C.</b><span>Silk dupatta × 1 · Instagram</span></div><div class="od-r"><b>₹850</b><em class="pl pl-pend">Payment pending</em></div></li>
-<li><img class="dp " src="glime-library/indian-customer-04.webp" alt="" width="34" height="34" loading="lazy"><div class="od-m"><b>Rohan V.</b><span>Linen shirt × 3 · WhatsApp</span></div><div class="od-r"><b>₹3,600</b><em class="pl pl-done">Delivered</em></div></li>
-</ul></div></div></div></div>
-<div class="fx"><div class="fx-t"><p class="fx-n">· 04</p><h3 class="fx-h">You set the limits</h3><p class="lead">Decide how much AI each channel may use every day and every month. Turn a limit off if you do not want one.</p><div class="sx-chips"><span>Per day</span><span>Per month</span><span>Per channel</span></div></div><div class="fx-m"><div class="win"><div class="win-bar"><i></i><i></i><i></i><span>GLIME · Settings</span></div><div class="win-b">
+<div class="fx"><div class="fx-t"><p class="fx-n">· 02</p><h3 class="fx-h">You set the limits</h3><p class="lead">Decide how much AI each channel may use every day and every month. Turn a limit off if you do not want one.</p><div class="sx-chips"><span>Per day</span><span>Per month</span><span>Per channel</span></div></div><div class="fx-m"><div class="win"><div class="win-bar"><i></i><i></i><i></i><span>GLIME · Settings</span></div><div class="win-b">
 <div class="win-h">Automation <b>Sample values</b></div>
 <div class="lm lm-stop"><div><b>Emergency stop <em class="sb sb-off">OFF</em></b><span>Instantly pauses all automated sending and AI replies on every channel.</span></div><i class="tg"></i></div>
 <div class="lm"><p class="lm-ch"><i class="d-wa"></i>WhatsApp</p>
@@ -598,7 +596,7 @@ body{padding-top:82px}
 <div class="lm-in"><i class="tg on"></i><span class="inp">50,000</span><small>tokens</small></div>
 <div class="lm-r"><div><b>AI tokens per month</b><span>An overall monthly cap on top of the daily budget.</span></div></div>
 <div class="lm-in"><i class="tg"></i><span class="inp off">No limit</span><small>tokens</small></div></div></div></div></div></div>
-<div class="fx"><div class="fx-t"><p class="fx-n">· 05</p><h3 class="fx-h">Chat Menus: customers tap, not type</h3><p class="lead">Build tap-menus for WhatsApp and Instagram, like “Book appointment: Facial, Hair, Makeup”. When a customer taps a button, your saved reply goes out directly. No AI runs, so it is 0 AI token use.</p><div class="sx-chips"><span>WhatsApp</span><span>Instagram</span><span>0 AI token use</span></div></div><div class="fx-m"><div class="win"><div class="win-bar"><i></i><i></i><i></i><span>GLIME · Chat Menus</span></div>
+<div class="fx"><div class="fx-t"><p class="fx-n">· 03</p><h3 class="fx-h">Chat Menus: customers tap, not type</h3><p class="lead">Build tap-menus for WhatsApp and Instagram, like “Book appointment: Facial, Hair, Makeup”. When a customer taps a button, your saved reply goes out directly. No AI runs, so it is 0 AI token use.</p><div class="sx-chips"><span>WhatsApp</span><span>Instagram</span><span>0 AI token use</span></div></div><div class="fx-m"><div class="win"><div class="win-bar"><i></i><i></i><i></i><span>GLIME · Chat Menus</span></div>
 <div class="ch">
 <p class="m in">Sure! Which service would you like to book?<time>10:42</time></p>
 <div class="qm"><span>Facial</span><span>Hair</span><span>Makeup</span></div>
@@ -792,9 +790,14 @@ Names and logos belong to their respective owners and do not imply endorsement.
 <span class="tr-b tr-meta"><img class="tr-mm" src="meta-mark.svg" alt="" width="64" height="40"><b>Meta</b><small>Tech Provider</small></span>
 </div>
 <p class="tr-l tr-l2">GLIME is live on</p>
-<div class="tr-g tr-g2">
-<a class="bd ph" href="https://www.producthunt.com/products/glime" target="_blank" rel="noopener noreferrer" title="GLIME on Product Hunt"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="20" fill="#ff6154"/><path fill="#fff" d="M22.2 20.9h-4.1v-5.1h4.1a2.55 2.55 0 0 1 0 5.1m0-8.5h-7.5v15.2h3.4v-3.3h4.1a5.95 5.95 0 0 0 0-11.9"/></svg><span><small>FEATURED ON</small><b>Product Hunt</b></span></a>
-<a class="bd" href="https://launchbuff.com/products/glime-aqytsn" target="_blank" rel="noopener noreferrer" title="Featured on LaunchBuff"><img src="https://launchbuff.com/badge-featured-dark.svg" alt="Featured on LaunchBuff" width="256" height="80" loading="lazy"></a>
+<div class="lbs-v">
+<div class="lbs-t">
+<div class="lbs-g">
+<a class="lb" href="https://www.producthunt.com/products/glime" target="_blank" rel="noopener noreferrer" title="GLIME on Product Hunt"><i><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="20" fill="#ff6154"/><path fill="#fff" d="M22.2 20.9h-4.1v-5.1h4.1a2.55 2.55 0 0 1 0 5.1m0-8.5h-7.5v15.2h3.4v-3.3h4.1a5.95 5.95 0 0 0 0-11.9"/></svg></i><span><small>Featured on</small>Product Hunt</span></a>
+<a class="lb lb-img" href="https://launchbuff.com/products/glime-aqytsn" target="_blank" rel="noopener noreferrer" title="Featured on LaunchBuff"><img src="https://launchbuff.com/badge-featured-dark.svg" alt="Featured on LaunchBuff" width="141" height="44" loading="lazy"></a>
+<a class="lb" href="https://similarlabs.com/p/glime" target="_blank" rel="noopener noreferrer" title="GLIME on SimilarLabs"><i class="sl" aria-hidden="true">S</i><span><small>Listed on</small>SimilarLabs</span></a>
+</div>
+</div>
 </div>
 </div>
 </section>
@@ -944,6 +947,25 @@ else if(vis){live()}else{clearInterval(timer);timer=null}
 </script>
 <script>
 (function(){var h=document.querySelector('.hero');if(!h||!('IntersectionObserver' in window))return;new IntersectionObserver(function(e){h.classList.toggle('paused',!e[0].isIntersecting)},{threshold:0}).observe(h)})();
+</script>
+<script>
+/* listing badges: small, moving right to left, looping without a gap */
+(function(){
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+var v=document.querySelector('.tr .lbs-v'),t=v&&v.querySelector('.lbs-t');if(!t)return;
+var g=t.firstElementChild,base=g.innerHTML;
+function build(){
+while(t.children.length>1)t.removeChild(t.lastChild);
+g.innerHTML=base;
+for(var n=1;g.offsetWidth<v.clientWidth+40&&n<10;n++)g.insertAdjacentHTML('beforeend',base);
+var c=g.cloneNode(true);c.setAttribute('aria-hidden','true');
+[].forEach.call(c.querySelectorAll('a'),function(a){a.tabIndex=-1});
+t.appendChild(c);
+}
+build();
+var w=window.innerWidth;
+window.addEventListener('resize',function(){if(window.innerWidth!==w){w=window.innerWidth;build()}});
+})();
 </script>
 </body>
 </html>
