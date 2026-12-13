@@ -316,7 +316,7 @@ async function product(code,cycle){return call('glime-billing-catalog',null,'GET
 
 /* Catalog (prices/plans): fetched once, credit packs in parallel, and cached
    for a short time so the page can show prices instantly on the next visit. */
-const CATALOG_CACHE_KEY='glime_billing_catalog_v2';
+const CATALOG_CACHE_KEY='glime_billing_catalog_v3';
 const CATALOG_CACHE_MS=30*60*1000;
 const CREDIT_CODES=['glime_ai_credits_10','glime_ai_credits_100','glime_ai_credits_500','glime_ai_credits_1000','glime_ai_credits_1999'];
 function readCatalogCache(){
@@ -649,10 +649,10 @@ async function loadRates(){
   try{
     const {data,error}=await sb.from('glime_billing_usage_rates').select('usage_code,name,unit,customer_unit_price,currency,active').eq('active',true).order('usage_code');
     if(error)throw error;
-    /* Voice, Instagram follow-up and SMS rates are not shown. Email is shown as ₹0.20. */
-    const HIDE_RATES=['ai_token','voice_minute','instagram_followup','sms_message'];
-    state.rates=(data||[]).filter(r=>r.customer_unit_price!=null&&!HIDE_RATES.includes(r.usage_code))
-      .map(r=>r.usage_code==='email_message'?{...r,customer_unit_price:0.20}:r);
+    /* These rates are only hidden from this list (they are not removed from billing):
+       AI usage, Voice, Instagram follow-up, SMS, Email and the UPI payment fee. */
+    const HIDE_RATES=['ai_token','voice_minute','instagram_followup','sms_message','email_message','upi_payment_fee'];
+    state.rates=(data||[]).filter(r=>r.customer_unit_price!=null&&!HIDE_RATES.includes(r.usage_code));
   }catch(e){state.rates=null}
   renderRates();
 }
