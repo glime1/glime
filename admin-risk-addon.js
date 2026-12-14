@@ -151,3 +151,12 @@
   let tries = 0;
   const t = setInterval(() => { tries++; if (create() || tries > 40) clearInterval(t); }, 800);
 })();
+
+/* AI Providers admin tab lives in admin-ai-provider-addon.js.
+   admin.html is left untouched, so that file is loaded from here. */
+(() => {
+  if (document.querySelector('script[src^="admin-ai-provider-addon.js"]')) return;
+  const s = document.createElement("script");
+  s.src = "admin-ai-provider-addon.js?v=20261214";
+  document.head.appendChild(s);
+})();
