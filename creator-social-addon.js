@@ -21,7 +21,8 @@
       logoBg: '#ff0033',
       logo: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>',
       rpc: 'get_my_youtube_connection',
-      start: 'youtube-oauth-start',
+      /* YouTube OAuth runs on a Cloudflare Worker. */
+      startUrl: 'https://glime-youtube-oauth.connect-glime.workers.dev/start',
       disconnect: 'youtube-disconnect',
       keys: { ok: 'youtube_connected', err: 'youtube_error', name: 'youtube_channel' },
       intro: 'Sign in with the Google account that owns your channel and allow GLIME. You will be sent back here after approving.',
@@ -112,6 +113,20 @@
     return fallback;
   }
 
+  /* Call a Worker with the signed-in user's token; same { data, error } shape as functions.invoke. */
+  async function callWorker(sb, url) {
+    var s = await sb.auth.getSession();
+    var token = s.data && s.data.session && s.data.session.access_token;
+    if (!token) return { error: new Error('Not signed in') };
+    var res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: '{}'
+    });
+    if (!res.ok) return { error: { context: res } };
+    return { data: await res.json() };
+  }
+
   function cardHtml(p) {
     return '<section class="card" data-soc="' + p.id + '">' +
       '<div class="soc-head">' +
@@ -194,7 +209,7 @@
       btn.disabled = true;
       say('Opening ' + p.name + '\u2026');
       try {
-        var r = await sb.functions.invoke(p.start, { body: {} });
+        var r = p.startUrl ? await callWorker(sb, p.startUrl) : await sb.functions.invoke(p.start, { body: {} });
         if (r.error) throw r.error;
         var url = r.data && r.data.url;
         if (!url) throw new Error('No authorize URL returned');
