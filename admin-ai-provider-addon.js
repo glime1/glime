@@ -4,13 +4,14 @@
      - which provider answered how many replies and used how many tokens
      - average tokens per reply and estimated cost (INR)
      - split by paid vs free clients, by WhatsApp vs Instagram
-     - per-client usage, and a day-by-day chart
+     - per-client usage (paged on the server, 20 per page), and a day-by-day chart
    It does NOT switch providers on or off and does not touch any AI
    function. Provider order stays exactly as the live functions run it.
    Cost is an estimate: tokens x the "rupees per 1 million tokens" rate
    set here for each provider (free providers are 0).
    Paid/free = the client's current payment status (Paid = paid).
    Reads : rpc admin_ai_provider_usage(p_days)        (admin only)
+           rpc admin_ai_provider_clients(...)         (admin only, paged)
    Writes: rpc admin_ai_provider_rate_set(p_provider, p_inr_per_million)
            (admin only, changes only the cost rate, nothing else)
    Loaded by admin-risk-addon.js (admin.html is not edited).
@@ -25,6 +26,8 @@
 
   let sb = null, data = null, days = 30, tab = "overview", loadError = "", loaded = false, busy = false;
   let cQuery = "", cProv = "all", cTier = "all", cSort = "tokens";
+  let cRows = [], cTotal = 0, cOff = 0, cLoading = false, cErr = "", cLoaded = false, cTimer = null, cSeq = 0;
+  const PAGE = 20;
 
   const $ = (id) => document.getElementById(id);
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -80,7 +83,11 @@
       #${VIEW} .ap-rate button,#${VIEW} .ap-bar .btn{border:0;border-radius:8px;padding:7px 12px;font:700 .72rem system-ui,sans-serif;cursor:pointer;background:#00ff88;color:#06100b}
       #${VIEW} .ap-rate button:disabled{opacity:.5;cursor:default}
       #${VIEW} .ap-tblwrap{overflow-x:auto;border:1px solid rgba(255,255,255,.1);border-radius:14px}
-      #${VIEW} table.ap-tbl{width:100%;border-collapse:collapse;font-size:.78rem;min-width:640px}
+      #${VIEW} table.ap-tbl{width:100%;border-collapse:collapse;font-size:.78rem}
+      #${VIEW} .ap-pager{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;flex-wrap:wrap}
+      #${VIEW} .ap-pager button{border:1px solid rgba(255,255,255,.14);background:transparent;color:#c9d3df;border-radius:9px;padding:8px 14px;font:700 .74rem system-ui,sans-serif;cursor:pointer}
+      #${VIEW} .ap-pager button:disabled{opacity:.4;cursor:default}
+      #${VIEW} .ap-pager span{color:#9ba7b7;font-size:.74rem}
       #${VIEW} .ap-tbl th{text-align:left;color:#9ba7b7;font-weight:700;font-size:.68rem;letter-spacing:.05em;text-transform:uppercase;padding:10px 12px;border-bottom:1px solid rgba(255,255,255,.1);white-space:nowrap}
       #${VIEW} .ap-tbl td{padding:9px 12px;border-bottom:1px solid rgba(255,255,255,.05);vertical-align:top}
       #${VIEW} .ap-tbl tr:last-child td{border-bottom:0}
@@ -96,7 +103,23 @@
       #${VIEW} .ap-empty{padding:22px;border:1px dashed rgba(255,255,255,.14);border-radius:14px;color:#9ba7b7;text-align:center;font-size:.82rem}
       #${VIEW} .ap-note{padding:12px 14px;border-radius:12px;background:rgba(255,200,87,.07);border:1px solid rgba(255,200,87,.35);color:#ffd98a;font-size:.78rem;line-height:1.55;margin-bottom:12px}
       #${VIEW} .ap-info{padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);color:#9ba7b7;font-size:.74rem;line-height:1.55;margin-bottom:12px}
-      @media(max-width:900px){#${VIEW} .ap-stats{grid-template-columns:repeat(2,1fr)}#${VIEW} .ap-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}`;
+      @media(max-width:900px){#${VIEW} .ap-stats{grid-template-columns:repeat(2,1fr)}#${VIEW} .ap-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+      @media(max-width:759px){
+        #${VIEW} .ap-tblwrap{border:0;overflow:visible}
+        #${VIEW} table.ap-tbl{display:block;font-size:.8rem}
+        #${VIEW} .ap-tbl thead{display:none}
+        #${VIEW} .ap-tbl tbody{display:block}
+        #${VIEW} .ap-tbl tr{display:grid;grid-template-columns:1fr 1fr;gap:2px 14px;padding:10px 12px;margin:0 0 8px;border:1px solid rgba(255,255,255,.1);border-radius:12px;background:rgba(255,255,255,.02)}
+        #${VIEW} .ap-tbl td{display:block;padding:3px 0;border:0;min-width:0;text-align:left;white-space:normal}
+        #${VIEW} .ap-tbl td:first-child{grid-column:1/-1;padding-bottom:6px;margin-bottom:2px;border-bottom:1px solid rgba(255,255,255,.08)}
+        #${VIEW} .ap-tbl td.r{text-align:left}
+        #${VIEW} .ap-tbl td::before{content:attr(data-label);display:block;color:#7b8797;font-size:.6rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;margin:0}
+        #${VIEW} .ap-tbl td:first-child::before{content:none}
+        #${VIEW} .ap-tbl td:not([data-label])::before{content:none}
+        #${VIEW} .ap-wide{grid-column:1/-1}
+        #${VIEW} .ap-desk{display:none}
+        #${VIEW} .ap-h{margin-top:4px!important}
+      }`;
     document.head.appendChild(s);
   }
 
@@ -159,42 +182,63 @@
     if (!p.length) return `<div class="ap-empty">No AI replies found in this period.</div>`;
     const sorted = p.slice().sort((a, b) => num(b.replies) - num(a.replies));
     const rows = sorted.map((x) => `<tr>
-        <td><span class="ap-dot" style="background:${col(x.provider)}"></span> ${esc(nm(x.provider))}</td>
-        <td class="r">${esc(n0(x.replies))}</td><td class="r">${esc(n0(x.tokens))}</td><td class="r">${esc(n0(per(x.tokens, x.replies)))}</td>
-        <td class="r">${esc(inr(x.cost))}</td><td class="r">${x.cost === null || x.cost === undefined ? "—" : esc(inr(per(x.cost, x.replies)))}</td>
-        <td class="r">${esc(n0(x.paid_replies))}</td><td class="r">${esc(n0(x.free_replies))}</td></tr>`).join("");
-    return `<div class="ap-tblwrap"><table class="ap-tbl"><thead><tr><th>Provider</th><th class="r">Replies</th><th class="r">Tokens</th><th class="r">Tokens / reply</th><th class="r">Est. cost</th><th class="r">Cost / reply</th><th class="r">Paid replies</th><th class="r">Free replies</th></tr></thead><tbody>${rows}</tbody></table></div>
-      <h4 style="margin:18px 0 10px">Details and cost rates</h4>${sorted.map(provCard).join("")}`;
-  }
-
-  function filteredClients() {
-    const q = cQuery.trim().toLowerCase();
-    const list = ((data && data.clients) || []).filter((r) => {
-      if (cProv !== "all" && r.provider !== cProv) return false;
-      if (cTier !== "all" && r.tier !== cTier) return false;
-      if (!q) return true;
-      return [r.client_id, r.business_name, nm(r.provider)].join(" ").toLowerCase().indexOf(q) > -1;
-    });
-    list.sort((a, b) => cSort === "replies" ? num(b.replies) - num(a.replies) : cSort === "recent" ? String(b.last_used).localeCompare(String(a.last_used)) : num(b.tokens) - num(a.tokens));
-    return list;
+        <td data-label="Provider"><b><span class="ap-dot" style="background:${col(x.provider)}"></span> ${esc(nm(x.provider))}</b></td>
+        <td class="r" data-label="Replies">${esc(n0(x.replies))}</td><td class="r" data-label="Tokens">${esc(n0(x.tokens))}</td><td class="r" data-label="Tokens / reply">${esc(n0(per(x.tokens, x.replies)))}</td>
+        <td class="r" data-label="Est. cost">${esc(inr(x.cost))}</td><td class="r" data-label="Cost / reply">${x.cost === null || x.cost === undefined ? "—" : esc(inr(per(x.cost, x.replies)))}</td>
+        <td class="r" data-label="Paid replies">${esc(n0(x.paid_replies))}</td><td class="r" data-label="Free replies">${esc(n0(x.free_replies))}</td></tr>`).join("");
+    return `<div class="ap-tblwrap ap-desk"><table class="ap-tbl"><thead><tr><th>Provider</th><th class="r">Replies</th><th class="r">Tokens</th><th class="r">Tokens / reply</th><th class="r">Est. cost</th><th class="r">Cost / reply</th><th class="r">Paid replies</th><th class="r">Free replies</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <h4 class="ap-h" style="margin:18px 0 10px">Details and cost rates</h4>${sorted.map(provCard).join("")}`;
   }
 
   function clientRows() {
-    const list = filteredClients();
-    if (!list.length) return `<div class="ap-empty">No usage found for these filters.</div>`;
-    const shown = list.slice(0, 300);
-    const rows = shown.map((r) => `<tr>
-        <td><b>${esc(r.business_name || r.client_id)}</b><div class="ap-meta">${esc(r.client_id)}</div></td>
-        <td><span class="ap-chip ${r.tier === "paid" ? "paid" : "free"}">${r.tier === "paid" ? "Paid" : "Free"}</span></td>
-        <td><span class="ap-dot" style="background:${col(r.provider)}"></span> ${esc(nm(r.provider))}</td>
-        <td class="r">${esc(n0(r.replies))}</td><td class="r">${esc(n0(r.tokens))}</td><td class="r">${esc(n0(per(r.tokens, r.replies)))}</td>
-        <td class="r">${esc(inr(r.cost))}</td><td>${esc(ago(r.last_used))}</td></tr>`).join("");
-    return `<div class="ap-tblwrap"><table class="ap-tbl"><thead><tr><th>Client</th><th>Plan</th><th>Provider</th><th class="r">Replies</th><th class="r">Tokens</th><th class="r">Tokens / reply</th><th class="r">Est. cost</th><th>Last reply</th></tr></thead><tbody>${rows}</tbody></table></div>
-      ${list.length > shown.length ? `<div class="ap-meta" style="margin-top:8px">Showing the first ${shown.length} of ${list.length}. Use search to narrow down.</div>` : ""}`;
+    if (cErr) return `<div class="ap-note">Could not load clients: ${esc(cErr)}</div>`;
+    if (!cLoaded) return `<div class="ap-empty">Loading...</div>`;
+    if (!cRows.length) return `<div class="ap-empty">No usage found for these filters.</div>`;
+    const rows = cRows.map((r) => `<tr>
+        <td data-label="Client"><b>${esc(r.business_name || r.client_id)}</b> <span class="ap-chip ${r.tier === "paid" ? "paid" : "free"}">${r.tier === "paid" ? "Paid" : "Free"}</span><div class="ap-meta">${esc(r.client_id)}</div></td>
+        <td data-label="Provider"><span class="ap-dot" style="background:${col(r.provider)}"></span> ${esc(nm(r.provider))}</td>
+        <td class="r" data-label="Replies">${esc(n0(r.replies))}</td><td class="r" data-label="Tokens">${esc(n0(r.tokens))}</td>
+        <td class="r" data-label="Tokens / reply">${esc(n0(per(r.tokens, r.replies)))}</td><td class="r" data-label="Est. cost">${esc(inr(r.cost))}</td>
+        <td data-label="Last reply" class="ap-wide">${esc(ago(r.last_used))}</td></tr>`).join("");
+    const from = cOff + 1, to = cOff + cRows.length;
+    return `<div class="ap-tblwrap"><table class="ap-tbl"><thead><tr><th>Client</th><th>Provider</th><th class="r">Replies</th><th class="r">Tokens</th><th class="r">Tokens / reply</th><th class="r">Est. cost</th><th>Last reply</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <div class="ap-pager"><button type="button" data-page="prev"${cOff <= 0 || cLoading ? " disabled" : ""}>&larr; Previous</button>
+        <span>${esc(n0(from))}–${esc(n0(to))} of ${esc(n0(cTotal))}</span>
+        <button type="button" data-page="next"${to >= cTotal || cLoading ? " disabled" : ""}>Next &rarr;</button></div>`;
+  }
+
+  async function loadClients() {
+    const c = client(); if (!c) return;
+    const seq = ++cSeq;
+    cLoading = true;
+    try {
+      const r = await c.rpc("admin_ai_provider_clients", {
+        p_days: days, p_search: cQuery.trim() || null, p_provider: cProv === "all" ? null : cProv,
+        p_tier: cTier === "all" ? null : cTier, p_sort: cSort, p_limit: PAGE, p_offset: cOff,
+      });
+      if (seq !== cSeq) return;
+      if (r.error) throw r.error;
+      const d = r.data || {};
+      cRows = Array.isArray(d.rows) ? d.rows : [];
+      cTotal = num(d.total);
+      cErr = "";
+    } catch (e) {
+      if (seq !== cSeq) return;
+      cRows = []; cTotal = 0;
+      cErr = String((e && e.message) || e || "Could not load clients.");
+    }
+    cLoading = false; cLoaded = true;
+    refreshClients();
+  }
+  function reloadClients(resetPage) {
+    if (resetPage) cOff = 0;
+    cLoaded = false;
+    refreshClients();
+    loadClients();
   }
 
   function clientsView() {
-    const provs = Array.from(new Set(((data && data.clients) || []).map((r) => r.provider))).sort();
+    const provs = ((data && data.providers) || []).map((p) => p.provider).sort();
     return `<div class="ap-bar"><input id="apSearch" type="search" placeholder="Search client name, client ID or provider" value="${esc(cQuery)}">
         <select id="apProv"><option value="all">All providers</option>${provs.map((p) => `<option value="${esc(p)}"${cProv === p ? " selected" : ""}>${esc(nm(p))}</option>`).join("")}</select>
         <select id="apTier">${[["all", "Paid and free"], ["paid", "Paid clients"], ["free", "Free clients"]].map((s) => `<option value="${s[0]}"${cTier === s[0] ? " selected" : ""}>${s[1]}</option>`).join("")}</select>
@@ -219,7 +263,7 @@
     const table = dayKeys.slice().reverse().map((d) => {
       const r = byDay[d];
       const rep = r.reduce((a, x) => a + num(x.replies), 0), tok = r.reduce((a, x) => a + num(x.tokens), 0);
-      return `<tr><td>${esc(d)}</td><td class="r">${esc(n0(rep))}</td><td class="r">${esc(n0(tok))}</td><td>${r.slice().sort((a, b) => num(b.replies) - num(a.replies)).map((x) => `${esc(nm(x.provider))} ${esc(n0(x.replies))}`).join(" &middot; ")}</td></tr>`;
+      return `<tr><td data-label="Date"><b>${esc(d)}</b></td><td class="r" data-label="Replies">${esc(n0(rep))}</td><td class="r" data-label="Tokens">${esc(n0(tok))}</td><td class="ap-wide" data-label="Replies by provider">${r.slice().sort((a, b) => num(b.replies) - num(a.replies)).map((x) => `${esc(nm(x.provider))} ${esc(n0(x.replies))}`).join(" &middot; ")}</td></tr>`;
     }).join("");
     return `<div class="ap-legend">${provs.map((p) => `<span><span class="ap-dot" style="background:${col(p)}"></span> ${esc(nm(p))}</span>`).join("")}</div>
       <div class="ap-card"><div class="ap-meta">Tokens per day (India date). Hover a bar for details.</div><div class="ap-days">${bars}</div><div class="ap-dlabels">${labels}</div></div>
@@ -272,21 +316,28 @@
 
   function onClick(e) {
     const t = e.target.closest("[data-tab]");
-    if (t) { tab = t.getAttribute("data-tab"); render(); return; }
+    if (t) { tab = t.getAttribute("data-tab"); render(); if (tab === "clients" && !cLoaded && !cLoading) loadClients(); return; }
     const rs = e.target.closest("[data-rate-save]");
     if (rs) { saveRate(rs.getAttribute("data-rate-save"), rs); return; }
-    if (e.target.id === "apRefresh") { loaded = false; render(); load().then(render); }
+    const pg = e.target.closest("[data-page]");
+    if (pg && !pg.disabled) { cOff = Math.max(0, cOff + (pg.getAttribute("data-page") === "next" ? PAGE : -PAGE)); reloadClients(false); return; }
+    if (e.target.id === "apRefresh") { loaded = false; cLoaded = false; render(); load().then(render).then(() => { if (tab === "clients") loadClients(); }); }
   }
 
   function onChange(e) {
     const id = e.target.id;
-    if (id === "apDays") { days = Number(e.target.value) || 30; loaded = false; data = null; render(); load().then(render); return; }
-    if (id === "apProv") { cProv = e.target.value; refreshClients(); }
-    else if (id === "apTier") { cTier = e.target.value; refreshClients(); }
-    else if (id === "apSort") { cSort = e.target.value; refreshClients(); }
+    if (id === "apDays") { days = Number(e.target.value) || 30; loaded = false; data = null; cLoaded = false; cOff = 0; render(); load().then(render).then(() => { if (tab === "clients") loadClients(); }); return; }
+    if (id === "apProv") { cProv = e.target.value; reloadClients(true); }
+    else if (id === "apTier") { cTier = e.target.value; reloadClients(true); }
+    else if (id === "apSort") { cSort = e.target.value; reloadClients(true); }
   }
   function refreshClients() { const l = $("apClientList"); if (l) l.innerHTML = clientRows(); }
-  function onInput(e) { if (e.target.id === "apSearch") { cQuery = e.target.value; refreshClients(); } }
+  function onInput(e) {
+    if (e.target.id !== "apSearch") return;
+    cQuery = e.target.value;
+    clearTimeout(cTimer);
+    cTimer = setTimeout(() => reloadClients(true), 350);
+  }
 
   function open() {
     document.querySelectorAll(".view").forEach((x) => x.classList.remove("active"));
