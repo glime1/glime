@@ -22,11 +22,11 @@
              columns used: client_id, entity_type, entity_id,
                            media_role, storage_path, updated_at
              RLS: authenticated SELECT for the owner's client
-     storage bucket "client-assets" (private)
+     files   Cloudflare R2, through the "media-r2-mover" edge function
              object path : {client_id}/avatars/{entity_type}/{entity_id}-{timestamp}.jpg
-             policies    : insert / update / select / delete on own {client_id}/ folder
-     The page reads rows, then createSignedUrls() (1 hour, refreshed
-     automatically) to show the image.
+             actions     : avatar_upload / avatar_sign / avatar_delete
+     Photos that are not in R2 are still read from the Supabase
+     bucket "client-assets" (private) with createSignedUrls().
 
    WRITE (to be created in Supabase)
      rpc glime_set_profile_media(
@@ -88,6 +88,7 @@
   var SUPABASE_URL = 'https://ufoulgbiqgjriwapuopc.supabase.co';
   var SUPABASE_KEY = 'sb_publishable_BRqfs9ElsX5mPJgrIxdFrQ_884V2SwA';
   var BUCKET = 'client-assets';
+  var MEDIA_FN = 'media-r2-mover';
   var TABLE = 'profile_media';
   var RPC_SET = 'glime_set_profile_media';
   var RPC_REMOVE = 'glime_remove_profile_media';
@@ -156,11 +157,40 @@
     });
   }
 
+  /* ---------- R2 (edge function) ---------- */
+  async function media(body) {
+    var r = await sb.functions.invoke(MEDIA_FN, { body: body });
+    if (r.error) throw new Error(r.error.message || 'Photo service failed.');
+    return r.data || {};
+  }
+
+  function toBase64(blob) {
+    return new Promise(function (resolve, reject) {
+      var fr = new FileReader();
+      fr.onload = function () { resolve(String(fr.result).split(',')[1]); };
+      fr.onerror = function () { reject(new Error('Could not process this image.')); };
+      fr.readAsDataURL(blob);
+    });
+  }
+
+  /* Removes a photo from R2 and from the older Supabase bucket. */
+  function removeFile(path) {
+    sb.storage.from(BUCKET).remove([path]).catch(function () { /* ignore */ });
+    media({ action: 'avatar_delete', paths: [path] }).catch(function () { /* ignore */ });
+  }
+
   async function signPaths(paths) {
     var out = {};
     for (var i = 0; i < paths.length; i += 100) {
       var chunk = paths.slice(i, i + 100);
-      var r = await sb.storage.from(BUCKET).createSignedUrls(chunk, SIGN_SECONDS);
+      try {
+        var res = await media({ action: 'avatar_sign', paths: chunk });
+        var urls = res.urls || {};
+        Object.keys(urls).forEach(function (p) { out[p] = urls[p]; });
+      } catch (e) { console.warn('[GlimePhoto] sign r2', e); }
+      var rest = chunk.filter(function (p) { return !out[p]; });
+      if (!rest.length) continue;
+      var r = await sb.storage.from(BUCKET).createSignedUrls(rest, SIGN_SECONDS);
       if (r.error) { console.warn('[GlimePhoto] sign', r.error); continue; }
       (r.data || []).forEach(function (d) { if (d && d.signedUrl && d.path) out[d.path] = d.signedUrl; });
     }
@@ -318,28 +348,24 @@
     if (file.size > MAX_INPUT) throw new Error('Image is larger than 10 MB.');
 
     var img = await toJpeg(file);
-    var safeId = String(id).replace(/[^A-Za-z0-9_-]/g, '_');
-    var path = clientId + '/avatars/' + type + '/' + safeId + '-' + Date.now() + '.jpg';
     var old = own[key(type, id)];
 
-    var up = await sb.storage.from(BUCKET).upload(path, img.blob, { contentType: 'image/jpeg', upsert: true, cacheControl: '3600' });
-    if (up.error) throw new Error(up.error.message || 'Upload failed.');
+    var up = await media({ action: 'avatar_upload', entity_type: type, entity_id: String(id), data_base64: await toBase64(img.blob) });
+    var path = up.path;
+    if (!path) throw new Error('Upload failed.');
 
     var rpc = await sb.rpc(RPC_SET, {
       p_entity_type: type, p_entity_id: String(id), p_storage_path: path,
       p_mime_type: 'image/jpeg', p_size_bytes: img.blob.size, p_width_px: img.w, p_height_px: img.h
     });
     if (rpc.error) {
-      await sb.storage.from(BUCKET).remove([path]).catch(function () { /* ignore */ });
+      removeFile(path);
       throw new Error(backendMessage(rpc.error, RPC_SET));
     }
 
-    var signed = await signPaths([path]);
-    own[key(type, id)] = { path: path, url: signed[path] || URL.createObjectURL(img.blob), src: 'upload' };
+    own[key(type, id)] = { path: path, url: up.url || URL.createObjectURL(img.blob), src: 'upload' };
     derive();
-    if (old && old.path && old.path !== path) {
-      sb.storage.from(BUCKET).remove([old.path]).catch(function () { /* ignore */ });
-    }
+    if (old && old.path && old.path !== path) removeFile(old.path);
     emit(type, id);
   }
 
@@ -349,7 +375,7 @@
     var rpc = await sb.rpc(RPC_REMOVE, { p_entity_type: type, p_entity_id: String(id) });
     if (rpc.error) throw new Error(backendMessage(rpc.error, RPC_REMOVE));
     var p = (typeof rpc.data === 'string' && rpc.data) || (old && old.path);
-    if (p) sb.storage.from(BUCKET).remove([p]).catch(function () { /* ignore */ });
+    if (p) removeFile(p);
     delete own[key(type, id)];
     derive();
     emit(type, id);
@@ -604,7 +630,7 @@
   }
 
   window.GlimePhoto = {
-    version: 2,
+    version: 3,
     ready: init,
     url: url,
     has: has,
