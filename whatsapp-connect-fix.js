@@ -94,7 +94,8 @@
         'border:1px solid rgba(128,128,128,.45);background:transparent;color:inherit;font:inherit;font-size:16px}' +
       '#waHealth{margin:8px 12px;padding:10px 14px;border:1px solid #e0a100;border-radius:10px;font-size:13px;' +
         'line-height:1.5;max-height:28vh;overflow-y:auto;flex:none}' +
-      '#waHealth ul{margin:6px 0 0;padding-left:18px}' +
+      '#waHealth summary{cursor:pointer;font-weight:700}' +
+      '#waHealth ul{margin:6px 0;padding-left:18px}' +
       '#waHealth a{color:inherit;text-decoration:underline}';
     document.head.appendChild(s);
   }
@@ -180,10 +181,12 @@
     }
     if (!lines.length) return;
 
-    var box = el('div');
+    var blocked = d.can_send_message === 'BLOCKED';
+    var box = el('details');
     box.id = 'waHealth';
+    box.open = blocked; /* full list only when sending is blocked; otherwise one line */
     box.setAttribute('role', 'alert');
-    box.appendChild(el('b', '', d.can_send_message === 'BLOCKED' ? 'WhatsApp is connected, but sending is blocked' : 'Your WhatsApp account needs attention'));
+    box.appendChild(el('summary', '', blocked ? 'Sending is blocked. Tap to hide or show' : 'Account needs attention. Tap for details'));
     var ul = el('ul');
     lines.forEach(function (t) { ul.appendChild(el('li', '', t)); });
     box.appendChild(ul);
