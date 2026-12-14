@@ -156,87 +156,6 @@
     $("kpiOverdue").textContent = L.filter(followDue).length;
   }
 
-  /* ---------- AI Lead Intelligence (rule based, transparent) ---------- */
-
-  function computeInsights() {
-    const open = S.leads.filter((l) => isOpen(l) && l.status !== "paused");
-    const contactFirst = [];
-    const notResp = [];
-    const followUp = [];
-
-    open.forEach((l) => {
-      let pts = 0;
-      const why = [];
-
-      if (followDue(l)) {
-        const od = daysSince(l.next_follow_up_at);
-        pts += 40 + Math.min(10, Math.floor(od));
-        why.push(od >= 1 ? `Follow-up overdue by ${plural(Math.floor(od), "day")}` : "Follow-up is due now");
-        followUp.push({ l, why: [why[0]], sort: -od });
-      } else if (l.next_follow_up_at) {
-        const hrs = (new Date(l.next_follow_up_at) - Date.now()) / 3600000;
-        if (hrs >= 0 && hrs <= 24) {
-          pts += 10;
-          why.push("Follow-up due within 24 hours");
-          followUp.push({ l, why: ["Follow-up due within 24 hours"], sort: hrs });
-        }
-      }
-      if (l.priority === "urgent") { pts += 25; why.push("Marked urgent"); }
-      else if (l.priority === "high") { pts += 15; why.push("High priority"); }
-
-      if (l.status === "new" && !l.last_contacted_at) {
-        const age = daysSince(l.created_at) || 0;
-        pts += age >= 1 ? 20 : 12;
-        why.push(age >= 1 ? `New lead waiting ${plural(Math.floor(age), "day")} — not contacted yet` : "New lead — not contacted yet");
-      }
-      if (QUALIFIED.includes(l.status)) { pts += 15; why.push(`Already ${l.status} — a good time to close`); }
-
-      const idle = daysSince(l.last_activity_at);
-      if (l.status !== "new" && idle !== null && idle >= 7) {
-        pts += 10;
-        why.push(`No activity for ${plural(Math.floor(idle), "day")}`);
-      }
-
-      if (l.status === "contacted" && l.last_contacted_at) {
-        const since = daysSince(l.last_contacted_at);
-        const laterAct = new Date(l.last_activity_at) - new Date(l.last_contacted_at) > 12 * 3600000;
-        if (since >= 3 && !laterAct) {
-          notResp.push({ l, why: [`Contacted ${plural(Math.floor(since), "day")} ago — no later activity recorded`], sort: -since });
-        }
-      }
-
-      if (pts > 0) contactFirst.push({ l, why: why.slice(0, 3), pts });
-    });
-
-    contactFirst.sort((a, b) => b.pts - a.pts);
-    notResp.sort((a, b) => a.sort - b.sort);
-    followUp.sort((a, b) => a.sort - b.sort);
-    return { contactFirst, notResp, followUp };
-  }
-
-  function renderAI() {
-    const { contactFirst, notResp, followUp } = computeInsights();
-    const group = (title, items, empty, max = 4) => `
-      <div class="ai-col">
-        <h4>${title}<em>${items.length}</em></h4>
-        ${items.length
-          ? items.slice(0, max).map((it) => `
-            <div class="ai-item" data-open="${esc(it.l.id)}">
-              <strong>${esc(it.l.name || "Unnamed")}</strong>
-              <ul>${it.why.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>
-            </div>`).join("") + (items.length > max ? `<div class="ai-more">+${items.length - max} more</div>` : "")
-          : `<div class="ai-empty">${empty}</div>`}
-      </div>`;
-
-    $("aiBody").innerHTML = `
-      <p class="ai-note">These are suggestions based on your recorded lead data. They are not confirmed conversions.</p>
-      <div class="ai-grid">
-        ${group("Contact first", contactFirst, "No lead needs urgent attention right now.", 5)}
-        ${group("No reply recorded", notResp, "No contacted lead is waiting for a reply.")}
-        ${group("Follow-up needed", followUp, "No follow-ups due.")}
-      </div>`;
-  }
-
   /* ---------- Pipeline board ---------- */
 
   function cardHTML(l) {
@@ -310,7 +229,6 @@
   }
   function renderAll() {
     renderKpis();
-    renderAI();
     renderView();
   }
 
