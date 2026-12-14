@@ -9,6 +9,10 @@
    WhatsApp / Instagram window). Anything later is handled by the
    separate "Template follow-ups" tab. Messages can go at any hour.
 
+   Each step can also send the photo of the service the customer asked
+   about ("photo" switch). The photo is picked by the follow-up worker
+   from the client's Services.
+
    Data:
    - client_followup_settings (existing)  -> enabled, sending_mode
        sending_mode: 'manual_approval' | 'automatic_sending'
@@ -34,16 +38,17 @@ const MAX_HOURS = 23;
 const MAX_MINUTES = MAX_HOURS * 60;
 
 const TYPES = {
-  message:  {label:'Simple message',      text:'Hi {name}, just checking in. Can I help you with anything?'},
-  website:  {label:'Website link',        needs:'website',  text:'Hi {name}, you can see everything about {business} here: {website}'},
-  review:   {label:'Google review link',  needs:'review',   text:'Hi {name}, thank you for choosing {business}! Would you share a quick review? {review_link}'},
-  payment:  {label:'Payment reminder',    needs:'payment',  text:'Hi {name}, a gentle reminder about your pending payment. You can pay here: {payment_link}'},
-  question: {label:'Ask a question',      text:'Hi {name}, what is your budget? It helps me suggest the right option for you.'},
-  offer:    {label:'Offer',               text:'Hi {name}, we have a special offer for you this week from {business}. Reply YES to know more.'},
-  catalog:  {label:'Catalog',             needs:'catalog',  text:'Hi {name}, here is our latest catalog: {catalog}'},
-  location: {label:'Location / visit',    needs:'location', text:'Hi {name}, you are welcome to visit us anytime. Here is our location: {location}'},
-  final:    {label:'Last attempt',        text:'Hi {name}, this is my last message. If you still need help, just reply here anytime.'}
+  message:   {label:'Simple message',      text:'Hi {name}, just checking in. Can I help you with anything?'},
+  website:   {label:'Website link',        needs:'website',   text:'Hi {name}, you can see everything about {business} here: {website}'},
+  review:    {label:'Google review link',  needs:'review',    text:'Hi {name}, thank you for choosing {business}! Would you share a quick review? {review_link}'},
+  instagram: {label:'Instagram link',      needs:'instagram', text:'Hi {name}, follow {business} on Instagram to see our latest work: {instagram}'},
+  question:  {label:'Ask a question',      text:'Hi {name}, what is your budget? It helps me suggest the right option for you.'},
+  offer:     {label:'Offer',               text:'Hi {name}, we have a special offer for you this week from {business}. Reply YES to know more.'},
+  final:     {label:'Last attempt',        text:'Hi {name}, this is my last message. If you still need help, just reply here anytime.'}
 };
+
+/* Message filled in when the photo switch is turned on for a step that still has the standard text. */
+const PHOTO_TEXT = 'Hi {name}, you were looking at {service}. Here is a photo. Reply here and I will help you place your order.';
 
 const UNITS = [
   {v:'minutes', t:'minutes', m:1},
@@ -51,15 +56,13 @@ const UNITS = [
 ];
 
 const LINKS = [
-  {k:'website',  t:'Website',            h:'Your main website or landing page'},
-  {k:'review',   t:'Google review link', h:'Where happy customers leave a review'},
-  {k:'catalog',  t:'Catalog',            h:'Products or services catalog'},
-  {k:'location', t:'Location',           h:'Google Maps link to your shop or office'},
-  {k:'payment',  t:'Payment link',       h:'Razorpay / UPI payment link used in payment reminders'}
+  {k:'website',   t:'Website',            h:'Your main website or landing page'},
+  {k:'review',    t:'Google review link', h:'Where happy customers leave a review'},
+  {k:'instagram', t:'Instagram link',     h:'Your Instagram profile link'}
 ];
 
-const PLACEHOLDERS = ['{name}','{business}','{website}','{review_link}','{catalog}','{location}','{payment_link}'];
-const LINK_PLACEHOLDER = {website:'{website}', review:'{review_link}', catalog:'{catalog}', location:'{location}', payment:'{payment_link}'};
+const PLACEHOLDERS = ['{name}','{business}','{service}','{website}','{review_link}','{instagram}'];
+const LINK_PLACEHOLDER = {website:'{website}', review:'{review_link}', instagram:'{instagram}'};
 
 /* Messages may go at any hour, every day. Kept in the saved config so older readers still find a window. */
 const OPEN_WINDOW = {start:'00:00', end:'23:59', days:[1,2,3,4,5,6,7]};
@@ -94,6 +97,7 @@ const STYLE = `
 .gfu-ai .sw{width:40px;height:22px}
 .gfu-ai .sw span:before{width:16px;height:16px}
 .gfu-ai .sw input:checked+span:before{transform:translateX(18px)}
+.gfu-hint{color:var(--mu);font-size:.66rem;margin:3px 0 0 49px;line-height:1.45}
 .gfu-warnline{color:#ffd37a;font-size:.68rem;margin-top:7px}
 .gfu-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .gfu-chip{font-size:.66rem;color:var(--cy);border:1px solid rgba(82,232,255,.28);border-radius:99px;padding:2px 9px;background:rgba(82,232,255,.05)}
@@ -131,14 +135,14 @@ function injectStyle(){
 function uid(){ return 's' + Math.random().toString(36).slice(2, 9); }
 
 function mk(delay, unit, type){
-  return {id:uid(), delay, unit, type, text:TYPES[type].text, ai:false};
+  return {id:uid(), delay, unit, type, text:TYPES[type].text, ai:false, photo:false};
 }
 
 function defaults(){
   return {
     version: 1,
     steps: [mk(30,'minutes','message'), mk(2,'hours','website'), mk(6,'hours','offer'), mk(20,'hours','final')],
-    links: {website:'', review:'', catalog:'', location:'', payment:''},
+    links: {website:'', review:'', instagram:''},
     stop: {
       on_reply:true, on_purchase:true, on_optout:true, max_followups:4,
       optout_words:'stop, not interested, no thanks, nahi chahiye, नहीं चाहिए'
@@ -245,13 +249,12 @@ function validate(cfg){
 function sample(text, cfg, business){
   const map = {
     '{name}':'Rahul', '{business}':business || 'your business',
+    '{service}':'Silk Saree',
     '{website}':cfg.links.website || '[website link not set]',
     '{review_link}':cfg.links.review || '[review link not set]',
-    '{catalog}':cfg.links.catalog || '[catalog link not set]',
-    '{location}':cfg.links.location || '[location link not set]',
-    '{payment_link}':cfg.links.payment || '[payment link not set]'
+    '{instagram}':cfg.links.instagram || '[Instagram link not set]'
   };
-  return String(text).replace(/\{(name|business|website|review_link|catalog|location|payment_link)\}/g, m => map[m]);
+  return String(text).replace(/\{(name|business|service|website|review_link|instagram)\}/g, m => map[m]);
 }
 
 S.register({
@@ -296,15 +299,18 @@ S.register({
         if(raw){ cfg = merge(cfg, JSON.parse(raw)); storedWhere = 'device'; }
       }catch(e){}
     }
-    const loadedCount = (cfg.steps || []).length;
-    cfg.steps = (cfg.steps || [])
-      .filter(s => s && TYPES[s.type] && UNITS.some(u => u.v === s.unit))
+    /* Only the links this page still offers are kept (older Catalog / Location / Payment links are dropped). */
+    cfg.links = Object.fromEntries(LINKS.map(l => [l.k, String((cfg.links && cfg.links[l.k]) || '')]));
+    const rawSteps = cfg.steps || [];
+    const knownSteps = rawSteps.filter(s => s && TYPES[s.type] && UNITS.some(u => u.v === s.unit));
+    const removedType = rawSteps.length - knownSteps.length;
+    cfg.steps = knownSteps
       .map(s => ({
         id: s.id || uid(), delay: s.delay, unit: s.unit,
-        type: s.type, text: s.text || '', ai: !!s.ai
+        type: s.type, text: s.text || '', ai: !!s.ai, photo: !!s.photo
       }))
       .filter(s => minutesOf(s) <= MAX_MINUTES);
-    const removedLong = loadedCount - cfg.steps.length;
+    const removedLong = knownSteps.length - cfg.steps.length;
     cfg.window = {...OPEN_WINDOW, days:OPEN_WINDOW.days.slice()};
     sortSteps(cfg);
 
@@ -340,6 +346,11 @@ S.register({
             <span class="sw"><input type="checkbox" data-sk="ai" data-i="${i}" ${s.ai?'checked':''}><span></span></span>
             Let AI write this message (uses AI tokens)
           </label>
+          <label class="gfu-ai">
+            <span class="sw"><input type="checkbox" data-sk="photo" data-i="${i}" ${s.photo?'checked':''}><span></span></span>
+            Send a photo of the service the customer asked about
+          </label>
+          ${s.photo ? `<div class="gfu-hint">The photo is taken from your Services and goes with this message on WhatsApp automatic sending. If the customer did not ask about a specific service, or it has no photo, the message goes without a photo.</div>` : ''}
           ${needs && !String(cfg.links[needs]||'').trim() ? `<div class="gfu-warnline">Add your ${esc(LINKS.find(l=>l.k===needs).t.toLowerCase())} under "Your links" for this step.</div>` : ''}
         </div>`;
     }
@@ -347,7 +358,7 @@ S.register({
     function previewHtml(){
       return cfg.steps.map((s, i) => `
         <div class="gfu-tl-i">
-          <b>${i+1}. After ${esc(delayLabel(s))} · ${esc(TYPES[s.type].label)}${i >= Number(cfg.stop.max_followups) ? ' <span class="gfu-tag warn">NOT SENT: above max</span>' : ''}</b>
+          <b>${i+1}. After ${esc(delayLabel(s))} · ${esc(TYPES[s.type].label)}${s.photo ? ' · with service photo' : ''}${i >= Number(cfg.stop.max_followups) ? ' <span class="gfu-tag warn">NOT SENT: above max</span>' : ''}</b>
           <span>${s.ai ? 'AI writes this message based on the conversation.' : esc(sample(s.text, cfg, business))}</span>
         </div>`).join('');
     }
@@ -403,6 +414,7 @@ S.register({
         <p class="gfu-intro">Choose when each message goes, counted from the customer's last message. Steps are kept in time order.</p>
         <p class="gfu-intro">These follow-ups go within ${MAX_HOURS} hours of the customer's last message, at any time of day. For customers silent longer than that, use the Template follow-ups tab.</p>
         ${removedLong > 0 ? `<div class="gfu-warnline">${removedLong} older step${removedLong === 1 ? '' : 's'} set for more than ${MAX_HOURS} hours ${removedLong === 1 ? 'was' : 'were'} removed from this list. Press Save to apply.</div>` : ''}
+        ${removedType > 0 ? `<div class="gfu-warnline">${removedType} older step${removedType === 1 ? '' : 's'} that used the Catalog, Location or Payment link ${removedType === 1 ? 'was' : 'were'} removed from this list. Press Save to apply.</div>` : ''}
         <div id="gfuSteps"></div>
         <div class="actions">
           <button type="button" class="btn" id="gfuAdd" data-act="add">+ Add step</button>
@@ -411,7 +423,7 @@ S.register({
         <div class="gfu-chips" title="Use these inside your messages">
           ${PLACEHOLDERS.map(p => `<span class="gfu-chip">${p}</span>`).join('')}
         </div>
-        <p class="note">These words in { } are replaced automatically with the customer's name, your business name and your links.</p>
+        <p class="note">These words in { } are replaced automatically with the customer's name, your business name, the service the customer asked about and your links.</p>
         <p class="note" id="gfuTokens"></p>
       </section>
 
@@ -564,9 +576,15 @@ S.register({
       if(e.type !== 'change') return;
       if(k === 'unit'){ s.unit = el.value; refreshSteps(); }
       else if(k === 'ai'){ s.ai = el.checked; refreshSteps(); }
+      else if(k === 'photo'){
+        s.photo = el.checked;
+        /* Turning the photo on for a step that still has its standard text fills in a photo-friendly message. */
+        if(s.photo && (!String(s.text).trim() || s.text === TYPES[s.type].text)) s.text = PHOTO_TEXT;
+        refreshSteps();
+      }
       else if(k === 'type'){
         const old = TYPES[s.type];
-        if(!String(s.text).trim() || s.text === old.text) s.text = TYPES[el.value].text;
+        if(!String(s.text).trim() || s.text === old.text || s.text === PHOTO_TEXT) s.text = (s.photo && s.text === PHOTO_TEXT) ? PHOTO_TEXT : TYPES[el.value].text;
         s.type = el.value;
         refreshSteps();
       }
@@ -598,7 +616,7 @@ S.register({
       const button = ev.currentTarget;
       sortSteps(cfg);
       cfg.window = {...OPEN_WINDOW, days:OPEN_WINDOW.days.slice()};
-      cfg.links = Object.fromEntries(Object.entries(cfg.links).map(([k, v]) => [k, String(v || '').trim()]));
+      cfg.links = Object.fromEntries(LINKS.map(l => [l.k, String((cfg.links && cfg.links[l.k]) || '').trim()]));
       const problem = validate(cfg);
       showErr(problem);
       if(problem){ err.scrollIntoView({behavior:'smooth', block:'center'}); return; }
