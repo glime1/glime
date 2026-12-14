@@ -407,7 +407,7 @@
   function loadPhotoSystem() {
     if (window.GlimePhoto || document.querySelector('script[src*="glime-avatar.js"]')) return;
     var s = document.createElement('script');
-    s.src = 'glime-avatar.js?v=20261013';
+    s.src = 'glime-avatar.js?v=20261214';
     s.defer = true;
     document.head.appendChild(s);
   }
