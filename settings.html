@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Settings | GLIME</title>
 <link rel="icon" type="image/svg+xml" href="glime_logo_clean.svg">
+<link rel="stylesheet" href="glime-theme.css?v=1">
+<script src="glime-theme.js?v=1"></script>
+<link rel="stylesheet" href="glime-app-shell.css">
+<script src="glime-app-shell.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="glime-dialog.js"></script>
 <script src="glime-avatar.js?v=20261214" defer></script>
@@ -20,10 +24,6 @@ a{color:inherit;text-decoration:none}
 button,input,select{font:inherit}
 button{cursor:pointer}
 .wrap{width:min(1180px,calc(100% - 24px));margin:0 auto;padding:18px 0 70px}
-.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
-.brand{display:flex;align-items:center;gap:10px;font-weight:800}
-.brand img{width:42px;height:42px}
-.back{color:var(--cy);font-size:.8rem;font-weight:800}
 .hero{margin-bottom:22px}
 .eyebrow{color:var(--cy);font-size:.68rem;letter-spacing:.14em;font-weight:800}
 h1{font-size:2rem;letter-spacing:-.035em;margin:4px 0 5px}
@@ -111,19 +111,27 @@ h1{font-size:2rem;letter-spacing:-.035em;margin:4px 0 5px}
   .row{align-items:flex-start}
   .select{min-width:135px}
 }
+
+/* ---------- Light mode (dark stays the default) ---------- */
+html[data-theme="light"] body.gas-body .sw span{background:#cbd5e1 !important}
+html[data-theme="light"] body.gas-body .sw span:before{box-shadow:0 1px 3px rgba(0,0,0,.28)}
+html[data-theme="light"] body.gas-body .sw input:checked+span{background:#19c37d !important}
+html[data-theme="light"] body.gas-body .nav,
+html[data-theme="light"] body.gas-body .channel-card,
+html[data-theme="light"] body.gas-body .mobile-nav,
+html[data-theme="light"] body.gas-body .empty,
+html[data-theme="light"] body.gas-body .error{box-shadow:0 1px 3px rgba(15,23,42,.07)}
+html[data-theme="light"] body.gas-body .mobile-nav button.active{color:#0e7490;border-color:rgba(14,116,144,.4);background:rgba(14,116,144,.08)}
+html[data-theme="light"] body.gas-body .nav button:hover{color:#000}
+html[data-theme="light"] body.gas-body .badge.on{color:#0a7a4a}
+html[data-theme="light"] body.gas-body .btn.primary{color:#031014}
+html[data-theme="light"] body.gas-body #toast{background:#fff;color:#000;box-shadow:0 10px 30px rgba(15,23,42,.16)}
 </style>
 </head>
 
-<body>
+<body data-gas-title="Settings">
+<main data-gas-content>
 <div class="wrap">
-  <div class="top">
-    <a class="brand" href="dashboard.html">
-      <img src="glime_logo_clean.svg" alt="GLIME">
-      <span id="biz">GLIME</span>
-    </a>
-    <a class="back" href="dashboard.html">← Dashboard</a>
-  </div>
-
   <div id="mobileNav" class="mobile-nav" aria-label="Settings navigation"></div>
 
   <div class="hero">
@@ -137,13 +145,14 @@ h1{font-size:2rem;letter-spacing:-.035em;margin:4px 0 5px}
       <div class="nav-title">SETTINGS</div>
     </aside>
 
-    <main id="settingsContent" class="content">
+    <section id="settingsContent" class="content">
       <div class="loading">Loading settings…</div>
-    </main>
+    </section>
   </div>
 
   <div id="toast"></div>
 </div>
+</main>
 
 <script>
 /*
@@ -156,6 +165,9 @@ h1{font-size:2rem;letter-spacing:-.035em;margin:4px 0 5px}
   - module registration
   - shared UI helpers
   - current channel-settings module
+
+  The main GLIME menu (sidebar on desktop, hamburger drawer on mobile) and the
+  dark/light toggle come from glime-app-shell.js, the same as the Leads page.
 
   Future modules/addons can be loaded after this file and register themselves:
       window.GLIME_SETTINGS.register({
@@ -225,11 +237,31 @@ const modules = new Map();
 
 function toast(message, bad=false){
   const el = $('toast');
+  const light = document.documentElement.getAttribute('data-theme') === 'light';
   el.textContent = message;
-  el.style.color = bad ? '#ff8291' : '#fff';
+  el.style.color = bad ? (light ? '#c62828' : '#ff8291') : 'var(--tx)';
   el.style.display = 'block';
   clearTimeout(el._timer);
   el._timer = setTimeout(() => el.style.display='none', 3200);
+}
+
+/* Shows the business name and client ID in the menu's account card. */
+function setShellIdentity(client){
+  const apply = () => {
+    if(window.GlimeAppShell && typeof window.GlimeAppShell.setIdentity === 'function'){
+      window.GlimeAppShell.setIdentity({
+        name: client.business_name || client.name || '',
+        clientId: client.client_id || ''
+      });
+      return true;
+    }
+    return false;
+  };
+  if(apply()) return;
+  let tries = 0;
+  const timer = setInterval(() => {
+    if(apply() || ++tries > 25) clearInterval(timer);
+  }, 200);
 }
 
 /* GLIME-themed confirm box; falls back to the native one if glime-dialog.js is missing. */
@@ -618,7 +650,7 @@ async function init(){
   }
 
   state.client = client;
-  $('biz').textContent = client.business_name || client.name || 'GLIME';
+  setShellIdentity(client);
 
   try{
     await loadChannelData();
@@ -670,6 +702,5 @@ function loadSettingsAddon(src){
   }
 })();
 </script>
-<script src="glime-access-guard.js?v=1"></script>
 </body>
 </html>
