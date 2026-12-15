@@ -22,14 +22,22 @@
    - Save draft and Publish wait for any pending background save.
    - The Category dropdown keeps the chosen category when the
      catalogue is redrawn (it used to jump back to "No category").
-   - Publish service always finishes: once the version is
-     published in the database the wizard closes, even if a later
-     refresh step failed or an earlier tap is still running. A
-     publish error is scrolled into view (it used to stay hidden at
-     the top of Step 5).
+
+   FAST PUBLISH (new):
+   - Publish no longer re-saves everything. Every Continue already
+     saved the draft, so when nothing changed since the last save
+     Publish makes ONE database call
+     (client_publish_offer_version_fast = submit + approve + publish
+     in a single transaction) and closes the wizard at once.
+   - The service card is updated on screen immediately; the full
+     catalogue reload runs in the background afterwards.
+   - If something changed since the last save, Publish saves the
+     draft first (same as before) and then publishes in one call.
+   - If the new database function is missing, it falls back to the
+     old publish flow automatically.
 
    Load order: LAST, after every other services-*.js file.
-   No backend changes.
+   Needs the Supabase function client_publish_offer_version_fast.
 ========================================================= */
 (function () {
   'use strict';
@@ -40,11 +48,18 @@
   }
 
   var byId = function (id) { return document.getElementById(id); };
+  var val = function (id) { var el = byId(id); return el ? el.value : ''; };
 
   var chain = Promise.resolve(true);
   var quiet = false;
   var dirty = false;
   var mediaLocks = 0;
+
+  /* change tracking: rev goes up on every real edit, savedRev is the
+     revision that the last successful draft save covered */
+  var rev = 0;
+  var savedRev = 0;
+  var publishing = false;
 
   /* ---------- serialized draft save ---------- */
 
@@ -53,6 +68,7 @@
       quiet = !!isQuiet;
 
       var realStep = state.step;
+      var startRev = rev;
 
       try {
         var pending;
@@ -67,7 +83,11 @@
           state.step = realStep;
         }
 
-        return await pending;
+        var ok = await pending;
+
+        if (ok && state.versionId && startRev > savedRev) savedRev = startRev;
+
+        return ok;
       } catch (e) {
         console.error(e);
         return false;
@@ -122,8 +142,23 @@
 
   openWizard = async function () {
     await chain;
-    return baseOpenWizard.apply(this, arguments);
+    var out = await baseOpenWizard.apply(this, arguments);
+    savedRev = rev; /* a freshly opened wizard matches the database */
+    return out;
   };
+
+  /* AI "Generate" fills a field without a user event: count it as an edit. */
+  if (typeof generateAI === 'function') {
+    var baseGenerateAI = generateAI;
+
+    generateAI = async function () {
+      try {
+        return await baseGenerateAI.apply(this, arguments);
+      } finally {
+        rev++;
+      }
+    };
+  }
 
   /* ---------- keep the chosen category when the catalogue redraws ----------
      fillCategorySelect() rebuilds the dropdown, which reset it to
@@ -163,7 +198,7 @@
     });
   }
 
-  /* ---------- publish that always finishes ---------- */
+  /* ---------- publish ---------- */
 
   function wizardIsOpen() {
     var w = byId('wizardOverlay');
@@ -174,7 +209,7 @@
 
   /* If the version this wizard is working on is already published in the
      database, the job is done: close the wizard and refresh the catalogue.
-     Returns true when it did so. */
+     Returns true when it did so. (Used by the fallback publish only.) */
   async function finishIfPublished() {
     if (closing || !wizardIsOpen() || !state.versionId) return false;
 
@@ -224,10 +259,8 @@
     try { a.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (_) { /* old browser */ }
   }
 
-  function onPublish() {
-    /* While a publish is running, check now and then whether it already
-       reached "published" in the database (a slow or failed refresh step
-       must not leave the wizard open). */
+  /* The old publish flow, kept as a fallback. */
+  function slowPublish() {
     var polls = 0;
 
     var watcher = setInterval(function () {
@@ -241,8 +274,9 @@
       finishIfPublished();
     }, 2500);
 
-    chain
-      .then(function () { return finishIfPublished(); })
+    var stop = function () { clearInterval(watcher); };
+
+    return finishIfPublished()
       .then(function (done) {
         if (done) return undefined;
 
@@ -252,11 +286,203 @@
             if (!finished) revealAlert();
           });
       })
+      .then(stop, function (e) { stop(); throw e; });
+  }
+
+  function hasUnsavedMedia() {
+    return (state.media || []).some(function (m) { return m && (m.file || m.carry); });
+  }
+
+  /* One database call: submit + approve + publish in one transaction. */
+  async function callFastPublish(vid) {
+    var last = null;
+
+    for (var attempt = 0; attempt < 2; attempt++) {
+      var r;
+
+      try {
+        r = await supabaseClient.rpc('client_publish_offer_version_fast', {
+          p_version_id: vid,
+          p_notes: 'Client approved from Services wizard.'
+        });
+      } catch (e) {
+        r = { error: e };
+      }
+
+      if (!r.error) return r.data || { ok: true };
+
+      last = r.error;
+
+      var msg = String(last.message || '') + ' ' + String(last.code || '');
+
+      /* the new function is not installed: use the old flow */
+      if (/PGRST202|could not find the function|schema cache/i.test(msg)) return 'fallback';
+
+      /* only a network problem is worth a second try (the call is safe to repeat) */
+      if (!/network|fetch|timeout|failed to fetch|load failed/i.test(msg)) break;
+
+      await new Promise(function (res) { setTimeout(res, 600); });
+    }
+
+    throw last;
+  }
+
+  /* Show the published service on its card right away; the real catalogue
+     reload follows in the background. */
+  function showPublishedNow(vid) {
+    try {
+      var det = null;
+
+      try {
+        det = window.GLIME_SERVICE_DETAILS && window.GLIME_SERVICE_DETAILS.buildPayload
+          ? window.GLIME_SERVICE_DETAILS.buildPayload()
+          : null;
+      } catch (_) { det = null; }
+
+      var name = val('fName').trim();
+      var desc = val('fDescription').trim();
+      var priceType = val('fPriceType') || 'fixed';
+      if (priceType === 'starting_at') priceType = 'starting_from';
+
+      if (!Array.isArray(state.services)) state.services = [];
+
+      var i = state.services.findIndex(function (x) { return x.id === state.offerId; });
+      var cur = i >= 0 ? state.services[i] : {};
+
+      var prim = (state.media || []).filter(function (m) {
+        return m && m.primary && m.type === 'image' && m.url && !/^blob:/.test(m.url);
+      })[0];
+
+      var meta = Object.assign({}, (cur.version && cur.version.metadata) || {});
+      if (det) meta.offer_details = det;
+
+      var s = Object.assign({}, cur, {
+        id: state.offerId,
+        client_id: state.client.client_id,
+        name: name,
+        short_description: val('fShort').trim(),
+        description: desc,
+        category_id: val('fCategory') || null,
+        status: 'active',
+        offer_type: val('fType') || 'service',
+        current_version_id: vid,
+        version: { id: vid, offer_id: state.offerId, status: 'published', title: name, description: desc, metadata: meta },
+        price: {
+          offer_version_id: vid,
+          amount: Number(val('fPrice') || 0),
+          currency: val('fCurrency') || 'INR',
+          price_type: priceType,
+          billing_period: val('fBilling') || null,
+          is_active: true
+        },
+        pending: null,
+        thumb: (prim && prim.url) || cur.thumb || '',
+        sdDetails: det || cur.sdDetails || null
+      });
+
+      if (i >= 0) state.services[i] = s;
+      else state.services.unshift(s);
+
+      renderAll();
+    } catch (e) {
+      console.warn('[GLIME FAST NAV] instant card update failed:', e);
+    }
+  }
+
+  /* Returns 'done', 'stop' (alert already shown) or 'fallback'. */
+  async function fastPublish() {
+    var missing = [];
+
+    if (!val('fName').trim()) missing.push('service name');
+    if (!val('fDescription').trim()) missing.push('description');
+    if (val('fPrice') === '' || Number(val('fPrice')) < 0) missing.push('price');
+
+    if (missing.length) {
+      showAlert('Complete before publishing: ' + missing.join(', ') + '.');
+      revealAlert();
+      return 'stop';
+    }
+
+    /* creator course: re-check the approval before publishing */
+    if (state.details && state.details.profile === 'creator_course' &&
+        window.GLIME_CREATOR_SERVICES && window.GLIME_CREATOR_SERVICES.refresh) {
+      try { await window.GLIME_CREATOR_SERVICES.refresh(); } catch (_) { /* keep cached status */ }
+    }
+
+    for (var n = 1; n <= 3; n++) {
+      var err = validateStep(n);
+
+      if (err) {
+        showAlert(err);
+        setStep(n);
+        revealAlert();
+        return 'stop';
+      }
+    }
+
+    /* a half-finished old-style publish: let the old flow resume it */
+    if (state.publishPending) return 'fallback';
+
+    var needSave = !state.offerId || !state.versionId || rev !== savedRev || hasUnsavedMedia();
+
+    if (needSave) {
+      var ok = await runSave(true, 0, true);
+
+      if (!ok) {
+        revealAlert();
+        return 'stop';
+      }
+
+      if (!state.versionId) return 'fallback';
+    }
+
+    var vid = state.versionId;
+    var res = await callFastPublish(vid);
+
+    if (res === 'fallback') return 'fallback';
+
+    state.publishPending = false;
+
+    showAlert('');
+    showPublishedNow(vid);
+    closeWizard();
+    toast('Service published successfully.', 'ok');
+
+    /* real reload in the background (also cancels the close-time refresh) */
+    loadServices()
+      .then(function () { return renderAll(); })
+      .catch(function (e) { console.warn('[GLIME FAST NAV] catalog refresh after publish failed:', e); });
+
+    return 'done';
+  }
+
+  function onPublish() {
+    if (publishing) return;
+
+    publishing = true;
+
+    var btn = byId('publishBtn');
+
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Publishing…';
+    }
+
+    chain
+      .then(function () { return fastPublish(); })
+      .then(function (r) { return r === 'fallback' ? slowPublish() : undefined; })
       .catch(function (e) {
         console.error(e);
+        showAlert((e && e.message) || 'Service could not be published.');
         revealAlert();
       })
-      .then(function () { clearInterval(watcher); });
+      .then(function () {
+        publishing = false;
+
+        if (btn) btn.textContent = 'Publish service';
+
+        try { updateChecklist(); } catch (_) { /* wizard closed */ }
+      });
   }
 
   function onNext() {
@@ -306,6 +532,25 @@
       else if (btn.id === 'saveDraftBtn') onSaveDraft();
       else onPublish();
     }, true);
+
+    /* Edit tracking (real user actions only, not scripted events). */
+    ['input', 'change'].forEach(function (type) {
+      overlay.addEventListener(type, function (e) {
+        if (e.isTrusted) rev++;
+      }, true);
+    });
+
+    overlay.addEventListener('click', function (e) {
+      if (!e.isTrusted) return;
+
+      var hit = e.target.closest && e.target.closest(
+        '[data-remove-variant], [data-primary], [data-remove-media], [data-sd-act], [data-ai-target], #addVariantBtn, #chooseMediaBtn'
+      );
+
+      if (hit) rev++;
+    }, true);
+
+    overlay.addEventListener('drop', function () { rev++; }, true);
   }
 
   console.log('[GLIME FAST NAV] Fast navigation addon loaded.');
