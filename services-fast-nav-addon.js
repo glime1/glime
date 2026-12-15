@@ -63,8 +63,24 @@
 
   /* ---------- serialized draft save ---------- */
 
+  var pendingSaves = 0;
+  var queuedQuiet = null;
+
   function runSave(silent, step, isQuiet) {
+    /* Several quick Continue taps: one queued save is enough, because it
+       reads the whole form when it starts. */
+    if (isQuiet && queuedQuiet && !queuedQuiet.started) return queuedQuiet.promise;
+
+    /* Nothing was edited since the last successful save: nothing to save. */
+    if (isQuiet && !pendingSaves && state.versionId && rev === savedRev && !hasUnsavedMedia()) {
+      return Promise.resolve(true);
+    }
+
+    var entry = { started: false, promise: null };
+
     var task = async function () {
+      entry.started = true;
+      if (queuedQuiet === entry) queuedQuiet = null;
       quiet = !!isQuiet;
 
       var realStep = state.step;
@@ -96,7 +112,16 @@
       }
     };
 
-    chain = chain.then(task, task);
+    pendingSaves++;
+
+    entry.promise = chain.then(task, task).then(function (v) {
+      pendingSaves = Math.max(0, pendingSaves - 1);
+      return v;
+    });
+
+    if (isQuiet) queuedQuiet = entry;
+
+    chain = entry.promise;
     return chain;
   }
 
