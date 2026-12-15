@@ -3,13 +3,15 @@
    ---------------------------------------------------------
    Registers Settings > Connector through window.GLIME_SETTINGS.
    Uses the shared UI layer (connector-ui.js).
+   - The list of connector cards and the note are shared with
+     ai-connections.html through connector-shared.js (change it there).
+   - Disconnecting a connector is done ONLY here (Settings > Connector).
+     ai-connections.html tells the client to come here.
    - ChatGPT / Claude: existing MCP status (read-only)
      When a client does not have the AI Connections module, the cards stay
      visible and the button opens the Omni plan (billing.html?plan=omni).
      What ChatGPT / Claude may see or change is decided by the client with
      ON / OFF switches (connector-permissions-addon.js).
-   - Google Calendar: existing backend (glime-google-calendar-oauth +
-     glime-calendar-gateway). No client ID / secret in the frontend.
    - Razorpay: client's own account via glime-razorpay-oauth.
    - Add-on cards (Shiprocket Cargo, GLIME Calendar, Telegram, Webhook ...):
      ONE shared list in connector-addons.js, used by this page and by
@@ -19,7 +21,6 @@
          Calendar shows in the app-shell sidebar.
        - Telegram (reports + alerts): glime-telegram-gateway
        - Webhook (Zapier / Make / n8n): glime-webhook-gateway
-   - Google OAuth returns here: settings.html?connector=google-calendar&status=...#connector
    - Razorpay OAuth returns here: settings.html?connector=razorpay&status=...&reason=...#connector
    - connector-manage-addon.js (loaded on demand): permissions list + Disconnect inside connected cards.
    WhatsApp / Instagram stay under Channels.
@@ -55,6 +56,19 @@ function patchUpgradeButtons(hub){
     act.appendChild(a);
     const badge=card.querySelector('.gcx-badge');
     if(badge)badge.textContent='Plan upgrade required';
+  });
+}
+
+/* The connector list and the note, shared with ai-connections.html (connector-shared.js).
+   Loaded on demand and isolated, like the other files below. */
+function loadShared(){
+  return new Promise(function(resolve){
+    if(window.GLIME_CONNECTOR_SHARED)return resolve(true);
+    const s=document.createElement('script');
+    s.src='connector-shared.js?v=1';
+    s.onload=function(){resolve(!!window.GLIME_CONNECTOR_SHARED);};
+    s.onerror=function(){resolve(false);};
+    document.head.appendChild(s);
   });
 }
 
@@ -175,11 +189,16 @@ S.register({
     /* Keep the upgrade button in place whenever the cards are redrawn. */
     new MutationObserver(function(){patchUpgradeButtons(hub);}).observe(hub,{childList:true,subtree:true});
 
+    /* Same connector list and note as ai-connections.html. */
+    await loadShared();
+    const SH=window.GLIME_CONNECTOR_SHARED||{};
+
     const supabaseUrl=(api.supabase&&api.supabase.supabaseUrl)||'https://ufoulgbiqgjriwapuopc.supabase.co';
     const banner=oauthBanner();
     const base={
       mcpEndpoint:supabaseUrl+'/functions/v1/glime-mcp-gateway',
-      note:{text:'WhatsApp and Instagram are managed under Channels.'}
+      only:SH.providers,
+      note:{text:SH.noteText||'WhatsApp and Instagram are managed under Channels.'}
     };
 
     UI.render(hub,{...base,status:'loading',banner:banner});

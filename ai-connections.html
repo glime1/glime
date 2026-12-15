@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="glime-app-shell.css">
 <script src="glime-theme.js?v=1"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="connector-shared.js?v=1"></script>
 <script src="connector-ui.js"></script>
 <script src="connector-addons.js"></script>
 <style>
@@ -21,6 +22,7 @@ a{color:inherit;text-decoration:none}
 .eyebrow{color:var(--cy);font-size:.68rem;letter-spacing:.14em;font-weight:800}
 h1{font-size:2rem;letter-spacing:-.035em;margin:4px 0 5px}
 .sub{color:var(--mu);font-size:.84rem}
+.sub a{color:var(--cy);font-weight:800}
 .message{display:none;margin:0 0 16px;padding:12px 14px;border-radius:12px;font-size:.8rem}
 .message.error{display:block;background:rgba(255,130,145,.08);border:1px solid rgba(255,130,145,.3);color:var(--rd)}
 .gcx-upgrade{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
@@ -35,7 +37,6 @@ html[data-theme="light"] .gcx-input{color-scheme:light}
 html[data-theme="light"] body .gcx .gcx-card[data-provider="chatgpt"] .gcx-ico.gcx-logo{color:#10A37F!important}
 html[data-theme="light"] body .gcx .gcx-card[data-provider="claude"] .gcx-ico.gcx-logo{color:#D97757!important}
 html[data-theme="light"] body .gcx .gcx-card[data-provider="gmail"] .gcx-ico.gcx-logo{color:#EA4335!important}
-html[data-theme="light"] body .gcx .gcx-card[data-provider="google-sheets"] .gcx-ico.gcx-logo{color:#34A853!important}
 html[data-theme="light"] body .gcx .gcx-card[data-provider="shopify"] .gcx-ico.gcx-logo{color:#7AB55C!important}
 html[data-theme="light"] body .gcx .gcx-card[data-provider="razorpay"] .gcx-ico.gcx-logo{color:#3395FF!important}
 html[data-theme="light"] body .gcx .gcx-card[data-provider="slack"] .gcx-ico.gcx-logo{color:#4A154B!important}
@@ -59,6 +60,7 @@ html[data-theme] body .gcx .gcx-ico.glime-mark .gm-badge svg *{stroke:#00ff88!im
     <div class="eyebrow">CONNECTOR HUB</div>
     <h1>Connector</h1>
     <p class="sub">Connect GLIME with the tools your business already uses.</p>
+    <p class="sub" style="margin-top:4px">To disconnect any connector, go to <a href="settings.html#connector">Settings &gt; Connector</a>.</p>
   </div>
 
   <div id="message" class="message" role="alert"></div>
@@ -79,15 +81,20 @@ const sb=window.supabase.createClient(
 );
 
 const UI=window.GLIME_CONNECTOR_UI;
+const SHARED=window.GLIME_CONNECTOR_SHARED||{};
 const hub=document.getElementById("hub");
 const addonsHost=document.getElementById("addons");
-/* Google Calendar and Google Drive are not shown on this page. */
-const SHOWN=["chatgpt","claude","gmail","google-sheets","shopify","razorpay","slack"];
+/* The connector list and the note are shared with Settings > Connector (connector-shared.js).
+   Disconnecting is only possible in Settings > Connector. */
 const base={
   mcpEndpoint:MCP_ENDPOINT,
-  only:SHOWN,
-  note:{text:"WhatsApp and Instagram are managed under Channels.",linkText:"Open Channels",href:"settings.html"}
+  only:SHARED.providers,
+  note:{text:SHARED.noteText||"WhatsApp and Instagram are managed under Channels.",linkText:"Open Channels",href:"settings.html"}
 };
+if(SHARED.lockDisconnect){
+  SHARED.lockDisconnect(hub);
+  SHARED.lockDisconnect(addonsHost);
+}
 
 function showError(text){
   const el=document.getElementById("message");
@@ -167,14 +174,13 @@ new MutationObserver(patchUpgradeButtons).observe(hub,{childList:true,subtree:tr
       details:res.details,
       calendarApi:res.calendarApi,
       shopifyApi:res.shopifyApi,
-      sheetsApi:res.sheetsApi,
       razorpayApi:res.razorpayApi
     });
     patchUpgradeButtons();
   }catch(error){
     console.error("Connector load error:",error);
     if(UI){
-      UI.render(hub,{...base,status:"error",states:{chatgpt:"error",claude:"error",shopify:"error","google-sheets":"error",razorpay:"error"}});
+      UI.render(hub,{...base,status:"error",states:{chatgpt:"error",claude:"error",shopify:"error",razorpay:"error"}});
     }else{
       showError("Connector status could not be loaded.");
     }
