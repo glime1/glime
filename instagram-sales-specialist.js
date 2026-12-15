@@ -152,6 +152,35 @@ async function loadMsgs() {
   if (error) { toast(error.message, true); return; }
   S.msgs = data || []; drawMsgs();
 }
+/* Photos and the WhatsApp button in the chat: links are short-lived and come from the instagram-chat-media function. */
+const CM = { urls: {}, wa: null, busy: false };
+document.head.insertAdjacentHTML('beforeend', '<style>.m .mimg{display:block;width:220px;max-width:100%;min-height:120px;object-fit:cover;border-radius:12px;background:#0002}.m .mcap{margin-top:6px}.m .mbtn{display:block;margin-top:8px;padding:8px 12px;border-radius:12px;background:#fff;color:#04110a;text-align:center;font-weight:700;text-decoration:none}.m.out .mbtn{color:#04110a}</style>');
+const hasPhoto = m => { const s = m.metadata && m.metadata.media_storage; return !!(s && s.storage_path && /^image\//i.test(s.mime_type || '')); };
+function bubble(m, txt) {
+  let h = '';
+  if (hasPhoto(m)) {
+    const c = CM.urls[m.id];
+    h = c && c.url ? `<a href="${esc(c.url)}" target="_blank" rel="noopener noreferrer"><img class="mimg" src="${esc(c.url)}" alt="Photo"></a>` : esc('📷 Photo');
+    if (txt) h += `<div class="mcap">${link(txt)}</div>`;
+  } else h = txt ? link(txt) : esc(media(m.message_type));
+  if (m.direction !== 'inbound' && m.metadata && m.metadata.whatsapp_button === true)
+    h += CM.wa ? `<a class="mbtn" href="${esc(CM.wa)}" target="_blank" rel="noopener noreferrer">Order on WhatsApp</a>` : '<span class="mbtn">Order on WhatsApp</span>';
+  return h;
+}
+async function signMedia() {
+  if (CM.busy) return;
+  const need = S.msgs.filter(m => hasPhoto(m) && !(CM.urls[m.id] && CM.urls[m.id].exp > Date.now())).map(m => m.id).slice(-60);
+  const needWa = CM.wa === null && S.msgs.some(m => m.metadata && m.metadata.whatsapp_button === true);
+  if (!need.length && !needWa) return;
+  CM.busy = true;
+  try {
+    const d = await fn('instagram-chat-media', { message_ids: need });
+    need.forEach(id => { const url = (d.urls || {})[id] || ''; CM.urls[id] = { url, exp: Date.now() + (url ? 3000e3 : 60e3) }; });
+    CM.wa = d.wa_link || '';
+    CM.busy = false;
+    if (S.sel) drawMsgs();
+  } catch (e) { CM.busy = false; console.warn('[IG] media links failed', e); }
+}
 function drawMsgs() {
   const l = S.msgs; if (!l.length) { $('msgs').innerHTML = '<div class="emp">No messages yet.</div>'; return; }
   let h = '', lastOut = -1; l.forEach((m, i) => { if (m.direction !== 'inbound') lastOut = i; });
@@ -159,11 +188,13 @@ function drawMsgs() {
     const t = new Date(m.created_at || m.provider_timestamp).getTime(), pt = i ? new Date(l[i - 1].created_at).getTime() : 0;
     if (!i || t - pt > 3600000) h += `<div class="sep">${esc(clock(t))}</div>`;
     const inn = m.direction === 'inbound', txt = String(m.text_body || '').trim();
-    h += `<div class="m ${inn ? 'in' : 'out'}">${txt ? link(txt) : esc(media(m.message_type))}</div>`;
+    h += `<div class="m ${inn ? 'in' : 'out'}">${bubble(m, txt)}</div>`;
     if (i === lastOut && !inn) { const s = String(m.status || '').toLowerCase(), f = s === 'failed' || s === 'error';
       h += `<div class="stt${f ? ' f' : ''}">${f ? 'Failed to send' : /read|seen/.test(s) ? 'Seen' : s === 'delivered' ? 'Delivered' : 'Sent'}</div>`; }
   });
   $('msgs').innerHTML = h; $('msgs').scrollTop = $('msgs').scrollHeight; winBar();
+  $('msgs').querySelectorAll('img.mimg').forEach(i => { i.onload = () => { $('msgs').scrollTop = $('msgs').scrollHeight; }; });
+  signMedia();
 }
 function winBar() {
   const el = $('win'); if (!el) return; const inb = S.msgs.filter(m => m.direction === 'inbound');
