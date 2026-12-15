@@ -1,0 +1,126 @@
+/* =========================================================
+   GLIME — SERVICES SHELL + LIGHT/DARK FIXES
+   Loaded LAST on services.html.
+   1) Layout: Services now lives inside the shared app shell
+      (glime-app-shell.js), same menu bar as ai-connections.html.
+   2) Light mode: the parts of the Services CSS / addons that have
+      hard-coded dark colours (not covered by glime-theme.css).
+   Dark mode is untouched.
+========================================================= */
+
+/* ---------- 1) layout inside the shared shell ---------- */
+.gas-col > .main[data-gas-content]{width:100%;max-width:1500px;margin:0 auto;min-width:0}
+.main[data-gas-content] .topbar{position:static !important;display:flex;grid-template-columns:none;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;border-bottom:0}
+.main[data-gas-content] .topbar > div:first-child{min-width:0;flex:1 1 260px}
+.main[data-gas-content] .top-actions{flex:0 0 auto}
+@media (max-width:899px){
+  .main[data-gas-content]{padding-left:14px;padding-right:14px}
+  .main[data-gas-content] .topbar{display:block}
+  .main[data-gas-content] .top-actions{margin-top:12px}
+}
+.gas-legacy-stubs{display:none !important}
+
+/* ---------- 2) LIGHT MODE ---------- */
+html[data-theme="light"]{
+  --gd-bg:#ffffff;--gd-bg2:#f9fafb;--gd-bd:#e5e7eb;--gd-tx:#111827;--gd-mu:#4b5563;
+  --gd-cy:#0e7490;--gd-gr:#047857;--gd-rd:#b91c1c;
+}
+html[data-theme="light"] body{background:#fff;color:#111827}
+
+/* stats / search / tools */
+html[data-theme="light"] .sv-stat{background:#fff;border-color:#e5e7eb;color:#111827}
+html[data-theme="light"] .sv-stat span{color:#4b5563}
+html[data-theme="light"] .sv-stat.on{background:#ecfeff;border-color:#0e7490}
+html[data-theme="light"] .sv-search{background:#f9fafb;border-color:#d1d5db;color:#111827}
+html[data-theme="light"] .sv-search input{background:transparent;color:#111827}
+html[data-theme="light"] .sv-search input::placeholder{color:#6b7280}
+html[data-theme="light"] .sv-search kbd,
+html[data-theme="light"] .command-btn kbd{background:#f3f4f6;border-color:#d1d5db;color:#4b5563}
+html[data-theme="light"] .select-control,
+html[data-theme="light"] .icon-btn{background:#fff;color:#111827;border-color:#d1d5db}
+
+/* service cards */
+html[data-theme="light"] .sv-card,
+html[data-theme="light"] .service-card{background:#fff;border-color:#e5e7eb;color:#111827;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+html[data-theme="light"] .sv-card h3,
+html[data-theme="light"] .service-card h3{color:#111827}
+html[data-theme="light"] .sv-card p,
+html[data-theme="light"] .service-card p{color:#4b5563}
+html[data-theme="light"] .sv-card small,
+html[data-theme="light"] .service-card small{color:#6b7280}
+html[data-theme="light"] .sv-pending{background:#fffbeb;border-color:#fcd34d;color:#92400e}
+html[data-theme="light"] .sv-creator{background:#ecfeff;border-color:#a5f3fc;color:#111827}
+html[data-theme="light"] .sv-creator p{color:#4b5563}
+
+/* small sheets (categories, custom fields) */
+html[data-theme="light"] .sv-sheet-ov{background:rgba(17,24,39,.4)}
+html[data-theme="light"] .sv-sheet{background:#fff;border-color:#e5e7eb;color:#111827}
+html[data-theme="light"] .sv-sheet-head,
+html[data-theme="light"] .sv-sheet-foot{border-color:#e5e7eb;background:#fff}
+html[data-theme="light"] .sv-sheet-head h3{color:#111827}
+html[data-theme="light"] .sv-sheet-x{color:#4b5563}
+html[data-theme="light"] .sv-crow{background:#f9fafb;border-color:#e5e7eb}
+html[data-theme="light"] .sv-crow input,
+html[data-theme="light"] .sv-sheet input,
+html[data-theme="light"] .sv-sheet select,
+html[data-theme="light"] .sv-sheet textarea{background:#fff;color:#111827;border-color:#d1d5db}
+html[data-theme="light"] .sv-crow button{background:#fff;color:#111827;border-color:#d1d5db}
+html[data-theme="light"] .sv-crow button.danger{color:#b91c1c;border-color:#fecaca}
+html[data-theme="light"] .sv-crow small,
+html[data-theme="light"] .sv-empty,
+html[data-theme="light"] .sv-note,
+html[data-theme="light"] .sv-sub{color:#4b5563}
+html[data-theme="light"] .sv-chips span{background:#f3f4f6;color:#374151;border-color:#e5e7eb}
+
+/* wizard: industry details, AI blocks, variants */
+html[data-theme="light"] .sd-vf input,
+html[data-theme="light"] .sd-vf select,
+html[data-theme="light"] .sd-block input,
+html[data-theme="light"] .sd-block select,
+html[data-theme="light"] .sd-block textarea,
+html[data-theme="light"] .sd-ai textarea{background:#fff;color:#111827;border-color:#d1d5db}
+html[data-theme="light"] .sd-ai li{background:#f9fafb;color:#111827;border-color:#e5e7eb}
+html[data-theme="light"] .sd-block,
+html[data-theme="light"] .sd-vcard,
+html[data-theme="light"] .variant-card{background:#f9fafb;border-color:#e5e7eb;color:#111827}
+html[data-theme="light"] .sd-hint,
+html[data-theme="light"] .sd-block small{color:#4b5563}
+
+/* command palette */
+html[data-theme="light"] .command-palette{background:#fff;border-color:#e5e7eb;color:#111827}
+html[data-theme="light"] .command-top{border-color:#e5e7eb}
+html[data-theme="light"] .command-top input{background:transparent;color:#111827}
+html[data-theme="light"] .command-item{color:#111827}
+html[data-theme="light"] .command-item:hover,
+html[data-theme="light"] .command-item.active{background:#f3f4f6}
+html[data-theme="light"] .command-item small{color:#6b7280}
+
+/* catalog import UI (services-catalog-import-addon) */
+html[data-theme="light"] .ci-overlay{background:rgba(17,24,39,.45)}
+html[data-theme="light"] .ci-modal,
+html[data-theme="light"] .ci-panel,
+html[data-theme="light"] .ci-card{background:#fff;color:#111827;border-color:#e5e7eb}
+html[data-theme="light"] .ci-modal h2,
+html[data-theme="light"] .ci-modal h3,
+html[data-theme="light"] .ci-modal h4,
+html[data-theme="light"] .ci-modal strong,
+html[data-theme="light"] .ci-modal b{color:#111827}
+html[data-theme="light"] .ci-modal p,
+html[data-theme="light"] .ci-modal small,
+html[data-theme="light"] .ci-modal span,
+html[data-theme="light"] .ci-modal label{color:#4b5563}
+html[data-theme="light"] .ci-modal input,
+html[data-theme="light"] .ci-modal select,
+html[data-theme="light"] .ci-modal textarea{background:#fff;color:#111827;border-color:#d1d5db}
+html[data-theme="light"] .ci-modal table,
+html[data-theme="light"] .ci-modal th,
+html[data-theme="light"] .ci-modal td{color:#111827;border-color:#e5e7eb}
+html[data-theme="light"] .ci-modal th{background:#f3f4f6}
+html[data-theme="light"] .ci-drop{background:#f9fafb;border-color:#d1d5db;color:#4b5563}
+
+/* misc: toast, wizard footer/header, boot screen */
+html[data-theme="light"] .toast{background:#fff;color:#111827;border-color:#e5e7eb;box-shadow:0 6px 20px rgba(0,0,0,.12)}
+html[data-theme="light"] .wizard-shell{background:#fff;color:#111827;border-color:#e5e7eb}
+html[data-theme="light"] .wizard-header,
+html[data-theme="light"] .wizard-footer{background:#fff;border-color:#e5e7eb}
+html[data-theme="light"] .boot-screen{background:#fff;color:#111827}
