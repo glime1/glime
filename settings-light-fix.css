@@ -1,0 +1,68 @@
+/* =========================================================
+   GLIME SETTINGS - light mode fixes
+   Teach AI / Fixed Q&A (settings-teach-ai-addon.js) and Flows
+   (settings-flows-addon.js) were written with fixed white text.
+   Everything here applies ONLY in light mode; dark mode is untouched.
+========================================================= */
+
+/* ---------- Teach AI + Fixed Q&A ---------- */
+html[data-theme="light"] .lr-root{color:var(--tx)}
+html[data-theme="light"] .lr-head p,
+html[data-theme="light"] .lr-sub,
+html[data-theme="light"] .lr-hint,
+html[data-theme="light"] .lr-note,
+html[data-theme="light"] .lr-loading,
+html[data-theme="light"] .lr-safe,
+html[data-theme="light"] .lr-empty,
+html[data-theme="light"] .lr-item .lr-q-label,
+html[data-theme="light"] .lr-tab small,
+html[data-theme="light"] .fq-tile span,
+html[data-theme="light"] .fq-count{color:var(--mu)}
+html[data-theme="light"] .lr-item p,
+html[data-theme="light"] .fq-result p{color:#1f2937}
+html[data-theme="light"] .lr-empty b{color:#000}
+html[data-theme="light"] .lr-empty{border-color:#cbd5e1}
+
+html[data-theme="light"] .lr-input,
+html[data-theme="light"] .lr-textarea{color:#000;background:#fff;border-color:#d1d5db}
+html[data-theme="light"] .lr-input::placeholder,
+html[data-theme="light"] .lr-textarea::placeholder{color:#9ca3af}
+html[data-theme="light"] .lr-input:focus,
+html[data-theme="light"] .lr-textarea:focus{border-color:#0e7490}
+
+html[data-theme="light"] .lr-btn{color:#111827;border-color:#cbd5e1}
+html[data-theme="light"] .lr-btn.primary{color:#031014;border:0}
+html[data-theme="light"] .lr-btn.danger{color:#c62828;border-color:rgba(198,40,40,.4)}
+html[data-theme="light"] .lr-link{color:#0e7490}
+
+html[data-theme="light"] .lr-chip{color:#111827;border-color:#cbd5e1}
+html[data-theme="light"] .lr-chip.active{background:#0f172a;color:#fff;border-color:#0f172a}
+
+html[data-theme="light"] .lr-pill{border-color:#cbd5e1}
+html[data-theme="light"] .lr-pill.on{color:#0a7a4a;border-color:rgba(10,122,74,.4)}
+html[data-theme="light"] .lr-pill.wait{color:#0e7490;border-color:rgba(14,116,144,.4)}
+html[data-theme="light"] .lr-pill.warn{color:#c62828;border-color:rgba(198,40,40,.45)}
+
+html[data-theme="light"] .lr-tab{color:#111827}
+html[data-theme="light"] .lr-tab.active{border-color:#0e7490;background:rgba(14,116,144,.08)}
+html[data-theme="light"] .lr-card,
+html[data-theme="light"] .fq-tile,
+html[data-theme="light"] .lr-tab{box-shadow:0 1px 3px rgba(15,23,42,.07)}
+
+html[data-theme="light"] .lr-err{color:#7f1d1d}
+html[data-theme="light"] .fq-limit{color:#7f1d1d}
+html[data-theme="light"] .fq-banner b{color:#0a7a4a}
+html[data-theme="light"] .fq-kw{border-color:#cbd5e1;background:rgba(0,0,0,.04)}
+html[data-theme="light"] .fq-bar{background:rgba(0,0,0,.1)}
+html[data-theme="light"] .fq-count.over{color:#c62828}
+html[data-theme="light"] .fq-result.hit{border-color:rgba(10,122,74,.45)}
+
+/* ---------- Flows ---------- */
+/* the phone-style preview card is always dark, so it keeps its own light text */
+html[data-theme="light"] #flPrev>div{
+  --tx:#f4fbfd;--mu:#9cabb9;--bd:rgba(184,222,234,.22);
+  color:#f4fbfd;
+}
+html[data-theme="light"] .empty[style*="#ffd58a"]{color:#9a5b00 !important}
+html[data-theme="light"] #flLiveModal a{color:#0e7490 !important}
+html[data-theme="light"] #flLiveModal{background:rgba(15,23,42,.55) !important}
