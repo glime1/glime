@@ -156,11 +156,13 @@ async function loadMsgs() {
 const CM = { urls: {}, wa: null, busy: false };
 document.head.insertAdjacentHTML('beforeend', '<style>.m .mimg{display:block;width:220px;max-width:100%;min-height:120px;object-fit:cover;border-radius:12px;background:#0002}.m .mcap{margin-top:6px}.m .mbtn{display:block;margin-top:8px;padding:8px 12px;border-radius:12px;background:#fff;color:#04110a;text-align:center;font-weight:700;text-decoration:none}.m.out .mbtn{color:#04110a}</style>');
 const hasPhoto = m => { const s = m.metadata && m.metadata.media_storage; return !!(s && s.storage_path && /^image\//i.test(s.mime_type || '')); };
+/* Tapping a photo opens it through photo.html so the address bar shows glime.online (only GLIME's own Supabase photo links; anything else opens directly). */
+const viewUrl = u => { try { const x = new URL(u); return x.hostname === 'ufoulgbiqgjriwapuopc.supabase.co' && x.pathname.indexOf('/storage/v1/object/sign/client-assets/') === 0 ? 'photo.html?f=' + encodeURIComponent(u) : u; } catch { return u; } };
 function bubble(m, txt) {
   let h = '';
   if (hasPhoto(m)) {
     const c = CM.urls[m.id];
-    h = c && c.url ? `<a href="${esc(c.url)}" target="_blank" rel="noopener noreferrer"><img class="mimg" src="${esc(c.url)}" alt="Photo"></a>` : esc('📷 Photo');
+    h = c && c.url ? `<a href="${esc(viewUrl(c.url))}" target="_blank" rel="noopener noreferrer"><img class="mimg" src="${esc(c.url)}" alt="Photo"></a>` : esc('📷 Photo');
     if (txt) h += `<div class="mcap">${link(txt)}</div>`;
   } else h = txt ? link(txt) : esc(media(m.message_type));
   if (m.direction !== 'inbound' && m.metadata && m.metadata.whatsapp_button === true)
