@@ -7,7 +7,7 @@ const db = window.supabase.createClient(SB_URL, SB_KEY);
 window.supabaseClient = db;
 
 const S = {
-  clientId: null, businessName: "", customers: [], orders: [], leads: [], wa: [], ig: [], fu: [],
+  clientId: null, businessName: "", customers: [], orders: [], allOrders: [], leads: [], wa: [], ig: [], fu: [],
   meta: new Map(), sel: null, tab: "overview", range: 7,
   f: { q: "", seg: "all", tag: "all", status: "all", minOrders: 0, minSpent: 0, sort: "recent" }
 };
@@ -63,6 +63,9 @@ const ic = (n, extra = "") => `<svg class="i ${extra}" viewBox="0 0 24 24" aria-
 const amt = (o) => Number(o.total_amount ?? o.price_at_order ?? 0) || 0;
 const BAD = new Set(["cancelled", "draft", "refunded", "returned", "cancel_requested"]);
 const valid = (o) => !BAD.has(String(o.status || "").toLowerCase());
+/* A customer exists only after payment: paid, or payment is processing. */
+const PAY_OK = new Set(["paid", "partially_paid", "captured", "success", "succeeded", "processing", "authorized", "in_progress", "initiated", "payment_processing"]);
+const lc = (v) => String(v || "").toLowerCase();
 const ts = (v) => { const t = new Date(v).getTime(); return Number.isNaN(t) ? 0 : t; };
 const fmtDate = (v) => { const t = ts(v); return t ? new Date(t).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "—"; };
 const rel = (v) => {
@@ -137,29 +140,45 @@ async function resolveClient() {
 
 async function loadAll() {
   const c = S.clientId;
-  const [customers, orders, leads, wa, ig, fu] = await Promise.all([
+  const [customers, orders, leads, wa, ig, fu, pays] = await Promise.all([
     fetchAll("customers", "id,client_id,name,mobile,house_no,village_locality,district,state,pincode,landmark,created_at,updated_at", c),
     fetchAll("orders", "id,customer_id,lead_id,order_number,product_title,quantity,price_at_order,total_amount,paid_amount,status,payment_status,fulfillment_status,source_channel,customer_note,internal_note,created_at,updated_at", c),
-    fetchAll("leads", "id,customer_id,name,mobile,email,source,status,notes,created_at", c, true),
+    fetchAll("leads", "id,customer_id,name,mobile,whatsapp,email,source,status,notes,created_at", c, true),
     fetchAll("whatsapp_conversations", "id,customer_id,lead_id,customer_phone,last_message_at,last_message_preview,status,created_at", c, true),
     fetchAll("instagram_conversations", "id,customer_id,lead_id,username,last_message_at,status,created_at", c, true),
-    fetchAll("follow_up_cases", "id,lead_id,status,channel,trigger_source,created_at", c, true)
+    fetchAll("follow_up_cases", "id,lead_id,status,channel,trigger_source,created_at", c, true),
+    fetchAll("order_payments", "id,order_id,status", c, true)
   ]);
-  Object.assign(S, { customers, orders, leads, wa, ig, fu });
+  /* Only customers with a paid (or payment-processing) order are shown. Leads and unpaid orders never become customers here. */
+  const payOk = new Set(pays.filter((p) => PAY_OK.has(lc(p.status))).map((p) => p.order_id));
+  const paidOrders = orders.filter((o) => valid(o) && (PAY_OK.has(lc(o.payment_status)) || Number(o.paid_amount || 0) > 0 || payOk.has(o.id)));
+  const buyers = new Set(paidOrders.map((o) => o.customer_id).filter(Boolean));
+  Object.assign(S, { customers: customers.filter((x) => buyers.has(x.id)), orders: paidOrders, allOrders: orders, leads, wa, ig, fu });
 }
 
 /* ---------- metrics ---------- */
 function buildMeta() {
   const m = new Map();
-  for (const c of S.customers) m.set(c.id, { c, orders: [], all: [], spent: 0, first: 0, last: 0, leads: [], wa: [], ig: [], fu: [], tags: [], status: "Active", source: "", email: "", repeatAt: 0 });
+  for (const c of S.customers) m.set(c.id, { c, orders: [], all: [], spent: 0, first: 0, last: 0, leads: [], wa: [], ig: [], fu: [], tags: [], status: "Active", source: "", email: "", repeatAt: 0, srcEv: [] });
+  /* match by last 10 digits so +91 / 91 / plain numbers all link to the same customer */
+  const d10 = (v) => { const d = String(v || "").replace(/\D/g, "").slice(-10); return d.length === 10 && !d.startsWith("0000") ? d : ""; };
+  const byPhone = new Map();
+  for (const c of S.customers) { const k = d10(c.mobile); if (k) byPhone.set(k, c.id); }
+  const leadById = new Map(S.leads.map((l) => [l.id, l]));
   const leadOwner = new Map();
-  for (const l of S.leads) { const x = m.get(l.customer_id); if (x) { x.leads.push(l); leadOwner.set(l.id, l.customer_id); } }
+  const link = (l, cid) => { const x = m.get(cid); if (!x) return; if (!x.leads.includes(l)) x.leads.push(l); if (!leadOwner.has(l.id)) leadOwner.set(l.id, cid); };
+  for (const l of S.leads) { link(l, l.customer_id); link(l, byPhone.get(d10(l.mobile))); link(l, byPhone.get(d10(l.whatsapp))); }
+  for (const o of S.allOrders) {
+    const x = m.get(o.customer_id); if (!x) continue;
+    const l = leadById.get(o.lead_id); if (l) link(l, o.customer_id);
+    const s = normSrc(o.source_channel); if (s) x.srcEv.push({ t: ts(o.created_at), s });
+  }
   for (const o of S.orders) {
     const x = m.get(o.customer_id); if (!x) continue;
     x.all.push(o);
     if (valid(o)) { x.orders.push(o); x.spent += amt(o); }
   }
-  for (const w of S.wa) { const x = m.get(w.customer_id) || m.get(leadOwner.get(w.lead_id)); if (x) x.wa.push(w); }
+  for (const w of S.wa) { const x = m.get(w.customer_id) || m.get(leadOwner.get(w.lead_id)) || m.get(byPhone.get(d10(w.customer_phone))); if (x) x.wa.push(w); }
   for (const g of S.ig) { const x = m.get(g.customer_id) || m.get(leadOwner.get(g.lead_id)); if (x) x.ig.push(g); }
   for (const f of S.fu) { const x = m.get(leadOwner.get(f.lead_id)); if (x) x.fu.push(f); }
   const now = Date.now();
@@ -169,9 +188,12 @@ function buildMeta() {
     x.first = ts(x.orders[0]?.created_at); x.last = ts(x.orders[x.orders.length - 1]?.created_at);
     x.repeatAt = ts(x.orders[1]?.created_at);
     x.email = x.leads.find((l) => l.email)?.email || "";
-    const ls = x.leads.map((l) => normSrc(l.source)).find(Boolean);
-    const os = x.orders.map((o) => normSrc(o.source_channel)).find(Boolean);
-    x.source = ls || os || (x.ig.length ? "Instagram" : x.wa.length ? "WhatsApp" : "Offline");
+    /* Lead source: earliest real channel (Instagram / WhatsApp / Website…) from leads, conversations or orders. Offline only if nothing else is known. */
+    for (const l of x.leads) { const s = normSrc(l.source); if (s) x.srcEv.push({ t: ts(l.created_at), s }); }
+    for (const g of x.ig) x.srcEv.push({ t: ts(g.created_at), s: "Instagram" });
+    for (const w of x.wa) x.srcEv.push({ t: ts(w.created_at), s: "WhatsApp" });
+    const pick = (list) => list.slice().sort((a, b) => a.t - b.t)[0]?.s;
+    x.source = pick(x.srcEv.filter((e) => e.s !== "Offline")) || pick(x.srcEv) || "";
     const lastAct = Math.max(x.last, ts(x.c.created_at), ...x.wa.map((w) => ts(w.last_message_at)), ...x.ig.map((g) => ts(g.last_message_at)));
     x.activity = lastAct;
     const dormant = (x.last ? now - x.last : now - ts(x.c.created_at)) > 60 * DAY;
@@ -254,7 +276,7 @@ function filtered() {
 function renderList() {
   const list = filtered();
   $("listCount").textContent = "(" + num(list.length) + ")";
-  if (!list.length) { $("custList").innerHTML = `<div class="empty">${S.customers.length ? "No customers match these filters." : "No customers yet. Add your first customer."}</div>`; return; }
+  if (!list.length) { $("custList").innerHTML = `<div class="empty">${S.customers.length ? "No customers match these filters." : "No customers yet. A customer appears here after their first payment."}</div>`; return; }
   $("custList").innerHTML = list.map((x) => {
     const tg = x.tags.slice(0, 2).map((t) => `<span class="tag ${t[1]}">${esc(t[0])}</span>`).join("");
     return `<button type="button" class="crow ${x.c.id === S.sel ? "sel" : ""}" data-id="${esc(x.c.id)}">${avatar(x.c.name)}<div class="cinfo"><b>${esc(x.c.name || "Customer")}</b><small>${esc(x.c.mobile || "—")}</small><div class="ctags">${tg}</div></div><div class="cmeta"><b>${x.orders.length} order${x.orders.length === 1 ? "" : "s"}</b><strong>${money(x.spent)}</strong><small>${x.last ? esc(rel(x.last)) : "No orders"}</small></div><span class="dots" data-copy="${esc(x.c.mobile || "")}" title="Copy number">${ic("dots")}</span></button>`;
@@ -339,15 +361,13 @@ function renderSide() {
   const x = M(S.sel);
   if (!x) { $("sidePanel").innerHTML = ""; return; }
   const dsl = x.last ? Math.floor((Date.now() - x.last) / DAY) : null;
+  /* AI Insights: only facts backed by real order / conversation data (no generic filler) */
   const ins = [];
   if (x.orders.length >= 2) ins.push(["Likely to buy again", dsl !== null && dsl <= 45 ? "High likelihood" : dsl !== null && dsl <= 90 ? "Medium likelihood" : "Low likelihood", `Based on ${x.orders.length} orders, last ${dsl} day${dsl === 1 ? "" : "s"} ago`, "star", "c-green"]);
-  else if (x.orders.length === 1) ins.push(["First purchase done", "Follow up to get a repeat order", `Last order ${rel(x.last)}`, "star", "c-green"]);
-  else ins.push(["No purchase yet", "Send an offer to convert", "Customer has not ordered", "star", "c-green"]);
   const tp = topProducts(x).rows[0];
-  if (tp && tp[0] !== "Others") ins.push(["Prefers " + tp[0], `Based on ${x.orders.length} order${x.orders.length === 1 ? "" : "s"}`, "", "box", "c-blue"]);
+  if (x.orders.length >= 2 && tp && tp[0] !== "Others") ins.push(["Prefers " + tp[0], `Based on ${x.orders.length} orders`, "", "box", "c-blue"]);
   const igC = x.ig.length, waC = x.wa.length;
   if (igC + waC) ins.push(["Most active on " + (igC > waC ? "Instagram" : "WhatsApp"), `${Math.max(igC, waC)} conversation${Math.max(igC, waC) === 1 ? "" : "s"}`, "", igC > waC ? "insta" : "msg", "c-purple"]);
-  if (x.vip || x.hv || x.orders.length >= 3) ins.push(["Good candidate for loyalty offer", x.vip ? "VIP customer" : "High engagement", "", "gift", "c-amber"]);
   const ev = [];
   for (const o of x.all.slice(0, 6)) {
     ev.push({ t: o.created_at, ic: "cart", a: `Order ${orderNo(o)} placed`, c: "c-blue" });
@@ -359,7 +379,7 @@ function renderSide() {
   for (const f of x.fu.slice(0, 2)) ev.push({ t: f.created_at, ic: "check", a: "Follow-up " + String(f.status || "started").replace(/_/g, " "), c: "c-blue" });
   ev.sort((a, b) => ts(b.t) - ts(a.t));
   const qa = [["Create Order", "cart", "orders.html"], ["Add Follow-up", "repeat", "follow-up.html"], ["Send Message", "mail", x.c.mobile ? "https://wa.me/" + waNum(x.c.mobile) : "whatsapp-sales-specialist.html"], ["Add Note", "note", "#note"]];
-  $("sidePanel").innerHTML = `<div class="sc"><h3><span>${ic("star")} AI Insights</span></h3>${ins.map((i) => `<div class="ins"><span class="ico ${i[4]}">${ic(i[3])}</span><div><b>${esc(i[0])}</b><small>${esc(i[1])}${i[2] ? " · " + esc(i[2]) : ""}</small></div></div>`).join("")}</div>
+  $("sidePanel").innerHTML = `${ins.length ? `<div class="sc"><h3><span>${ic("star")} AI Insights</span></h3>${ins.map((i) => `<div class="ins"><span class="ico ${i[4]}">${ic(i[3])}</span><div><b>${esc(i[0])}</b><small>${esc(i[1])}${i[2] ? " · " + esc(i[2]) : ""}</small></div></div>`).join("")}</div>` : ""}
   <div class="sc"><h3><span>Recent Activity</span></h3>${ev.length ? ev.slice(0, 5).map((e) => `<div class="ins"><span class="ico ${e.c}">${ic(e.ic)}</span><div><b>${esc(e.a)}</b><small>${esc(rel(e.t))}</small></div></div>`).join("") : '<div class="empty" style="padding:14px">No activity yet</div>'}</div>
   <div class="sc"><h3><span>Quick Actions</span></h3>${qa.map((q) => `<a class="qa" href="${q[2]}" ${q[2].startsWith("http") ? 'target="_blank" rel="noopener"' : ""} ${q[2] === "#note" ? 'data-tab="notes"' : ""}>${ic(q[1])}<span>${q[0]}</span><span class="ch">${ic("right")}</span></a>`).join("")}</div>`;
 }
