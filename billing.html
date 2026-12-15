@@ -230,8 +230,8 @@ h1,h2,h3,p{margin:0}
 </section>
 
 <section class="section card" id="metaNote">
-  <h3>WhatsApp message charges — Meta's new policy</h3>
-  <div class="small muted">From 1 October 2026, Meta charges per message on WhatsApp, including template messages (Utility and Marketing). You can pay in either one place: add your own payment method in Meta when you connect WhatsApp, or keep balance in your GLIME wallet.</div>
+  <h3>WhatsApp message charges — pay Meta directly</h3>
+  <div class="small muted">From 1 October 2026, Meta charges per message on WhatsApp, including template messages. You can add your own payment method directly in Meta (WhatsApp Manager → Payment settings), and Meta will bill you for these charges itself.</div>
   <div class="actions"><a class="btn sm primary" target="_blank" rel="noopener noreferrer" href="https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing">Read Meta's policy ↗</a><a class="btn sm" data-support-link target="_blank" rel="noopener noreferrer" href="https://wa.me/918504926242?text=Hi%20GLIME%20Team!">💬 Ask us on WhatsApp</a></div>
 </section>
 
@@ -650,8 +650,8 @@ async function loadRates(){
     const {data,error}=await sb.from('glime_billing_usage_rates').select('usage_code,name,unit,customer_unit_price,currency,active').eq('active',true).order('usage_code');
     if(error)throw error;
     /* These rates are only hidden from this list (they are not removed from billing):
-       AI usage, Voice, Instagram follow-up, SMS, Email and the UPI payment fee. */
-    const HIDE_RATES=['ai_token','voice_minute','instagram_followup','sms_message','email_message','upi_payment_fee'];
+       AI usage, Voice, Instagram follow-up, SMS, Email, the UPI payment fee and WhatsApp templates. */
+    const HIDE_RATES=['ai_token','voice_minute','instagram_followup','sms_message','email_message','upi_payment_fee','whatsapp_template_utility','whatsapp_template_marketing'];
     state.rates=(data||[]).filter(r=>r.customer_unit_price!=null&&!HIDE_RATES.includes(r.usage_code));
   }catch(e){state.rates=null}
   renderRates();

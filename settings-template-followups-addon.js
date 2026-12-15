@@ -55,7 +55,7 @@
     container.innerHTML =
       '<div class="section-head"><h2>Template follow-ups</h2><p>After a customer has been silent for more than 24 hours, WhatsApp only allows Meta-approved templates. Choose which of your templates GLIME may use, and when. Delivery updates (shipped, out for delivery, delivered) go out automatically and are not set here.</p></div>' +
       (warn.length ? '<div class="empty" style="margin-bottom:14px;color:#ffd58a">' + warn.map(function (w) { return '• ' + esc(w); }).join('<br>') + '<br><a href="follow-up.html" style="color:var(--cy);font-weight:700">Open Follow-up page →</a></div>' : '') +
-      (pend.length ? '<div class="section-head"><h2>Waiting for your approval (' + pend.length + ')</h2><p>These Marketing messages are ready. Nothing is sent until you press Approve and send. Each costs ₹1.20.</p></div>' + pend.map(function (q) {
+      (pend.length ? '<div class="section-head"><h2>Waiting for your approval (' + pend.length + ')</h2><p>These Marketing messages are ready. Nothing is sent until you press Approve and send. Meta bills these charges to your own payment method.</p></div>' + pend.map(function (q) {
         var pl = q.action_payload || {};
         return '<section class="channel-card" style="margin-bottom:12px"><b>' + esc(q.target_label || 'Customer') + '</b><p class="note" style="white-space:pre-wrap">' + esc(pl.message || '') + '</p><small class="note">Template: ' + esc(pl.template_name || '') + ' · ' + esc(fmt(q.created_at)) + '</small>' +
           '<div class="actions"><button class="btn primary" data-tf-act="approve" data-id="' + esc(q.id) + '">Approve and send</button><button class="btn" data-tf-act="dismiss" data-id="' + esc(q.id) + '">Dismiss</button></div></section>';
@@ -63,9 +63,9 @@
       '<section class="channel-card">' +
       '<div class="row" style="border-top:0"><div class="row-info"><b>Use template follow-ups</b><small>Off by default. Nothing is sent to customers while this is off.</small></div>' +
       '<label class="sw"><input type="checkbox" id="tfEnabled"' + (s.enabled ? ' checked' : '') + '><span></span></label></div>' +
-      '<div class="row"><div class="row-info"><b>Utility template</b><small>Sent automatically, once, to a customer who went quiet. Costs ₹0.80 per message. <a href="follow-up.html" style="color:var(--cy);font-weight:700">Create a new one</a></small></div>' +
+      '<div class="row"><div class="row-info"><b>Utility template</b><small>Sent automatically, once, to a customer who went quiet. Meta bills the charge to your own payment method. <a href="follow-up.html" style="color:var(--cy);font-weight:700">Create a new one</a></small></div>' +
       '<select class="select" id="tfUtil">' + opts(okU, s.utility_template_id) + '</select></div>' +
-      '<div class="row"><div class="row-info"><b>Marketing template</b><small>GLIME prepares it, and it is sent only after you approve it. Costs ₹1.20 per message. For an offer with a photo, use Broadcast instead.</small></div>' +
+      '<div class="row"><div class="row-info"><b>Marketing template</b><small>GLIME prepares it, and it is sent only after you approve it. Meta bills the charge to your own payment method. For an offer with a photo, use Broadcast instead.</small></div>' +
       '<select class="select" id="tfMkt">' + opts(okM, s.marketing_template_id) + '</select></div>' +
       '<div class="row"><div class="row-info"><b>Send utility after (hours of silence)</b><small>24 to 168.</small></div>' + num('tfUH', s.utility_after_hours || 25, 24, 168) + '</div>' +
       '<div class="row"><div class="row-info"><b>Prepare marketing after (days of silence)</b><small>2 to 30.</small></div>' + num('tfMD', s.marketing_after_days || 3, 2, 30) + '</div>' +
@@ -84,7 +84,7 @@
     Array.prototype.forEach.call(container.querySelectorAll('[data-tf-act]'), function (btn) {
       btn.onclick = async function () {
         var act = btn.getAttribute('data-tf-act'), id = btn.getAttribute('data-id');
-        if (act === 'approve' && !(await G.ui.confirm('Send this Marketing template message to the customer now? ₹1.20 will be charged.', { title: 'Approve and send', confirmText: 'Send' }))) return;
+        if (act === 'approve' && !(await G.ui.confirm('Send this Marketing template message to the customer now? Meta will charge your payment method.', { title: 'Approve and send', confirmText: 'Send' }))) return;
         btn.disabled = true;
         var res = await sb.functions.invoke('whatsapp-template-sync', { body: { action: act, request_id: id } });
         if (res.error) { toast((await errText(res.error)) || 'Could not complete this. Nothing was sent.', true); btn.disabled = false; render(ctx); return; }

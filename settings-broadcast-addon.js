@@ -18,7 +18,6 @@
   var sb = G.api.supabase, esc = G.ui.escapeHtml, toast = G.ui.toast;
 
   var MAX_PER_BROADCAST = 1000;
-  var COST = { utility: 0.8, marketing: 1.2 };
   var PHOTO_BUCKET = 'client-assets';
   var PHOTO_MAX = 5 * 1024 * 1024;
   var PHOTO_TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png' };
@@ -137,7 +136,6 @@
     try { return new Date(v).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; }
   }
 
-  function money(n) { return '₹' + n.toFixed(2).replace(/\.00$/, ''); }
 
   function num(v) { var n = Number(v); return isFinite(n) && n > 0 ? Math.floor(n) : 0; }
 
@@ -293,7 +291,7 @@
       '<select class="select" id="bcWhen"><option value="now">Send now</option><option value="later">Schedule for later</option></select></div>' +
       '<div class="row" id="bcAtRow" style="display:none"><div class="row-info"><b>Date and time</b><small>Your local time.</small></div><input class="gbc-in" id="bcAt" type="datetime-local"></div>' +
       '<div class="actions"><button class="btn primary" id="bcSend"' + (!connected || !templates.length ? ' disabled' : '') + '>Send broadcast</button></div>' +
-      '<p class="note">Each message uses your WhatsApp wallet: utility templates cost ' + money(COST.utility) + ' and marketing templates ' + money(COST.marketing) + ' per message. Customers who replied STOP are skipped automatically. Up to ' + MAX_PER_BROADCAST + ' leads per broadcast.</p>' +
+      '<p class="note">WhatsApp charges for these messages are billed by Meta directly to the payment method you add in Meta. Customers who replied STOP are skipped automatically. Up to ' + MAX_PER_BROADCAST + ' leads per broadcast.</p>' +
       '</section>' +
 
       '<div class="section-head" style="margin-top:20px"><h2>Recent broadcasts</h2><p>Tap a broadcast to see its report.</p></div><div id="bcHist"></div>';
@@ -509,12 +507,11 @@
     function refresh() {
       var a = audience();
       var t = selTpl();
-      var rate = t ? (COST[t.category] || COST.marketing) : COST.marketing;
       $('bcCount').textContent = a.final.length + (a.final.length === 1 ? ' lead will get this' : ' leads will get this');
       var bits = [a.matched + ' leads match'];
       if (a.noPhone) bits.push(a.noPhone + ' skipped: no valid WhatsApp number');
       if (a.dupes) bits.push(a.dupes + ' skipped: same number twice');
-      $('bcSub').textContent = bits.join(' · ') + '. Estimated cost ' + money(a.final.length * rate) + '.';
+      $('bcSub').textContent = bits.join(' · ') + '.';
       var w = $('bcWarn');
       if (a.capped) { w.style.display = ''; w.textContent = 'Only the first ' + MAX_PER_BROADCAST + ' leads can go in one broadcast. Send another broadcast for the rest.'; }
       else if (f.seg === 'status' && !Object.keys(f.statuses).some(function (k) { return f.statuses[k]; })) { w.style.display = ''; w.textContent = 'Tick at least one lead status above.'; }
@@ -577,10 +574,9 @@
         if (d.getTime() > Date.now() + 30 * 86400000) { toast('You can schedule up to 30 days ahead.', true); return; }
         at = d.toISOString();
       }
-      var rate = COST[t.category] || COST.marketing;
       var name = f.name.trim() || ('Broadcast ' + new Date().toLocaleDateString());
       var ok = await G.ui.confirm(
-        'Send "' + t.name + '" to ' + a.final.length + ' lead' + (a.final.length === 1 ? '' : 's') + (at ? ' on ' + fmt(at) : ' now') + '? Estimated cost ' + money(a.final.length * rate) + '. This cannot be undone once messages start going out.',
+        'Send "' + t.name + '" to ' + a.final.length + ' lead' + (a.final.length === 1 ? '' : 's') + (at ? ' on ' + fmt(at) : ' now') + '? Meta will charge your payment method for these messages. This cannot be undone once messages start going out.',
         { title: 'Send broadcast', confirmText: at ? 'Schedule' : 'Send' }
       );
       if (!ok) return;
