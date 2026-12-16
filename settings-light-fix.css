@@ -1,7 +1,9 @@
 /* =========================================================
    GLIME SETTINGS - light mode fixes
-   Teach AI / Fixed Q&A (settings-teach-ai-addon.js) and Flows
-   (settings-flows-addon.js) were written with fixed white text.
+   Teach AI / Fixed Q&A (settings-teach-ai-addon.js), Flows
+   (settings-flows-addon.js) and Quick Buttons
+   (settings-quick-buttons-addon.js + settings-quick-buttons-assist-addon.js)
+   were written with fixed white text.
    Everything here applies ONLY in light mode; dark mode is untouched.
 ========================================================= */
 
@@ -66,3 +68,78 @@ html[data-theme="light"] #flPrev>div{
 html[data-theme="light"] .empty[style*="#ffd58a"]{color:#9a5b00 !important}
 html[data-theme="light"] #flLiveModal a{color:#0e7490 !important}
 html[data-theme="light"] #flLiveModal{background:rgba(15,23,42,.55) !important}
+
+/* ---------- Quick Buttons ---------- */
+html[data-theme="light"] .qb-root{color:var(--tx)}
+html[data-theme="light"] .qb-head p,
+html[data-theme="light"] .qb-sub,
+html[data-theme="light"] .qb-hint,
+html[data-theme="light"] .qb-note,
+html[data-theme="light"] .qb-loading,
+html[data-theme="light"] .qb-safe,
+html[data-theme="light"] .qb-empty,
+html[data-theme="light"] .qb-count,
+html[data-theme="light"] .qb-check span{color:var(--mu)}
+html[data-theme="light"] .qb-item p{color:#1f2937}
+html[data-theme="light"] .qb-empty b{color:#000}
+html[data-theme="light"] .qb-empty{border-color:#cbd5e1}
+html[data-theme="light"] .qb-count.over{color:#c62828}
+html[data-theme="light"] .qb-banner b{color:#0a7a4a}
+html[data-theme="light"] .qb-err{color:#7f1d1d}
+
+html[data-theme="light"] .qb-input,
+html[data-theme="light"] .qb-textarea,
+html[data-theme="light"] .qb-select{color:#000;background:#fff;border-color:#d1d5db}
+html[data-theme="light"] .qb-input::placeholder,
+html[data-theme="light"] .qb-textarea::placeholder{color:#9ca3af}
+html[data-theme="light"] .qb-input:focus,
+html[data-theme="light"] .qb-textarea:focus,
+html[data-theme="light"] .qb-select:focus{border-color:#0e7490}
+
+html[data-theme="light"] .qb-btn{color:#111827;border-color:#cbd5e1}
+html[data-theme="light"] .qb-btn.primary{color:#031014;border:0}
+html[data-theme="light"] .qb-btn.danger{color:#c62828;border-color:rgba(198,40,40,.4)}
+html[data-theme="light"] .qb-btn.review{color:#0e7490;border-color:rgba(14,116,144,.5)}
+
+html[data-theme="light"] .qb-tab{color:#111827}
+html[data-theme="light"] .qb-tab .qb-tab-n{border-color:#cbd5e1}
+html[data-theme="light"] .qb-chip{color:#111827;border-color:#cbd5e1}
+html[data-theme="light"] .qb-chip.active{background:#0f172a;color:#fff;border-color:#0f172a}
+
+html[data-theme="light"] .qb-pill{border-color:#cbd5e1}
+html[data-theme="light"] .qb-pill.on{color:#0a7a4a;border-color:rgba(10,122,74,.4)}
+html[data-theme="light"] .qb-pill.wait{color:#0e7490;border-color:rgba(14,116,144,.4)}
+html[data-theme="light"] .qb-pill.ig{color:#be185d;border-color:rgba(190,24,93,.4)}
+
+html[data-theme="light"] .qb-card,
+html[data-theme="light"] .qb-tab,
+html[data-theme="light"] .qb-tpl{box-shadow:0 1px 3px rgba(15,23,42,.07)}
+
+/* the editor labels were forced white with an id selector, so this one needs the id too */
+html[data-theme="light"] #qbEditor .qb-label,
+html[data-theme="light"] #qbEditor label{color:var(--tx)}
+html[data-theme="light"] #qbEditor .qb-check span{color:var(--mu)}
+
+/* the phone and the review chat are always dark, like a real chat: keep light text inside them */
+html[data-theme="light"] .qb-phone{color:#fff}
+html[data-theme="light"] .qb-phone .qb-select{background:#1f2c34;color:#fff;border-color:rgba(255,255,255,.25)}
+html[data-theme="light"] .qb-phone .qb-hint{color:rgba(255,255,255,.7)}
+html[data-theme="light"] .qb-phone .qb-btn{color:#fff;border-color:rgba(255,255,255,.35)}
+html[data-theme="light"] .qb-phone .qb-btn.danger{color:#ff8291;border-color:rgba(255,130,145,.5)}
+
+/* review window (added to the page body, so it needs its own colours) */
+html[data-theme="light"] .qb-rv-box{color:#111827}
+html[data-theme="light"] .qb-rv-top b{color:#111827}
+html[data-theme="light"] .qb-rv-foot{color:var(--mu)}
+
+/* "Generate with AI" panel */
+html[data-theme="light"] .qba{color:var(--tx);background:rgba(139,92,246,.07);border-color:rgba(139,92,246,.45)}
+html[data-theme="light"] .qba p,
+html[data-theme="light"] .qba-note{color:#374151}
+html[data-theme="light"] .qba-note{background:rgba(0,0,0,.04)}
+html[data-theme="light"] .qba input[type=text],
+html[data-theme="light"] .qba select{background:#fff;color:#000;border-color:#c4b5fd}
+html[data-theme="light"] .qba-btn.ghost{background:#fff;color:#4c1d95;border:1px solid #c4b5fd}
+html[data-theme="light"] .qba-svc{background:#fff;border-color:#ddd6fe}
+html[data-theme="light"] .qba-svc.on{background:rgba(139,92,246,.12);border-color:#8b5cf6}
+html[data-theme="light"] .qba-svc span{color:#4b5563}
