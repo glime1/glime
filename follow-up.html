@@ -14,8 +14,20 @@
 <link rel="stylesheet" href="follow-up-lite.css?v=20261205-2">
 <link rel="stylesheet" href="glime-theme.css?v=1">
 <script src="glime-theme.js?v=1"></script>
+<link rel="stylesheet" href="glime-app-shell.css">
+<script src="glime-app-shell.js" defer></script>
+<style>
+/* Shared GLIME app menu (glime-app-shell) owns the sidebar, the mobile top bar and logout.
+   The page now scrolls normally next to it, the same as Leads. */
+html,body{height:auto}
+body.gas-body:not(.gas-open){overflow:visible}
+body.gas-body .main{height:auto;min-height:0;display:block}
+body.gas-body .page{display:block}
+body.gas-body .content{overflow:visible;padding:16px 14px calc(92px + env(safe-area-inset-bottom))}
+@media (min-width:900px){body.gas-body .content{padding:20px 22px 30px}}
+</style>
 </head>
-<body>
+<body data-gas-title="Follow-up Specialist">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></symbol>
 <symbol id="i-leads" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-3.5 3.2-5.5 6.5-5.5s6 2 6.5 5.5"/><path d="M18 8v6M15 11h6"/></symbol>
@@ -48,47 +60,7 @@
 
 <div id="boot" class="boot"><img src="glime_logo_clean.svg" alt="GLIME"><div class="boot-spin"></div><span>Opening Follow-up Specialist…</span></div>
 
-<div class="shell" id="shell">
-  <div class="scrim" id="scrim"></div>
-
-  <aside class="sidebar" id="sidebar" aria-label="Main navigation">
-    <div class="sb-head">
-      <a class="brand" href="dashboard.html" aria-label="GLIME overview"><img src="glime_logo_clean.svg" alt="GLIME"><small>AI Business Workspace</small></a>
-      <button class="icon-btn sb-close" id="sbClose" type="button" aria-label="Close menu"><svg class="ni"><use href="#i-x"/></svg></button>
-    </div>
-    <nav class="sb-nav">
-      <a href="dashboard.html"><svg class="ni"><use href="#i-home"/></svg><span>Overview</span></a>
-      <a href="leads.html"><svg class="ni"><use href="#i-leads"/></svg><span>Leads</span></a>
-      <a href="customer.html"><svg class="ni"><use href="#i-customers"/></svg><span>Customers</span></a>
-      <a href="orders.html"><svg class="ni"><use href="#i-orders"/></svg><span>Orders</span></a>
-      <a href="services.html"><svg class="ni"><use href="#i-services"/></svg><span>Services</span></a>
-      <div class="sb-title">AI &amp; Automation</div>
-      <a href="client-assistant.html"><svg class="ni"><use href="#i-ai"/></svg><span>AI Assistant</span></a>
-      <a href="glime-intelligence-center.html"><svg class="ni"><use href="#i-chart"/></svg><span>Business Intelligence</span></a>
-      <a href="instagram-sales-specialist.html"><svg class="ni"><use href="#i-ig"/></svg><span>Instagram Sales</span></a>
-      <a href="whatsapp-sales-specialist.html"><svg class="ni"><use href="#i-wa"/></svg><span>WhatsApp Sales</span></a>
-      <a href="follow-up.html" class="active" aria-current="page"><svg class="ni"><use href="#i-users"/></svg><span>Follow-up Specialist</span></a>
-      <a href="voice-ai.html"><svg class="ni"><use href="#i-mic"/></svg><span>Voice AI</span></a>
-      <div class="sb-title">Manage</div>
-      <a href="ai-connections.html"><svg class="ni"><use href="#i-link"/></svg><span>Connectors</span></a>
-      <a href="billing.html"><svg class="ni"><use href="#i-card"/></svg><span>Billing</span></a>
-      <a href="settings.html"><svg class="ni"><use href="#i-gear"/></svg><span>Settings</span></a>
-    </nav>
-    <div class="sb-foot">
-      <div class="acct"><span class="acct-av" id="acctAv">G</span><span class="acct-tx"><b id="acctName">GLIME workspace</b><small id="acctId"></small></span></div>
-      <button class="logout" id="logoutBtn" type="button"><svg class="ni"><use href="#i-logout"/></svg><span>Logout</span></button>
-    </div>
-  </aside>
-
-  <div class="main">
-    <header class="topbar">
-      <button class="icon-btn burger" id="burger" type="button" aria-label="Open menu"><svg class="ni"><use href="#i-menu"/></svg></button>
-      <div class="lite-title"><b>Follow-up Specialist</b><small>Everything on autopilot</small></div>
-      <span style="flex:1"></span>
-      <span data-gtheme-slot="top"></span>
-      <button class="avatar-btn" id="meBtn" type="button" aria-label="Account"><span id="meAv">G</span></button>
-    </header>
-
+<main class="main" data-gas-content>
     <div class="page">
       <div class="content" id="content">
 
@@ -177,8 +149,7 @@
       <a href="leads.html"><svg class="ni"><use href="#i-leads"/></svg><span>Leads</span></a>
       <a href="customer.html"><svg class="ni"><use href="#i-customers"/></svg><span>Customers</span></a>
     </nav>
-  </div>
-</div>
+</main>
 
 <div id="modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
   <div class="modal-card"><header><h2 id="modalTitle">Follow-up</h2><button class="icon-btn sm" id="modalClose" type="button" aria-label="Close"><svg class="ni"><use href="#i-x"/></svg></button></header><div id="modalBody"></div></div>
@@ -187,7 +158,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="glime-avatar.js?v=20261214" defer></script>
-<script src="follow-up-lite.js?v=20261205-2"></script>
+<script src="follow-up-lite.js?v=20261216-1"></script>
 <script src="glime-access-guard.js?v=1"></script>
 </body>
 </html>
