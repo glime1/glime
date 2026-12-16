@@ -154,11 +154,19 @@
   function approvedFor(key) { return S.templates.some(function (t) { return t.system_key === key && lc(t.status) === 'approved'; }); }
 
   /* ---------- render ---------- */
+  /* The account card (name + client ID) lives in the shared GLIME app menu. */
   function applyIdentity() {
     var c = S.client || {};
     var name = c.business_name || c.company_name || c.name || c.full_name || (S.user && S.user.email) || 'GLIME workspace';
-    $('acctName').textContent = name; $('acctId').textContent = cid() ? String(cid()) : '';
-    var l = String(name).charAt(0).toUpperCase(); $('acctAv').textContent = l; $('meAv').textContent = l;
+    var id = cid() ? String(cid()) : '';
+    var tries = 0;
+    (function set() {
+      if (window.GlimeAppShell && typeof window.GlimeAppShell.setIdentity === 'function') {
+        window.GlimeAppShell.setIdentity({ name: name, clientId: id });
+        return;
+      }
+      if (++tries < 25) setTimeout(set, 200);
+    })();
   }
   function renderEngine() {
     var on = !!(S.settings && S.settings.enabled);
@@ -433,17 +441,9 @@
   /* ---------- events ---------- */
   function bind() {
     bindForm();
-    function menu(on) { document.body.classList.toggle('menu-open', on); }
-    $('burger').addEventListener('click', function () { menu(true); });
-    $('sbClose').addEventListener('click', function () { menu(false); });
-    $('scrim').addEventListener('click', function () { menu(false); });
+    /* Menu, account and logout now come from the shared GLIME app menu (glime-app-shell.js). */
     $('modalClose').addEventListener('click', closeModal);
     $('modal').addEventListener('click', function (e) { if (e.target === $('modal')) closeModal(); });
-    $('meBtn').addEventListener('click', function () { location.href = 'settings.html'; });
-    $('logoutBtn').addEventListener('click', function () {
-      var done = function () { try { localStorage.removeItem('glime_client_email'); } catch (e) { /* ignore */ } location.replace('login.html'); };
-      Promise.resolve(db.auth.signOut({ scope: 'local' })).then(done, done);
-    });
     $('tabs').addEventListener('click', function (e) { var b = e.target.closest('.tab'); if (b) setTab(b.getAttribute('data-tab')); });
     $('engToggle').addEventListener('change', guard(async function () {
       var want = $('engToggle').checked;
@@ -479,7 +479,7 @@
     $('dlvBody').addEventListener('click', guard(async function (e) {
       var b = e.target.closest('#dlvLang button'); if (b) await saveDlv({ language: b.getAttribute('data-lang') });
     }));
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeModal(); menu(false); } });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeModal(); });
   }
 
   async function init() {
