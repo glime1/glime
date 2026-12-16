@@ -95,28 +95,54 @@ html[data-theme="light"] .command-item:hover,
 html[data-theme="light"] .command-item.active{background:#f3f4f6}
 html[data-theme="light"] .command-item small{color:#6b7280}
 
-/* catalog import UI (services-catalog-import-addon) */
+/* ---------- catalogue import window (services-catalog-import-addon) ---------- */
 html[data-theme="light"] .ci-overlay{background:rgba(17,24,39,.45)}
-html[data-theme="light"] .ci-modal,
-html[data-theme="light"] .ci-panel,
-html[data-theme="light"] .ci-card{background:#fff;color:#111827;border-color:#e5e7eb}
-html[data-theme="light"] .ci-modal h2,
-html[data-theme="light"] .ci-modal h3,
-html[data-theme="light"] .ci-modal h4,
-html[data-theme="light"] .ci-modal strong,
-html[data-theme="light"] .ci-modal b{color:#111827}
-html[data-theme="light"] .ci-modal p,
-html[data-theme="light"] .ci-modal small,
-html[data-theme="light"] .ci-modal span,
-html[data-theme="light"] .ci-modal label{color:#4b5563}
-html[data-theme="light"] .ci-modal input,
-html[data-theme="light"] .ci-modal select,
-html[data-theme="light"] .ci-modal textarea{background:#fff;color:#111827;border-color:#d1d5db}
-html[data-theme="light"] .ci-modal table,
-html[data-theme="light"] .ci-modal th,
-html[data-theme="light"] .ci-modal td{color:#111827;border-color:#e5e7eb}
-html[data-theme="light"] .ci-modal th{background:#f3f4f6}
-html[data-theme="light"] .ci-drop{background:#f9fafb;border-color:#d1d5db;color:#4b5563}
+html[data-theme="light"] .ci-sheet{background:#fff;color:#111827;border-color:#e5e7eb}
+html[data-theme="light"] .ci-head{border-bottom-color:#e5e7eb}
+html[data-theme="light"] .ci-head h2{color:#111827}
+html[data-theme="light"] .ci-head p{color:#4b5563}
+html[data-theme="light"] .ci-kicker{color:#0e7490}
+html[data-theme="light"] .ci-x{background:#f3f4f6;border-color:#d1d5db;color:#111827}
+html[data-theme="light"] .ci-foot{background:#fff;border-top-color:#e5e7eb}
+html[data-theme="light"] .ci-foot .ci-count{color:#4b5563}
+html[data-theme="light"] .ci-card{background:#f9fafb;border-color:#e5e7eb;color:#111827}
+html[data-theme="light"] .ci-card h3{color:#111827}
+html[data-theme="light"] .ci-card p{color:#4b5563}
+html[data-theme="light"] .ci-badge.ok{background:#d1fae5;color:#047857;border-color:#6ee7b7}
+html[data-theme="light"] .ci-badge.warn{background:#fef3c7;color:#92400e;border-color:#fcd34d}
+html[data-theme="light"] .ci-btn{background:#fff;border-color:#d1d5db;color:#111827}
+html[data-theme="light"] .ci-btn.primary{background:linear-gradient(135deg,#00ff88,#00f0ff);border:0;color:#061016}
+html[data-theme="light"] .ci-drop{background:#fff;border-color:#9ca3af}
+html[data-theme="light"] .ci-drop b{color:#111827}
+html[data-theme="light"] .ci-drop span{color:#4b5563}
+html[data-theme="light"] .ci-drop.drag{border-color:#0e7490;background:#ecfeff}
+html[data-theme="light"] .ci-warn{background:#fffbeb;border-color:#fcd34d;color:#111827}
+html[data-theme="light"] .ci-warn b{color:#b45309}
+html[data-theme="light"] .ci-check{color:#111827}
+html[data-theme="light"] .ci-check span{color:#111827}
+html[data-theme="light"] .ci-files li{background:#f3f4f6;color:#111827}
+html[data-theme="light"] .ci-alert{background:#fef2f2;border-color:#fca5a5;color:#991b1b}
+html[data-theme="light"] .ci-note{background:#f3f4f6;border-color:#e5e7eb;color:#374151}
+html[data-theme="light"] .ci-note.warn{background:#fffbeb;border-color:#fcd34d;color:#78350f}
+html[data-theme="light"] .ci-field{color:#4b5563}
+html[data-theme="light"] .ci-field select,
+html[data-theme="light"] .ci-field input[type=text],
+html[data-theme="light"] .ci-field input[type=number],
+html[data-theme="light"] .ci-field input[type=tel],
+html[data-theme="light"] .ci-fields input{background:#fff;color:#111827;border-color:#d1d5db}
+html[data-theme="light"] .ci-bar{color:#4b5563}
+html[data-theme="light"] .ci-link{color:#0e7490}
+html[data-theme="light"] .ci-row{background:#fff;border-color:#e5e7eb;color:#111827}
+html[data-theme="light"] .ci-row.bad{border-color:#fca5a5}
+html[data-theme="light"] .ci-chip{background:#f3f4f6;color:#374151}
+html[data-theme="light"] .ci-chip.bad{background:#fee2e2;color:#b91c1c}
+html[data-theme="light"] .ci-chip.warn{background:#fef3c7;color:#92400e}
+html[data-theme="light"] .ci-chip.info{background:#cffafe;color:#0e7490}
+html[data-theme="light"] .ci-spin{border-color:rgba(0,0,0,.12);border-top-color:#0e7490}
+html[data-theme="light"] .ci-prog{background:#e5e7eb}
+html[data-theme="light"] .ci-center,
+html[data-theme="light"] .ci-done h3{color:#111827}
+html[data-theme="light"] .ci-list{color:#374151}
 
 /* misc: toast, wizard footer/header, boot screen */
 html[data-theme="light"] .toast{background:#fff;color:#111827;border-color:#e5e7eb;box-shadow:0 6px 20px rgba(0,0,0,.12)}
