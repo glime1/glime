@@ -5,7 +5,8 @@
       (glime-app-shell.js), same menu bar as ai-connections.html.
    2) Light mode: the parts of the Services CSS / addons that have
       hard-coded dark colours (not covered by glime-theme.css).
-   Dark mode is untouched.
+   3) Cards show the WHOLE photo (no cropping).
+   Dark mode colours are untouched.
 ========================================================= */
 
 /* ---------- 1) layout inside the shared shell ---------- */
@@ -20,12 +21,20 @@
 }
 .gas-legacy-stubs{display:none !important}
 
+/* ---------- 3) full photo on service cards ---------- */
+body .service-card.sv-card .service-media,
+body .service-card .service-media{height:auto !important;min-height:140px;max-height:none !important;aspect-ratio:auto !important;display:flex;align-items:center;justify-content:center}
+body .service-card.sv-card .service-media img,
+body .service-card .service-media img{position:static !important;inset:auto !important;width:100% !important;height:auto !important;max-height:440px;object-fit:contain !important;display:block}
+body .service-card.sv-card .service-media .sv-ph{position:static}
+
 /* ---------- 2) LIGHT MODE ---------- */
 html[data-theme="light"]{
   --gd-bg:#ffffff;--gd-bg2:#f9fafb;--gd-bd:#e5e7eb;--gd-tx:#111827;--gd-mu:#4b5563;
   --gd-cy:#0e7490;--gd-gr:#047857;--gd-rd:#b91c1c;
 }
 html[data-theme="light"] body{background:#fff;color:#111827}
+html[data-theme="light"] .service-card .service-media{background:#f3f4f6}
 
 /* stats / search / tools */
 html[data-theme="light"] .sv-stat{background:#fff;border-color:#e5e7eb;color:#111827}
