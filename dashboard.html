@@ -854,7 +854,15 @@ async function loadAndRender(session, email) {
             10000,
             'Client profile'
         ),
-        withTimeout(getBilling(session), 15000, 'Billing service')
+        withTimeout(getBilling(session), 15000, 'Billing service'),
+        /* Owner name saved in Settings > Profile (RLS: own row only). Never blocks the dashboard. */
+        withTimeout(
+            supabaseClient
+                .from('client_profile_details')
+                .select('client_id,owner_display_name'),
+            10000,
+            'Profile name'
+        ).catch(function(error) { return { error: error }; })
     ]);
 
     const clientResult = results[0];
@@ -871,6 +879,9 @@ async function loadAndRender(session, email) {
     ctx.billing = billing;
 
     const state = renderAccount(billing, client);
+    const profile = (results[2]?.data || []).find(function(x) { return x.client_id === client.client_id; });
+    const ownerName = String(profile?.owner_display_name || '').trim();
+    if (ownerName) document.getElementById('clientName').textContent = ownerName;
     renderUsage(billing);
 
     loadTrialModules(client.client_id, billing).catch(function(moduleError) {
