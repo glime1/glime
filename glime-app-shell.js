@@ -289,8 +289,8 @@
     '<rect class="gas-chip-shine" x="-70" y="-60" width="26" height="130" fill="url(#gcShine)" transform="rotate(18)"/>' +
     '</g>' +
     '<rect x="-27" y="-27" width="54" height="54" rx="9" fill="rgba(0,10,18,.55)" stroke="url(#gcEdge)" stroke-width="1" opacity=".9"/>' +
-    '<text x="0" y="6" text-anchor="middle" font-family="Poppins,Manrope,Arial,sans-serif" font-size="25" font-weight="800" letter-spacing="1" fill="url(#gcEdge)">AI</text>' +
-    '<text x="0" y="19" text-anchor="middle" font-family="Poppins,Manrope,Arial,sans-serif" font-size="6.4" font-weight="700" letter-spacing="2.4" fill="#9fe9ff">GLIME</text>' +
+    '<text x="0" y="3" text-anchor="middle" font-family="Poppins,Manrope,Arial,sans-serif" font-size="23" font-weight="800" letter-spacing="1" fill="url(#gcEdge)">AI</text>' +
+    '<text x="0" y="20" text-anchor="middle" font-family="Poppins,Manrope,Arial,sans-serif" font-size="9" font-weight="800" letter-spacing="1.4" fill="#ffffff" stroke="#00121c" stroke-width="1.6" paint-order="stroke" stroke-linejoin="round">GLIME</text>' +
     '</g></g></svg></div>';
 
   /* Every href below is an existing page in the repository. */
@@ -309,7 +309,7 @@
         { label: 'Leads', href: 'leads.html', icon: 'leads', badge: 'leads' },
         { label: 'Customers', href: 'customer.html', icon: 'customers', badge: 'customers' },
         { label: 'Orders', href: 'orders.html', icon: 'orders', badge: 'orders' },
-        { label: 'Services', href: 'services.html', icon: 'services' }
+        { label: 'Services / Products', href: 'services.html', icon: 'services' }
       ]
     },
     {
@@ -330,10 +330,9 @@
       items: [
         { label: 'Connector', href: 'ai-connections.html', icon: 'link' },
         { label: 'Billing &amp; Plans', href: 'billing.html', icon: 'card', extra: 'crown' },
-        { label: 'Packages', href: 'packages.html', icon: 'box' },
         { label: 'Settings', href: 'settings.html', icon: 'sliders' },
         { label: 'Feedback', href: 'feedback.html', icon: 'feedback', id: 'gasFeedbackLink' },
-        { label: 'Others', href: 'others.html', icon: 'more' }
+        { label: 'Others Business Tools', href: 'others.html', icon: 'more' }
       ]
     }
   ];
