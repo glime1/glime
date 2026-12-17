@@ -191,6 +191,45 @@ h1,h2,h3,p{margin:0}
 .wrap[data-gas-content]{width:100%;max-width:1180px;margin:0 auto;min-width:0}
 .top h1{font-size:20px;line-height:1.2;letter-spacing:.01em}
 .top h1+span{display:block;color:var(--muted);font-size:12px}
+
+/* ---- LIGHT MODE: readable text, tags, chips and plan cards ---- */
+html[data-theme="light"] .features li{color:#1f2937}
+html[data-theme="light"] .features li.off{color:#9ca3af}
+html[data-theme="light"] .features li.off span.t{text-decoration-color:#9ca3af}
+html[data-theme="light"] .features li.group b{color:#0e7490}
+html[data-theme="light"] .features li .ic{background:#d1fae5;color:#047857}
+html[data-theme="light"] .features li.off .ic{background:#f3f4f6;color:#6b7280}
+html[data-theme="light"] .chip{background:#f3f4f6;border-color:#e5e7eb;color:#374151}
+html[data-theme="light"] .tag{background:#ecfeff;border-color:#a5f3fc;color:#0e7490}
+html[data-theme="light"] .tag.pop{background:#d1fae5;border-color:#6ee7b7;color:#047857}
+html[data-theme="light"] .tag.gold{background:#fef3c7;border-color:#fcd34d;color:#92400e}
+html[data-theme="light"] .plan .desc,
+html[data-theme="light"] .price small{color:#4b5563}
+html[data-theme="light"] .price-note{color:#047857}
+html[data-theme="light"] .plan.omni{background:#f0fdff;border-color:#67e8f9;box-shadow:0 8px 28px rgba(14,116,144,.10)}
+html[data-theme="light"] .plan.custom{background:linear-gradient(180deg,#fffbeb,#ffffff);border-color:#fcd34d;box-shadow:0 8px 28px rgba(180,83,9,.08)}
+html[data-theme="light"] .custom-line{color:#78350f}
+html[data-theme="light"] .crown{background:#fef3c7;border-color:#fcd34d;color:#b45309}
+html[data-theme="light"] .btn.gold{color:#2a1a00;border-color:transparent;background:linear-gradient(135deg,#ffd27a,#f6a94b)}
+html[data-theme="light"] .rate{background:#f9fafb;border-color:#e5e7eb;color:#111827}
+html[data-theme="light"] .rate b{color:#047857}
+html[data-theme="light"] .item{background:#f9fafb;border-color:#e5e7eb;color:#111827}
+html[data-theme="light"] .item-sub{color:#6b7280}
+html[data-theme="light"] .seg{background:#f3f4f6;border-color:#e5e7eb}
+html[data-theme="light"] .seg button{color:#4b5563}
+html[data-theme="light"] .seg button.active{color:#111827}
+html[data-theme="light"] .seg .save{background:#d1fae5;color:#047857}
+html[data-theme="light"] .switch{background:#e5e7eb;border-color:#d1d5db}
+html[data-theme="light"] .switch.on{background:#a7f3d0;border-color:#34d399}
+html[data-theme="light"] .modal{background:rgba(17,24,39,.45)}
+html[data-theme="light"] .modal-card{background:#fff;border-color:#a5f3fc;color:#111827;box-shadow:0 24px 60px rgba(0,0,0,.18)}
+html[data-theme="light"] .modal-card p{color:#374151}
+html[data-theme="light"] .autopay{border-top-color:#e5e7eb}
+html[data-theme="light"] .stat,
+html[data-theme="light"] .row{border-bottom-color:#e5e7eb}
+html[data-theme="light"] .muted,
+html[data-theme="light"] .loader,
+html[data-theme="light"] .empty{color:#4b5563}
 </style>
 <link rel="stylesheet" href="glime-app-shell.css">
 <script src="glime-app-shell.js" defer></script>
