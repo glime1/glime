@@ -213,8 +213,9 @@
           '<p>Set the details that appear on your invoices.</p>' +
         '</div>' +
 
-        '<div class="oi-info"><b>Invoices go out automatically.</b> As soon as a customer\u2019s payment is completed, GLIME sends the invoice PDF on WhatsApp. ' +
+        '<div class="oi-info"><b>Invoices are created automatically.</b> As soon as a customer\u2019s payment is completed, GLIME sends the invoice PDF on WhatsApp. ' +
           'You only keep the details below up to date.<br><br>' +
+          '<b>No manual invoices.</b> You cannot create an invoice by typing a name and address, and no invoice can be made in anyone\u2019s name. Every invoice is issued only for a real paid order of your business.<br><br>' +
           '<b>Invoice number</b> is set by GLIME: your client ID and the date, for example <code>' + esc((clientId || 'GLM-0000') + '-' + yyyymmdd()) + '</code>. It cannot be changed, and it always shows which business an order belongs to.</div>' +
 
         '<div class="card">' +
