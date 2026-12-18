@@ -201,32 +201,6 @@ body{padding-top:82px}
 </style>
 
 <style id="glime-showcase">
-/* ---- industries carousel ---- */
-.ind-wrap{position:relative;margin-top:34px}
-.ind-vp{overflow-x:auto;overflow-y:hidden;touch-action:pan-y;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent);mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent)}
-.ind-vp::-webkit-scrollbar{display:none}
-.ind-js .ind-vp{overflow:hidden}
-.ind-track{display:flex;gap:16px;position:relative;padding:6px 0;transition:transform .6s cubic-bezier(.4,.1,.2,1);will-change:transform}
-.ind-card{position:relative;flex:0 0 clamp(250px,74vw,430px);aspect-ratio:3/2;overflow:hidden;border:1px solid var(--sb);border-radius:22px;background:#0a141d;transform:scale(.9);opacity:.5;transition:transform .6s,opacity .6s,border-color .6s,box-shadow .6s}
-.ind-js .ind-card.on{transform:scale(1);opacity:1;border-color:rgba(82,232,255,.4);box-shadow:0 18px 50px rgba(0,0,0,.45),0 0 40px rgba(82,232,255,.12)}
-.ind-card:after{content:"";position:absolute;inset:auto 0 0 0;height:50%;background:linear-gradient(transparent,rgba(5,11,16,.9));pointer-events:none}
-.ind-bg{position:absolute;inset:0;display:grid;place-items:center;color:hsl(var(--h) 90% 72%);background:radial-gradient(120% 90% at 22% 12%,hsl(var(--h) 80% 50%/.4),transparent 60%),radial-gradient(90% 80% at 92% 100%,hsl(var(--h) 80% 55%/.24),transparent 65%),linear-gradient(160deg,#10222e,#08121a)}
-.ind-bg:before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.045) 1px,transparent 1px);background-size:26px 26px;-webkit-mask-image:radial-gradient(circle at 50% 38%,#000,transparent 72%);mask-image:radial-gradient(circle at 50% 38%,#000,transparent 72%)}
-.ind-bg svg{position:relative;width:32%;max-width:128px;height:auto;margin-bottom:30px;filter:drop-shadow(0 0 22px hsl(var(--h) 90% 60%/.6))}
-.ind-bg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.ind-bg:has(img) svg{display:none}
-.ind-ft{position:absolute;left:12px;right:12px;bottom:12px;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:8px}
-.ind-tag,.ind-go{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:7px 14px;border-radius:999px;font:500 .66rem 'DM Mono',monospace;letter-spacing:.12em;text-transform:uppercase;white-space:nowrap}
-.ind-tag{color:var(--tx);background:rgba(5,11,16,.72);border:1px solid var(--sb);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
-.ind-go{color:#031014;background:linear-gradient(105deg,var(--gr),var(--cy));font-weight:500;box-shadow:0 8px 22px rgba(82,232,255,.25)}
-.ind-ar{position:absolute;top:50%;z-index:5;width:46px;height:46px;margin-top:-23px;display:grid;place-items:center;color:var(--cy);background:rgba(7,16,22,.82);border:1px solid rgba(82,232,255,.3);border-radius:50%;cursor:pointer;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);box-shadow:0 8px 24px rgba(0,0,0,.4);transition:transform .2s,border-color .2s}
-.ind-ar:hover{transform:scale(1.07);border-color:rgba(82,232,255,.7)}
-.ind-ar svg{width:20px;height:20px}
-.ind-ar.prev{left:max(10px,calc(50% - 215px - 23px))}.ind-ar.next{right:max(10px,calc(50% - 215px - 23px))}
-.ind-dots{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:22px auto 0;padding:0 16px;max-width:360px}
-.ind-dot{width:8px;height:8px;padding:0;border:0;border-radius:99px;background:rgba(184,222,234,.25);cursor:pointer;transition:width .3s,background .3s}
-.ind-dot.on{width:26px;background:linear-gradient(105deg,var(--gr),var(--cy))}
-.ind-cap{min-height:3.2em;max-width:520px;margin:16px auto 0;padding:0 16px;color:var(--mu);font-size:.92rem;line-height:1.7;text-align:center}
 /* ---- dashboard showcase ---- */
 .fx{display:grid;gap:26px;align-items:center;margin-top:60px}
 .fx-t{text-align:center}
@@ -306,15 +280,9 @@ body{padding-top:82px}
 .lm-in{display:flex;align-items:center;gap:12px;margin-top:10px}.inp{flex:1;margin:0!important;padding:10px 14px;color:var(--tx)!important;background:rgba(5,11,16,.6);border:1px solid rgba(82,232,255,.4);border-radius:12px;font-size:1rem!important;font-weight:800}
 .inp.off{color:var(--dm)!important;border-color:var(--sb);font-weight:500}.lm-in small{color:var(--mu);font-size:.72rem}
 @media(max-width:380px){.st-row{grid-template-columns:repeat(2,1fr)}.st-row:has(>:nth-child(3):last-child){grid-template-columns:repeat(3,1fr)}.kb{gap:6px}.kb-k{padding:6px}}
-@media(prefers-reduced-motion:reduce){.ind-track,.ind-card{transition:none!important}.ch.anim .m{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.ch.anim .m{opacity:1;transform:none}}
 
 /* ---- v2: photos, counters, agent popups ---- */
-.ind-card{flex-basis:clamp(250px,74vw,430px)}
-.ind-bg.ph svg{display:none}
-.ind-bg img{z-index:0}
-.ind-ft{align-items:flex-end}
-.ind-tag{min-height:0;max-width:calc(100% - 112px);padding:8px 13px;line-height:1.3;white-space:normal;text-align:left;font-size:.62rem}
-.ind-go{flex:none;padding:8px 14px;min-height:0}
 .cnt{font-variant-numeric:tabular-nums;transition:color .4s}
 .cnt.bump{color:var(--gr)}
 .dp.sm{width:22px;height:22px;border-width:1px}
@@ -433,6 +401,20 @@ body{padding-top:82px}
 .lb-img{padding:0;background:none;border:0}
 .lb-img img{width:auto;height:44px;border-radius:12px}
 </style>
+<style id="glime-index-v5">
+.bq{display:grid;gap:24px;margin-top:34px;align-items:center}
+.bq-p{position:relative;margin:0;aspect-ratio:4/3;overflow:hidden;background:#0a141d;border:1px solid rgba(82,232,255,.3);border-radius:22px;box-shadow:0 18px 50px rgba(0,0,0,.4),0 0 40px rgba(82,232,255,.1)}
+.bq-p img{display:block;width:100%;height:100%;max-width:none;object-fit:cover}
+.bq-p:after{content:"";position:absolute;inset:auto 0 0 0;height:45%;background:linear-gradient(transparent,rgba(5,11,16,.85));pointer-events:none}
+.bq-p figcaption{position:absolute;left:14px;bottom:14px;z-index:1}
+.bq-tag{display:inline-flex;padding:8px 14px;color:var(--tx);background:rgba(5,11,16,.72);border:1px solid var(--bd);border-radius:999px;font:500 .66rem 'DM Mono',monospace;letter-spacing:.12em;text-transform:uppercase;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.bq-l{display:grid;gap:12px;list-style:none}
+.bq-l li{position:relative;padding:14px 16px 14px 46px;background:rgba(255,255,255,.03);border:1px solid var(--bd);border-radius:14px}
+.bq-l li:before{content:"✓";position:absolute;left:17px;top:14px;color:var(--gr);font-weight:900}
+.bq-l b{display:block;font-size:.92rem;line-height:1.4}
+.bq-l span{display:block;margin-top:3px;color:var(--mu);font-size:.8rem;line-height:1.55}
+@media(min-width:900px){.bq{grid-template-columns:1fr 1fr;gap:44px}}
+</style>
 </head>
 <body>
 
@@ -538,33 +520,25 @@ body{padding-top:82px}
 </section>
 
 
-<section class="s" id="industries" data-ind style="padding-top:20px">
+<section class="s" id="industries" style="padding-top:20px">
 <div class="c">
 <p class="ey">Who it's for</p>
-<h2 class="t">Built for every business <span class="g">that sells on chat.</span></h2>
-<p class="lead">Whatever you sell, your customers message first. GLIME answers them all, in their own language.</p>
+<h2 class="t">Built for <span class="g">e-commerce boutiques</span> that sell on chat.</h2>
+<p class="lead">If you sell fashion online and your customers ask first on WhatsApp and Instagram, GLIME is made for you. It answers every message, shares the payment link and follows up, so a late reply never costs you a sale.</p>
+<div class="bq">
+<figure class="bq-p"><img src="glime-library/fashion-apparel-stores.webp" alt="A fashion boutique using GLIME to reply to customers" width="1200" height="800" loading="lazy" decoding="async"><figcaption><span class="bq-tag">E-commerce Boutiques</span></figcaption></figure>
+<div>
+<ul class="bq-l">
+<li><b>Sizes, prices and stock, answered instantly</b><span>"Is this in M?" and "What is the price?" get a reply in seconds, day or night.</span></li>
+<li><b>Payment link right in the chat</b><span>When the customer says yes, GLIME shares the payment link and records the order.</span></li>
+<li><b>Chat Menus: customers tap, not type</b><span>Let buyers pick a category, size or colour with buttons. No AI token use.</span></li>
+<li><b>Follow-ups for buyers who went quiet</b><span>GLIME prepares the follow-up, you review it and send with one tap.</span></li>
+<li><b>Replies in your customer's language</b><span>Hindi, English or any other language, matched to how they write.</span></li>
+</ul>
+<div class="bs"><a href="signup.html" class="b b1">Start 7-Day Free Trial →</a><a href="ai-whatsapp-automation-for-fashion-stores.html" class="b b2">See GLIME for Fashion Stores →</a></div>
 </div>
-<div class="ind-wrap">
-<button class="ind-ar prev" type="button" aria-label="Previous industry"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-<div class="ind-vp" aria-roledescription="carousel" aria-label="Industries GLIME works for"><div class="ind-track">
-<article class="ind-card" style="--h:200" data-b="Answer property enquiries at any hour and keep every buyer warm."><div class="ind-bg ph"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 30 32 10l24 20"/><path d="M14 26v26h36V26"/><path d="M27 52V36h10v16"/></svg><img src="glime-library/real-estate.webp" alt="" decoding="async"></div><div class="ind-ft"><span class="ind-tag">Real Estate</span><a class="ind-go" href="ai-whatsapp-automation-for-real-estate.html" aria-label="Explore GLIME for Real Estate">Explore <span aria-hidden="true">→</span></a></div></article>
-<article class="ind-card" style="--h:165" data-b="Reply to timing and appointment questions without the phone ringing."><div class="ind-bg ph"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="10" y="10" width="44" height="44" rx="11"/><path d="M32 20v24M20 32h24"/></svg><img src="glime-library/clinics-wellness.webp" alt="" decoding="async"></div><div class="ind-ft"><span class="ind-tag">Clinics &amp; Wellness</span><a class="ind-go" href="ai-whatsapp-automation-for-clinics.html" aria-label="Explore GLIME for Clinics &amp; Wellness">Explore <span aria-hidden="true">→</span></a></div></article>
-<article class="ind-card" style="--h:330" data-b="Answer service and price questions and follow up with regulars."><div class="ind-bg ph"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="17" cy="17" r="7"/><circle cx="17" cy="47" r="7"/><path d="M23 21 56 46M23 43 56 18"/></svg><img src="glime-library/beauty-salons.webp" alt="" decoding="async"></div><div class="ind-ft"><span class="ind-tag">Beauty Salons</span><a class="ind-go" href="ai-whatsapp-automation-for-salons.html" aria-label="Explore GLIME for Beauty Salons">Explore <span aria-hidden="true">→</span></a></div></article>
-<article class="ind-card" style="--h:18" data-b="Turn membership enquiries into joins and follow up on trials."><div class="ind-bg ph"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 26v12M15 19v26M49 19v26M57 26v12M15 32h34"/></svg><img src="glime-library/gyms-fitness-studios.webp" alt="" decoding="async"></div><div class="ind-ft"><span class="ind-tag">Gyms &amp; Fitness</span><a class="ind-go" href="ai-whatsapp-automation-for-gyms.html" aria-label="Explore GLIME for Gyms &amp; Fitness">Explore <span aria-hidden="true">→</span></a></div></article>
-<article class="ind-card" style="--h:32" data-b="Answer menu and order questions, day or night."><div class="ind-bg ph"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 10v15a6 6 0 0 0 12 0V10M22 10v44"/><path d="M46 54V10c-7 4-10 13-10 23h10"/></svg><img src="glime-library/food-restaurants.webp" alt="" decoding="async"></div><div class="ind-ft"><span class="ind-tag">Food &amp; Restaurants</span><a class="ind-go" href="ai-whatsapp-automation-for-restaurants.html" aria-label="Explore GLIME for Food &amp; Restaurants">Explore <span aria-hidden="true">→</span></a></div></article>
-<article class="ind-card" style="--h:292" data-b="Reply on sizes, prices and stock, then share the payment link."><div class="ind-bg ph"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10 7 19l7 11 8-4v28h20V26l8 4 7-11-15-9c-2 5-6 8-10 8s-8-3-10-8z"/></svg><img src="glime-library/fashion-apparel-stores.webp" alt="" decoding="async"></div><div class="ind-ft"><span class="ind-tag">Fashion &amp; Apparel</span><a class="ind-go" href="ai-whatsapp-automation-for-fashion-stores.html" aria-label="Explore GLIME for Fashion &amp; Apparel">Explore <span aria-hidden="true">→</span></a></div></article>
-<article class="ind-card" style="--h:268" data-b="Answer design and price enquiries and keep serious buyers warm."><div class="ind-bg ph"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 14h32l10 15-26 25L6 29z"/><path d="M6 29h52M24 14l-6 15 14 25 14-25-6-15"/></svg><img src="glime-library/jewellery-gifts.webp" alt="" decoding="async"></div><div class="ind-ft"><span class="ind-tag">Jewellery &amp; Gifts</span><a class="ind-go" href="ai-whatsapp-automation-for-jewellery-stores.html" aria-label="Explore GLIME for Jewellery &amp; Gifts">Explore <span aria-hidden="true">→</span></a></div></article>
-<article class="ind-card" style="--h:214" data-b="Answer model and price questions and follow up on every quote."><div class="ind-bg ph"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="18" y="6" width="28" height="52" rx="7"/><path d="M28 50h8"/></svg><img src="glime-library/electronics-retail-stores.webp" alt="" decoding="async"></div><div class="ind-ft"><span class="ind-tag">Electronics &amp; Retail</span><a class="ind-go" href="ai-whatsapp-automation-for-electronics-retail.html" aria-label="Explore GLIME for Electronics &amp; Retail">Explore <span aria-hidden="true">→</span></a></div></article>
-<article class="ind-card" style="--h:44" data-b="Reply to product questions and move buyers towards an order."><div class="ind-bg ph"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 8h20l9 24H13z"/><path d="M32 32v20M21 55h22"/></svg><img src="glime-library/home-decor-furnishing-stores.webp" alt="" decoding="async"></div><div class="ind-ft"><span class="ind-tag">Home Decor</span><a class="ind-go" href="ai-whatsapp-automation-for-home-decor-stores.html" aria-label="Explore GLIME for Home Decor">Explore <span aria-hidden="true">→</span></a></div></article>
-<article class="ind-card" style="--h:140" data-b="Answer course and fee questions and follow up on admissions."><div class="ind-bg ph"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 24 32 10l29 14-29 14z"/><path d="M15 31v15c0 4 8 8 17 8s17-4 17-8V31M61 24v17"/></svg><img src="glime-library/coaching-education.webp" alt="" decoding="async"></div><div class="ind-ft"><span class="ind-tag">Coaching &amp; Education</span><a class="ind-go" href="ai-whatsapp-automation-for-coaching-institutes.html" aria-label="Explore GLIME for Coaching &amp; Education">Explore <span aria-hidden="true">→</span></a></div></article>
-<article class="ind-card" style="--h:190" data-b="Reply to package questions and follow up on every enquiry."><div class="ind-bg ph"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M58 7 6 28l19 8 8 20z"/><path d="M25 36 58 7"/></svg><img src="glime-library/travel-tour-operators.webp" alt="" decoding="async"></div><div class="ind-ft"><span class="ind-tag">Travel &amp; Tours</span><a class="ind-go" href="ai-whatsapp-automation-for-travel-agencies.html" aria-label="Explore GLIME for Travel &amp; Tours">Explore <span aria-hidden="true">→</span></a></div></article>
-<article class="ind-card" style="--h:246" data-b="Run GLIME for all your clients from one dashboard."><div class="ind-bg"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="20" width="50" height="34" rx="6"/><path d="M23 20v-7h18v7M7 35h50"/></svg></div><div class="ind-ft"><span class="ind-tag">Agencies</span><a class="ind-go" href="ai-whatsapp-automation-for-agencies.html" aria-label="Explore GLIME for Agencies">Explore <span aria-hidden="true">→</span></a></div></article>
-</div></div>
-<button class="ind-ar next" type="button" aria-label="Next industry"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
 </div>
-<div class="ind-dots" role="tablist" aria-label="Choose an industry"></div>
-<p class="ind-cap" aria-live="off"></p>
-<div class="c"><div class="bs" style="justify-content:center"><a href="industries.html" class="b b2">See All Industries →</a></div></div>
+</div>
 </section>
 
 <section class="s" id="dashboard" style="padding-top:20px">
@@ -857,49 +831,6 @@ upd();
 </script>
 
 <script>
-/* industries carousel: moves by itself every 2 seconds */
-(function(){
-var root=document.querySelector('[data-ind]');if(!root)return;
-var vp=root.querySelector('.ind-vp'),track=root.querySelector('.ind-track'),dotsBox=root.querySelector('.ind-dots'),cap=root.querySelector('.ind-cap');
-var orig=[].slice.call(track.children),n=orig.length;if(!n)return;
-var red=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-function clones(){return orig.map(function(c){var k=c.cloneNode(true);k.setAttribute('aria-hidden','true');[].forEach.call(k.querySelectorAll('a'),function(a){a.tabIndex=-1});return k})}
-clones().forEach(function(k){track.insertBefore(k,track.firstChild)});
-clones().forEach(function(k){track.appendChild(k)});
-root.classList.add('ind-js');
-var all=[].slice.call(track.children),pos=n,timer=null,hold=false,vis=false,releaseT=null,dots=[];
-orig.forEach(function(c,i){var b=document.createElement('button');b.type='button';b.className='ind-dot';b.setAttribute('aria-label','Show '+c.querySelector('.ind-tag').textContent);b.addEventListener('click',function(){pos=n+i;place(true);pause(4000)});dotsBox.appendChild(b);dots.push(b)});
-function place(anim){
-var c=all[pos];if(!c)return;
-var x=c.offsetLeft-(vp.clientWidth-c.offsetWidth)/2;
-track.style.transition=anim?'':'none';
-track.style.transform='translate3d('+(-x)+'px,0,0)';
-all.forEach(function(el,k){el.classList.toggle('on',k===pos)});
-var r=((pos%n)+n)%n;
-dots.forEach(function(d,k){d.classList.toggle('on',k===r)});
-cap.textContent=orig[r].getAttribute('data-b')||'';
-if(!anim){void track.offsetWidth}
-}
-function fix(){if(pos>=2*n){pos-=n;place(false)}else if(pos<n){pos+=n;place(false)}}
-function go(d){fix();pos+=d;place(true)}
-track.addEventListener('transitionend',function(e){if(e.target===track)fix()});
-function pause(ms){hold=true;clearTimeout(releaseT);releaseT=setTimeout(function(){hold=false},ms)}
-function start(){if(red||timer||!vis)return;timer=setInterval(function(){if(!hold&&!document.hidden)go(1)},2000)}
-function stop(){clearInterval(timer);timer=null}
-root.querySelector('.prev').addEventListener('click',function(){go(-1);pause(4000)});
-root.querySelector('.next').addEventListener('click',function(){go(1);pause(4000)});
-vp.addEventListener('mouseenter',function(){hold=true;clearTimeout(releaseT)});
-vp.addEventListener('mouseleave',function(){hold=false});
-root.addEventListener('focusin',function(){hold=true;clearTimeout(releaseT)});
-root.addEventListener('focusout',function(){hold=false});
-var sx=0,sy=0;
-vp.addEventListener('touchstart',function(e){sx=e.touches[0].clientX;sy=e.touches[0].clientY;hold=true;clearTimeout(releaseT)},{passive:true});
-vp.addEventListener('touchend',function(e){var t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy))go(dx<0?1:-1);pause(3000)},{passive:true});
-window.addEventListener('resize',function(){place(false)});
-window.addEventListener('load',function(){place(false)});
-place(false);
-if('IntersectionObserver' in window){new IntersectionObserver(function(es){vis=es[0].isIntersecting;vis?start():stop()},{threshold:.25}).observe(root)}else{vis=true;start()}
-})();
 /* live chat demo: messages appear one by one */
 (function(){
 var ch=document.querySelector('[data-chat]');if(!ch)return;
