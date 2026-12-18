@@ -415,6 +415,30 @@ body{padding-top:82px}
 .bq-l span{display:block;margin-top:3px;color:var(--mu);font-size:.8rem;line-height:1.55}
 @media(min-width:900px){.bq{grid-template-columns:1fr 1fr;gap:44px}}
 </style>
+<style id="glime-index-v6">
+#packages .pk-ctl{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-top:22px}
+#packages .pk-tabs,#packages .pk-bill{display:inline-flex;gap:4px;padding:4px;background:rgba(255,255,255,.04);border:1px solid var(--bd);border-radius:999px}
+#packages .pk-tabs button,#packages .pk-bill button{min-height:40px;padding:8px 18px;color:var(--mu);background:none;border:0;border-radius:999px;font-size:.84rem;font-weight:800;cursor:pointer}
+#packages .pk-tabs button.on,#packages .pk-bill button.on{color:#031014;background:linear-gradient(105deg,var(--gr),var(--cy))}
+#packages .pk-tabs{flex:1 1 100%;display:flex}#packages .pk-tabs button{flex:1}
+#packages .py{display:none}
+#packages[data-bill="y"] .py{display:inline}#packages[data-bill="y"] .pm{display:none}
+#packages .pa .pm,#packages .pa .py{font-size:.85rem}
+#packages .pk{padding:22px}
+#packages .pk .pr{margin-top:12px;font-size:2.1rem}
+#packages .pk .chips{margin-top:12px}
+#packages .pk .ls{margin-top:14px;gap:9px}
+#packages .pk.ent{margin-top:0;grid-column:1/-1}
+#packages .pk.ent .ls{margin-top:14px}
+@media(max-width:699px){
+#packages .pk-card{display:none}
+#packages .pk-card.pk-on{display:flex}
+}
+@media(min-width:700px){
+#packages .pk-tabs{display:none}
+#packages .pk-ctl{justify-content:flex-end}
+}
+</style>
 </head>
 <body>
 
@@ -581,6 +605,56 @@ body{padding-top:82px}
 <div class="bs" style="justify-content:center;margin-top:48px"><a href="signup.html" class="b b1">Start 7-Day Free Trial →</a><a href="demo.html" class="b b2">▶ Try the Live Demo</a></div>
 </div>
 </section>
+<section class="s" id="packages">
+<div class="c">
+<p class="ey">Packages</p>
+<h2 class="t">Start free. Upgrade when you're ready.</h2>
+<p class="lead">Try GLIME free for 7 days, no card needed. Then continue with GLIME Growth from ₹299 a month, or go bigger with GLIME Omni.</p>
+<div class="pco"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.5-4.6A8 8 0 1 1 21 12z"/><path d="M9.4 9c.1 2.4 2.6 4.9 5.1 5.3l1-1.1-1.7-.9-.7.6c-.8-.4-1.5-1.1-1.9-1.9l.6-.7-.9-1.7z" fill="currentColor" stroke="none"/></svg><p><b>WhatsApp Coexistence, in every package.</b> Connect your WhatsApp Business number and the WhatsApp app keeps working on your phone as usual, while GLIME connects the same number to the official API. Both run together.</p></div>
+<div class="pk-ctl">
+<div class="pk-tabs" role="tablist" aria-label="Choose a plan"><button type="button" role="tab" data-pk="growth" aria-selected="false">Growth</button><button type="button" role="tab" data-pk="omni" class="on" aria-selected="true">Omni</button><button type="button" role="tab" data-pk="ent" aria-selected="false">Enterprise</button></div>
+<div class="pk-bill" role="group" aria-label="Billing period"><button type="button" data-bill="m" class="on" aria-pressed="true">Monthly</button><button type="button" data-bill="y" aria-pressed="false">Yearly</button></div>
+</div>
+<div class="gd g2 pk-grid" style="margin-top:20px">
+<article class="pk pk-card" data-pk="growth">
+<h3>GLIME Growth</h3><p>The plan to run your business on GLIME after the trial.</p>
+<p class="pr"><span class="pm">₹299 <small>/ month</small></span><span class="py">₹2,999 <small>/ year</small></span></p><p class="pa"><span class="py"><em>Save ₹589 a year</em></span><span class="pm">or ₹2,999 / year</span></p>
+<div class="chips"><span>1,00,000 AI credits</span><span>500 MB storage</span><span>50 MB data</span></div>
+<ul class="ls"><li>AI agents for your WhatsApp and Instagram conversations</li><li>Unlimited WhatsApp messages and Instagram DM replies in the 24-hour window, free</li><li>Chat Menus: tap-buttons, 0 AI token use</li><li>AI website, automatic PDF invoice and Appointment Agent</li><li>WhatsApp Coexistence: your app and the API run together</li><li class="no">Broadcast messages: available in Omni</li></ul>
+<a href="signup.html?package=glime_growth" class="b b2">Start with Growth →</a>
+</article>
+<article class="pk f pk-card pk-on" data-pk="omni">
+<h3>GLIME Omni <span class="chips" style="display:inline-flex;margin:0 0 0 6px"><span>Best value</span></span></h3><p>Far more credits, storage and data, with priority access.</p>
+<p class="pr"><span class="pm">₹1,499 <small>/ month</small></span><span class="py">₹15,999 <small>/ year</small></span></p><p class="pa"><span class="py"><em>Save ₹1,989 a year</em></span><span class="pm">or ₹15,999 / year</span></p>
+<div class="chips"><span>10,00,000 AI credits</span><span>10 GB storage</span><span>200 MB data</span></div>
+<ul class="ls"><li>Everything in Growth, at a much larger scale</li><li>Message customers anytime, even beyond the 24-hour window</li><li>Broadcast messages to your customers</li><li>Priority access to new agents and priority support</li><li>WhatsApp Coexistence: your app and the API run together</li></ul>
+<a href="signup.html?package=glime_omni" class="b b1">Start with Omni →</a>
+</article>
+<article class="pk ent pk-card" data-pk="ent">
+<div class="chips" style="margin:0 0 12px"><span>Unlimited · Custom</span></div>
+<h3>GLIME Enterprise</h3>
+<p>For every industry and every large business. Need a custom integration or a system shaped around how you work? Tell us what you need and we will build it with you.</p>
+<p class="pr">Custom <small>tailored quote</small></p>
+<div class="chips"><span>Unlimited credits</span><span>Custom storage</span><span>Dedicated support</span></div>
+<ul class="ls"><li><span><strong>Export Agent</strong>: helps you sell across borders, in any language</span></li><li><span><strong>Voice Sales Specialist</strong>: an AI specialist that talks to your customers on voice calls</span></li><li>WhatsApp Coexistence: your app and the API run together</li></ul>
+<a href="contact.html" class="b b2">Talk to us about Enterprise →</a>
+</article>
+</div>
+<p class="fine" style="margin-top:12px">Every plan: full list of features on <a href="packages.html">the Packages page →</a></p>
+<div class="pay">
+<h3>AI credits. Pay only for what you use.</h3>
+<p>Messages inside the 24-hour window are free. Just buy AI credits and use as much AI as you need.</p>
+<div class="rt" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr))"><div><strong>₹10</strong><small>1,00,000 AI credits</small></div><div><strong>₹100</strong><small>11,00,000 AI credits</small></div><div><strong>₹450</strong><small>55,00,000 AI credits</small></div><div><strong>₹1,000</strong><small>1,30,00,000 AI credits</small></div><div><strong>₹1,999</strong><small>2,80,00,000 AI credits</small></div></div>
+<p style="font-size:.74rem;color:var(--dm)">Your Billing page is the final word on prices.</p>
+</div>
+<div class="pay int">
+<h3>Connect unlimited custom apps.</h3>
+<p>Use GLIME Webhooks to connect as many apps as you need.</p>
+<div class="rt"><div><strong>GLIME Webhooks</strong><small>Send new leads, orders, payments and messages to Zapier, Make, n8n or your own server, with unlimited custom connections.</small></div></div>
+</div>
+<p class="fine">Full comparison on <a href="packages.html">the Packages page →</a><br>All prices are in Indian rupees. Third-party charges, such as WhatsApp messaging fees, may be separate.</p>
+</div>
+</section>
 <section class="s" id="engine" style="padding-top:20px">
 <div class="c">
 <h2 class="t">From the first message to <span class="g">money in your account.</span></h2>
@@ -622,55 +696,7 @@ body{padding-top:82px}
 </div>
 </section>
 
-<section class="s" id="packages">
-<div class="c">
-<p class="ey">Packages</p>
-<h2 class="t">Start free. Upgrade when you're ready.</h2>
-<p class="lead">Try GLIME free for 7 days, no card needed. Then continue with GLIME Growth from ₹299 a month, or go bigger with GLIME Omni.</p>
-<div class="pco"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.5-4.6A8 8 0 1 1 21 12z"/><path d="M9.4 9c.1 2.4 2.6 4.9 5.1 5.3l1-1.1-1.7-.9-.7.6c-.8-.4-1.5-1.1-1.9-1.9l.6-.7-.9-1.7z" fill="currentColor" stroke="none"/></svg><p><b>WhatsApp Coexistence, in every package.</b> Connect your WhatsApp Business number and the WhatsApp app keeps working on your phone as usual, while GLIME connects the same number to the official API. Both run together.</p></div>
-<div class="gd g2" style="margin-top:36px">
-<article class="pk">
-<h3>GLIME Growth</h3><p>The plan to run your business on GLIME after the trial.</p>
-<p class="pr">₹299 <small>/ month</small></p><p class="pa">or <strong>₹2,999</strong> / year <em>(save ₹589)</em></p>
-<ul class="sp"><li><span>AI credits</span><strong>1,00,000</strong></li><li><span>Storage</span><strong>500 MB</strong></li><li><span>Business data</span><strong>50 MB</strong></li><li><span>Agents</span><strong>Core AI agents</strong></li></ul>
-<div class="pco"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.5-4.6A8 8 0 1 1 21 12z"/><path d="M9.4 9c.1 2.4 2.6 4.9 5.1 5.3l1-1.1-1.7-.9-.7.6c-.8-.4-1.5-1.1-1.9-1.9l.6-.7-.9-1.7z" fill="currentColor" stroke="none"/></svg><p><b>WhatsApp Coexistence.</b> Your WhatsApp app keeps working while GLIME runs on the API.</p></div>
-<ul class="ls"><li>Lead management and business workflow tools</li><li>AI agents for your WhatsApp and Instagram conversations</li><li>Chat Menus: tap-buttons on WhatsApp and Instagram, 0 AI token use</li><li>Unlimited WhatsApp messages and Instagram DM replies in the 24-hour window, free</li><li>AI-powered website with a Buy button that opens WhatsApp</li><li>Automatic PDF invoice with your logo after payment</li><li>Appointment Agent included</li><li class="no">Broadcast messages are not included. Available in Omni</li><li>Standard support</li></ul>
-<a href="signup.html?package=glime_growth" class="b b2">Start with Growth →</a>
-</article>
-<article class="pk f">
-<h3>GLIME Omni <span class="chips" style="display:inline-flex;margin:0 0 0 6px"><span>Best value</span></span></h3><p>Far more credits, storage and data, with priority access.</p>
-<p class="pr">₹1,499 <small>/ month</small></p><p class="pa">or <strong>₹15,999</strong> / year <em>(save ₹1,989)</em></p>
-<div class="chips"><span>10x credits</span><span>20x storage</span><span>4x data</span></div>
-<ul class="sp"><li><span>AI credits</span><strong>10,00,000</strong></li><li><span>Storage</span><strong>10 GB</strong></li><li><span>Business data</span><strong>200 MB</strong></li><li><span>Agents</span><strong>Core + priority access to new</strong></li></ul>
-<div class="pco"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.5-4.6A8 8 0 1 1 21 12z"/><path d="M9.4 9c.1 2.4 2.6 4.9 5.1 5.3l1-1.1-1.7-.9-.7.6c-.8-.4-1.5-1.1-1.9-1.9l.6-.7-.9-1.7z" fill="currentColor" stroke="none"/></svg><p><b>WhatsApp Coexistence.</b> Your WhatsApp app keeps working while GLIME runs on the API.</p></div>
-<ul class="ls"><li>Everything in Growth, at a much larger scale</li><li>Unlimited free messages in the 24-hour window</li><li>AI website, automatic invoice and Appointment Agent</li><li>Chat Menus: tap-buttons on WhatsApp and Instagram, 0 AI token use</li><li>Message customers anytime, even beyond the 24-hour window</li><li>Broadcast messages to your customers</li><li>Priority access to newly released agents</li><li>Priority support</li></ul>
-<a href="signup.html?package=glime_omni" class="b b1">Start with Omni →</a>
-</article>
-</div>
-<article class="pk ent">
-<div class="chips" style="margin:0 0 14px"><span>Unlimited · Custom</span></div>
-<h3>GLIME Enterprise</h3>
-<p>For every industry and every large business. Need a custom integration or a system shaped around how you work? Tell us what you need and we will build it with you.</p>
-<p class="pr">Custom <small>tailored quote</small></p>
-<div class="chips"><span>Unlimited credits</span><span>Custom storage</span><span>Dedicated support</span><span>Export Agent</span><span>Voice Sales Specialist</span></div>
-<div class="pco"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.5-4.6A8 8 0 1 1 21 12z"/><path d="M9.4 9c.1 2.4 2.6 4.9 5.1 5.3l1-1.1-1.7-.9-.7.6c-.8-.4-1.5-1.1-1.9-1.9l.6-.7-.9-1.7z" fill="currentColor" stroke="none"/></svg><p><b>WhatsApp Coexistence.</b> Your WhatsApp app keeps working while GLIME runs on the API.</p></div>
-<ul class="ls"><li><span><strong>Export Agent</strong>: helps you sell across borders, in any language</span></li><li><span><strong>Voice Sales Specialist</strong>: an AI specialist that talks to your customers on voice calls</span></li></ul>
-<a href="contact.html" class="b b2">Talk to us about Enterprise →</a>
-</article>
-<div class="pay">
-<h3>AI credits. Pay only for what you use.</h3>
-<p>Messages inside the 24-hour window are free. Just buy AI credits and use as much AI as you need.</p>
-<div class="rt" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr))"><div><strong>₹10</strong><small>1,00,000 AI credits</small></div><div><strong>₹100</strong><small>11,00,000 AI credits</small></div><div><strong>₹450</strong><small>55,00,000 AI credits</small></div><div><strong>₹1,000</strong><small>1,30,00,000 AI credits</small></div><div><strong>₹1,999</strong><small>2,80,00,000 AI credits</small></div></div>
-<p style="font-size:.74rem;color:var(--dm)">Your Billing page is the final word on prices.</p>
-</div>
-<div class="pay int">
-<h3>Connect unlimited custom apps.</h3>
-<p>Use GLIME Webhooks to connect as many apps as you need.</p>
-<div class="rt"><div><strong>GLIME Webhooks</strong><small>Send new leads, orders, payments and messages to Zapier, Make, n8n or your own server, with unlimited custom connections.</small></div></div>
-</div>
-<p class="fine">Full comparison on <a href="packages.html">the Packages page →</a><br>All prices are in Indian rupees. Third-party charges, such as WhatsApp messaging fees, may be separate.</p>
-</div>
-</section>
+
 
 <section class="s" style="padding-top:20px">
 <div class="c">
@@ -896,6 +922,13 @@ t.appendChild(c);
 build();
 var w=window.innerWidth;
 window.addEventListener('resize',function(){if(window.innerWidth!==w){w=window.innerWidth;build()}});
+})();
+</script>
+<script>
+(function(){var r=document.getElementById('packages');if(!r)return;
+var cards=[].slice.call(r.querySelectorAll('.pk-card')),tabs=[].slice.call(r.querySelectorAll('.pk-tabs button')),bills=[].slice.call(r.querySelectorAll('.pk-bill button'));
+tabs.forEach(function(b){b.addEventListener('click',function(){var k=b.getAttribute('data-pk');tabs.forEach(function(x){var on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-selected',on)});cards.forEach(function(c){c.classList.toggle('pk-on',c.getAttribute('data-pk')===k)})})});
+bills.forEach(function(b){b.addEventListener('click',function(){var v=b.getAttribute('data-bill');r.setAttribute('data-bill',v);bills.forEach(function(x){var on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-pressed',on)})})});
 })();
 </script>
 <script src="https://glime.online/glime-widget.js" data-key="gw_df3942aed306b0a5ed5da846" async></script>
