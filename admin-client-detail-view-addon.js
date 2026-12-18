@@ -1,4 +1,4 @@
-/* GLIME Admin — Full Client Detail View Addon (v2 · 2026-11-27)
+/* GLIME Admin — Full Client Detail View Addon (v3 · 2026-12-19)
    Depends on:
    1) admin.html  (exposes window.supabaseClient + window.openClient)
    2) existing admin-control-gap-addon.js
@@ -11,6 +11,11 @@
      (never selects access tokens into the browser)
    - Shows real totals, a connection card, customer names on messages,
      a Refresh button on every tab, and visible errors instead of fake zeros
+   - v3: Instagram tab = one row per customer (id). Tap a row to read the full
+     chat (what the customer said + what GLIME replied). Every Instagram id is a
+     deeplink to the Instagram profile, and the WhatsApp number (if the customer
+     moved from Instagram to WhatsApp) is shown next to it, from the admin-only
+     RPC admin_client_instagram_wa_links.
 */
 (() => {
   'use strict';
@@ -366,6 +371,316 @@
     return cfg.msgWho(m) || '—';
   }
 
+  /* ---------- Instagram: customer-wise list + full chat ---------- */
+
+  const IG_LIST_LIMIT = 500;
+  const IG_CHAT_LIMIT = 500;
+  const IG_PREVIEW_SCAN = 400;
+
+  let igState = null;
+
+  function injectIgStyles() {
+    if ($('gx-ig-style')) return;
+    const st = document.createElement('style');
+    st.id = 'gx-ig-style';
+    st.textContent = `
+      .gx-search{width:100%;box-sizing:border-box;padding:11px 14px;border-radius:12px;border:1px solid rgba(148,163,184,.25);background:rgba(15,23,42,.6);color:inherit;font:inherit;margin-bottom:10px}
+      .gx-item{display:flex;gap:12px;align-items:flex-start;padding:12px;border:1px solid rgba(148,163,184,.18);border-radius:14px;margin-bottom:8px;cursor:pointer;background:rgba(15,23,42,.35)}
+      .gx-item:hover,.gx-item:active{border-color:#22d3ee}
+      .gx-av{flex:0 0 40px;width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;background:linear-gradient(135deg,#f58529,#dd2a7b,#8134af);color:#fff}
+      .gx-main{min-width:0;flex:1}
+      .gx-top{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
+      .gx-name{font-weight:700;word-break:break-word}
+      .gx-ig,.gx-wa{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;text-decoration:none}
+      .gx-ig{background:rgba(221,42,123,.16);color:#f472b6}
+      .gx-wa{background:rgba(37,211,102,.16);color:#4ade80}
+      .gx-meta{font-size:12px;opacity:.7;margin-top:4px;word-break:break-all}
+      .gx-prev{font-size:13px;opacity:.88;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .gx-head{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin-bottom:10px}
+      .gx-chat{display:flex;flex-direction:column;gap:8px;max-height:58vh;overflow-y:auto;padding:10px;border:1px solid rgba(148,163,184,.18);border-radius:14px}
+      .gx-b{max-width:86%;padding:9px 12px;border-radius:14px;font-size:14px;white-space:pre-wrap;word-break:break-word}
+      .gx-in{align-self:flex-start;background:rgba(148,163,184,.16)}
+      .gx-out{align-self:flex-end;background:rgba(34,211,238,.18)}
+      .gx-lbl{font-size:11px;opacity:.75;margin-bottom:3px;font-weight:600}
+      .gx-t{font-size:11px;opacity:.6;margin-top:4px;text-align:right}
+      .gx-day{align-self:center;font-size:11px;opacity:.65;padding:2px 10px;border-radius:999px;background:rgba(148,163,184,.14)}
+    `;
+    document.head.appendChild(st);
+  }
+
+  const igProfileUrl = username =>
+    username && /^[A-Za-z0-9._]+$/.test(username)
+      ? `https://www.instagram.com/${username}/`
+      : null;
+
+  const waDigits = phone => String(phone || '').replace(/\D+/g, '');
+
+  const waChip = phone => {
+    const d = waDigits(phone);
+    if (!d) return '';
+    return `<a class="gx-wa" href="https://wa.me/${d}" target="_blank" rel="noopener noreferrer">WhatsApp +${esc(d)}</a>`;
+  };
+
+  const igChip = c => {
+    const url = igProfileUrl(c.username);
+    const label = c.username ? '@' + c.username : 'Instagram';
+    return url
+      ? `<a class="gx-ig" href="${esc(url)}" target="_blank" rel="noopener noreferrer">↗ ${esc(label)}</a>`
+      : `<span class="gx-name">${esc(c.instagram_user_id || '—')}</span>`;
+  };
+
+  function igPreviewLine(p) {
+    if (!p) return '';
+    const who = isInbound(p.direction) ? 'Customer' : 'GLIME';
+    const text = p.text_body ? clip(p.text_body, 140) : `[${p.message_type || 'message'}]`;
+    return `<div class="gx-prev"><b>${who}:</b> ${esc(text)}</div>`;
+  }
+
+  async function loadInstagramChats(clientId, seq, force = false) {
+    const cfg = CHANNELS.instagram;
+    const panel = $(cfg.panelId);
+    if (!panel) return;
+
+    injectIgStyles();
+    panel.innerHTML = '<div class="sub">Loading Instagram data…</div>';
+
+    try {
+      const [conv, msgCount, open, recent, links, conns] = await Promise.all([
+        sb.from('instagram_conversations')
+          .select(cfg.convCols, { count: 'exact' })
+          .eq('client_id', clientId)
+          .order('last_message_at', { ascending: false, nullsFirst: false })
+          .limit(IG_LIST_LIMIT),
+        sb.from('instagram_messages')
+          .select('id', { count: 'exact', head: true })
+          .eq('client_id', clientId),
+        sb.from('instagram_conversations')
+          .select('id', { count: 'exact', head: true })
+          .eq('client_id', clientId)
+          .eq('status', 'open'),
+        sb.from('instagram_messages')
+          .select('conversation_id,direction,message_type,text_body,created_at')
+          .eq('client_id', clientId)
+          .order('created_at', { ascending: false })
+          .limit(IG_PREVIEW_SCAN),
+        sb.rpc('admin_client_instagram_wa_links', { p_client_id: clientId }),
+        getConnections(force)
+      ]);
+
+      if (seq !== viewSeq) return;
+      if (conv.error) throw conv.error;
+
+      const conversations = conv.data || [];
+      const previews = new Map();
+      (recent.data || []).forEach(m => {
+        if (!previews.has(m.conversation_id)) previews.set(m.conversation_id, m);
+      });
+
+      const linkMap = new Map();
+      if (!links.error && Array.isArray(links.data)) {
+        links.data.forEach(r => {
+          if (r && r.instagram_user_id && r.phone) linkMap.set(r.instagram_user_id, r.phone);
+        });
+      }
+
+      igState = {
+        clientId,
+        conversations,
+        previews,
+        linkMap,
+        linksError: links.error ? (links.error.message || 'read error') : null,
+        convTotal: conv.count ?? conversations.length,
+        msgTotal: msgCount.error ? null : (msgCount.count ?? 0),
+        openCount: open.error ? '—' : nf(open.count),
+        latestAt: recent.data?.[0]?.created_at || conversations[0]?.last_message_at,
+        conns,
+        query: ''
+      };
+
+      renderIgList(seq);
+    } catch (e) {
+      if (seq !== viewSeq) return;
+      console.error('[GLIME Instagram client view]', e);
+      panel.innerHTML = `
+        ${toolbar('')}
+        <div class="notice">
+          Instagram data could not be loaded.<br>
+          <small>${esc(e.message || 'Access/read error')}</small>
+        </div>`;
+      panel.querySelector('[data-glime-refresh]')
+        ?.addEventListener('click', () => loadInstagramChats(clientId, viewSeq, true));
+    }
+  }
+
+  function igItemHtml(c) {
+    const st = igState;
+    const phone = st.linkMap.get(c.instagram_user_id);
+    const initial = (c.username || c.instagram_user_id || '?').replace(/^@/, '').charAt(0).toUpperCase();
+    return `
+      <div class="gx-item" data-conv="${esc(c.id)}">
+        <div class="gx-av">${esc(initial)}</div>
+        <div class="gx-main">
+          <div class="gx-top">
+            ${igChip(c)}
+            ${badge(c.status)}
+            ${phone ? waChip(phone) : ''}
+          </div>
+          <div class="gx-meta">Instagram ID: ${esc(c.instagram_user_id || '—')}</div>
+          <div class="gx-meta">Last message: ${esc(dt(c.last_message_at))}${c.active_specialist_module_slug ? ' · ' + esc(c.active_specialist_module_slug) : ''}</div>
+          ${igPreviewLine(st.previews.get(c.id))}
+        </div>
+      </div>`;
+  }
+
+  function fillIgList() {
+    const st = igState;
+    const box = $('gx-ig-list');
+    if (!st || !box) return;
+
+    const q = st.query.trim().toLowerCase();
+    const rows = !q
+      ? st.conversations
+      : st.conversations.filter(c => {
+          const phone = st.linkMap.get(c.instagram_user_id) || '';
+          return [c.username, c.instagram_user_id, phone]
+            .some(v => String(v || '').toLowerCase().includes(q));
+        });
+
+    box.innerHTML = rows.length
+      ? rows.map(igItemHtml).join('')
+      : '<div class="sub">No Instagram customers found.</div>';
+  }
+
+  function renderIgList(seq) {
+    const cfg = CHANNELS.instagram;
+    const panel = $(cfg.panelId);
+    const st = igState;
+    if (!panel || !st) return;
+
+    const linkedCount = st.conversations.filter(c => st.linkMap.has(c.instagram_user_id)).length;
+
+    panel.innerHTML = `
+      ${toolbar(`Instagram: ${showing(st.conversations.length, st.convTotal)} customers`)}
+      <div class="grid" style="margin-bottom:12px">
+        ${metric('Conversations', nf(st.convTotal))}
+        ${metric('Open conversations', st.openCount)}
+        ${metric('Messages', st.msgTotal == null ? '—' : nf(st.msgTotal))}
+        ${metric('Latest message', esc(dt(st.latestAt)), true)}
+      </div>
+      ${connectionCard(cfg, st.clientId, st.conns)}
+      ${st.linksError
+        ? notice(`WhatsApp numbers could not be loaded.<br><small>${esc(st.linksError)}</small>`)
+        : ''}
+      ${card('Instagram Customers',
+        `<div class="sub" style="margin-bottom:8px">${nf(linkedCount)} customers also have a WhatsApp number linked. Tap a customer to read the full chat.</div>
+         <input class="gx-search" id="gx-ig-search" type="search" placeholder="Search username, Instagram ID or WhatsApp number" value="${esc(st.query)}">
+         <div id="gx-ig-list"></div>`)}
+    `;
+
+    panel.querySelector('[data-glime-refresh]')
+      ?.addEventListener('click', () => loadInstagramChats(st.clientId, viewSeq, true));
+
+    $('gx-ig-search')?.addEventListener('input', e => {
+      st.query = e.target.value || '';
+      fillIgList();
+    });
+
+    $('gx-ig-list')?.addEventListener('click', e => {
+      if (e.target.closest('a')) return; // let the Instagram / WhatsApp links open
+      const item = e.target.closest('.gx-item');
+      if (item) openIgChat(item.dataset.conv, viewSeq);
+    });
+
+    fillIgList();
+  }
+
+  async function openIgChat(convId, seq) {
+    const st = igState;
+    const panel = $(CHANNELS.instagram.panelId);
+    if (!st || !panel) return;
+
+    const c = st.conversations.find(x => x.id === convId);
+    if (!c) return;
+
+    const phone = st.linkMap.get(c.instagram_user_id);
+    const customerName = c.username ? '@' + c.username : (c.instagram_user_id || 'Customer');
+
+    const header = `
+      <div class="gx-head">
+        <button class="btn" type="button" data-gx-back>← Back</button>
+        ${igChip(c)}
+        ${badge(c.status)}
+        ${phone ? waChip(phone) : ''}
+      </div>
+      <div class="gx-meta" style="margin:-4px 0 10px">Instagram ID: ${esc(c.instagram_user_id || '—')}${c.active_specialist_module_slug ? ' · ' + esc(c.active_specialist_module_slug) : ''}</div>`;
+
+    const bindBack = () => {
+      panel.querySelector('[data-gx-back]')
+        ?.addEventListener('click', () => { if (igState === st) renderIgList(viewSeq); });
+    };
+
+    panel.innerHTML = `${header}<div class="sub">Loading chat…</div>`;
+    bindBack();
+
+    try {
+      const r = await sb.from('instagram_messages')
+        .select('id,direction,message_type,text_body,status,specialist_module_slug,created_at,provider_timestamp', { count: 'exact' })
+        .eq('client_id', st.clientId)
+        .eq('conversation_id', convId)
+        .order('created_at', { ascending: false })
+        .limit(IG_CHAT_LIMIT);
+
+      if (seq !== viewSeq || igState !== st) return;
+      if (r.error) throw r.error;
+
+      const msgs = (r.data || []).slice().reverse();
+      const total = r.count ?? msgs.length;
+
+      let lastDay = '';
+      const bubbles = msgs.map(m => {
+        const when = m.created_at || m.provider_timestamp;
+        const d = when ? new Date(when) : null;
+        const day = d && !isNaN(d.getTime())
+          ? d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
+          : '';
+        const sep = day && day !== lastDay ? `<div class="gx-day">${esc(day)}</div>` : '';
+        if (day) lastDay = day;
+
+        const inbound = isInbound(m.direction);
+        const label = inbound
+          ? customerName
+          : 'GLIME' + (m.specialist_module_slug ? ' · ' + m.specialist_module_slug : '');
+        const body = m.text_body ? m.text_body : `[${m.message_type || 'message'}]`;
+        const time = d && !isNaN(d.getTime())
+          ? d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
+          : '';
+        const failed = !inbound && /fail|error/i.test(String(m.status || ''));
+
+        return `${sep}
+          <div class="gx-b ${inbound ? 'gx-in' : 'gx-out'}">
+            <div class="gx-lbl">${esc(label)}</div>
+            ${esc(body)}
+            <div class="gx-t">${esc(time)}${failed ? ' · ' + badge(m.status) : ''}</div>
+          </div>`;
+      }).join('');
+
+      panel.innerHTML = `
+        ${header}
+        <div class="sub" style="margin-bottom:8px">${total > msgs.length ? `Showing latest ${nf(msgs.length)} of ${nf(total)} messages` : `${nf(total)} messages`}</div>
+        <div class="gx-chat" id="gx-ig-chat">${bubbles || '<div class="sub">No messages found.</div>'}</div>`;
+      bindBack();
+
+      const chat = $('gx-ig-chat');
+      if (chat) chat.scrollTop = chat.scrollHeight;
+    } catch (e) {
+      if (seq !== viewSeq || igState !== st) return;
+      console.error('[GLIME Instagram chat view]', e);
+      panel.innerHTML = `${header}
+        <div class="notice">Chat could not be loaded.<br><small>${esc(e.message || 'Access/read error')}</small></div>`;
+      bindBack();
+    }
+  }
+
   /* ---------- Activity ---------- */
 
   function summarize(v) {
@@ -513,6 +828,7 @@
       }
 
       const seq = ++viewSeq;
+      igState = null;
       addFullTabs();
       setLoadingAll();
 
@@ -531,7 +847,7 @@
 
       // Do not block the original open flow (or other addons) on these loads.
       loadChannel('whatsapp', clientId, seq);
-      loadChannel('instagram', clientId, seq);
+      loadInstagramChats(clientId, seq);
       loadActivity(clientId, seq);
     };
 
