@@ -11,6 +11,13 @@
 <link rel='stylesheet' href='instagram-sales-specialist.css?v=20261105b'>
 <link rel='stylesheet' href='instagram-comments.css?v=20261203'>
 <link rel='stylesheet' href='glime-app-shell.css'>
+<style>
+/* Posts tab (link a post to an offer) */
+#vP select.fld, #vP textarea.fld { width: 100%; box-sizing: border-box; margin-bottom: 10px; font: inherit; }
+#vP textarea.fld { resize: vertical; min-height: 52px; }
+#vP .adc { margin-bottom: 12px; }
+#vP .b.pw { background: rgba(250, 204, 21, .16); color: #facc15; }
+</style>
 <script src='glime-app-shell.js' defer></script>
 </head>
 <body data-gas-title='Instagram Comments'>
@@ -34,6 +41,7 @@
     <div id='seg' class='seg'>
       <button type='button' class='on' data-v='comments'>Comments</button>
       <button type='button' data-v='ads'>Ads<span id='adN'></span></button>
+      <button type='button' data-v='posts'>Posts<span id='pN'></span></button>
     </div>
 
     <div id='vC'>
@@ -57,6 +65,8 @@
     </div>
 
     <div id='vA' class='hide'></div>
+
+    <div id='vP' class='hide'></div>
   </main>
 </div>
 
@@ -87,5 +97,6 @@
 <div id='ov' class='ov'></div>
 
 <script src='instagram-comments.js?v=20261203'></script>
+<script src='instagram-comments-posts.js?v=20261219'></script>
 </body>
 </html>
