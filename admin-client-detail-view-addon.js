@@ -1,4 +1,4 @@
-/* GLIME Admin — Full Client Detail View Addon (v3 · 2026-12-19)
+/* GLIME Admin — Full Client Detail View Addon (v4 · 2026-12-19)
    Depends on:
    1) admin.html  (exposes window.supabaseClient + window.openClient)
    2) existing admin-control-gap-addon.js
@@ -9,13 +9,14 @@
    - Uses the shared admin Supabase client (no extra login sessions)
    - Reads connection info from the secure RPC admin_client_connections_list
      (never selects access tokens into the browser)
-   - Shows real totals, a connection card, customer names on messages,
-     a Refresh button on every tab, and visible errors instead of fake zeros
-   - v3: Instagram tab = one row per customer (id). Tap a row to read the full
-     chat (what the customer said + what GLIME replied). Every Instagram id is a
-     deeplink to the Instagram profile, and the WhatsApp number (if the customer
-     moved from Instagram to WhatsApp) is shown next to it, from the admin-only
-     RPC admin_client_instagram_wa_links.
+   - WhatsApp and Instagram tabs: one card per customer (id). Tap a card to read the
+     full chat (what the customer said + what GLIME replied). Instagram ids are
+     deeplinks to the Instagram profile, WhatsApp numbers open WhatsApp, and a customer
+     who moved between the two channels shows both next to each other
+     (RPCs admin_client_instagram_wa_links / admin_client_whatsapp_ig_links, admin only).
+   - Storage tab: files + business data used vs quota, what takes the space,
+     biggest files and repeated copies (RPCs admin_client_data_usage /
+     admin_client_duplicate_files, admin only, read only).
 */
 (() => {
   'use strict';
@@ -52,6 +53,15 @@
     return s.length > n ? s.slice(0, n) + '…' : s;
   };
 
+  const fmtBytes = b => {
+    b = Number(b) || 0;
+    if (b < 1024) return b + ' B';
+    const u = ['KB', 'MB', 'GB', 'TB'];
+    let i = -1;
+    do { b /= 1024; i++; } while (b >= 1024 && i < u.length - 1);
+    return b.toFixed(b >= 100 ? 0 : 1) + ' ' + u[i];
+  };
+
   const isInbound = d => String(d || '').toLowerCase().startsWith('in');
 
   const badge = value => {
@@ -69,9 +79,6 @@
     return `<span class="badge ${cls}">${esc(s)}</span>`;
   };
 
-  const dirBadge = d =>
-    `<span class="badge ${isInbound(d) ? 'blue' : 'green'}">${esc(d || '—')}</span>`;
-
   const metric = (label, valueHtml, small = false) =>
     `<div class="card metric"><small>${esc(label)}</small><strong${small ? ' style="font-size:13px"' : ''}>${valueHtml}</strong></div>`;
 
@@ -80,10 +87,10 @@
 
   const notice = html => `<div class="notice" style="margin-bottom:12px">${html}</div>`;
 
-  const toolbar = note =>
+  const toolbar = (note, refreshAttr = 'data-glime-refresh') =>
     `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px">
        <span class="sub">${esc(note || '')}</span>
-       <button class="btn" type="button" data-glime-refresh>↻ Refresh</button>
+       <button class="btn" type="button" ${refreshAttr}>↻ Refresh</button>
      </div>`;
 
   const tableHtml = (heads, rows, emptyText) => {
@@ -195,7 +202,73 @@
       });
   }
 
-  /* ---------- WhatsApp / Instagram (shared loader) ---------- */
+  /* ---------- shared styles ---------- */
+
+  function injectStyles() {
+    if ($('gx-style')) return;
+    const st = document.createElement('style');
+    st.id = 'gx-style';
+    st.textContent = `
+      .gx-search{width:100%;box-sizing:border-box;padding:11px 14px;border-radius:12px;border:1px solid rgba(148,163,184,.25);background:rgba(15,23,42,.6);color:inherit;font:inherit;margin-bottom:10px}
+      .gx-item{display:flex;gap:12px;align-items:flex-start;padding:12px;border:1px solid rgba(148,163,184,.18);border-radius:14px;margin-bottom:8px;cursor:pointer;background:rgba(15,23,42,.35)}
+      .gx-item:hover,.gx-item:active{border-color:#22d3ee}
+      .gx-av{flex:0 0 40px;width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;color:#fff}
+      .gx-av.instagram{background:linear-gradient(135deg,#f58529,#dd2a7b,#8134af)}
+      .gx-av.whatsapp{background:linear-gradient(135deg,#25d366,#128c7e)}
+      .gx-main{min-width:0;flex:1}
+      .gx-top{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
+      .gx-name{font-weight:700;word-break:break-word}
+      .gx-ig,.gx-wa{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;text-decoration:none}
+      .gx-ig{background:rgba(221,42,123,.16);color:#f472b6}
+      .gx-wa{background:rgba(37,211,102,.16);color:#4ade80}
+      .gx-meta{font-size:12px;opacity:.7;margin-top:4px;word-break:break-all}
+      .gx-prev{font-size:13px;opacity:.88;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .gx-head{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin-bottom:10px}
+      .gx-chat{display:flex;flex-direction:column;gap:8px;max-height:58vh;overflow-y:auto;padding:10px;border:1px solid rgba(148,163,184,.18);border-radius:14px}
+      .gx-b{max-width:86%;padding:9px 12px;border-radius:14px;font-size:14px;white-space:pre-wrap;word-break:break-word}
+      .gx-in{align-self:flex-start;background:rgba(148,163,184,.16)}
+      .gx-out{align-self:flex-end;background:rgba(34,211,238,.18)}
+      .gx-lbl{font-size:11px;opacity:.75;margin-bottom:3px;font-weight:600}
+      .gx-t{font-size:11px;opacity:.6;margin-top:4px;text-align:right}
+      .gx-day{align-self:center;font-size:11px;opacity:.65;padding:2px 10px;border-radius:999px;background:rgba(148,163,184,.14)}
+      .gx-empty{padding:18px 4px;text-align:center}
+      .gx-empty b{display:block;font-size:16px;margin-bottom:6px}
+      .gx-big{font-size:26px;font-weight:800;line-height:1.2}
+      .gx-big small{font-size:14px;font-weight:600;opacity:.7}
+      .gx-bar{height:10px;border-radius:999px;background:rgba(148,163,184,.2);overflow:hidden;margin:10px 0}
+      .gx-bar i{display:block;height:100%;border-radius:999px}
+      .gx-mini{height:6px;margin:4px 0 0}
+    `;
+    document.head.appendChild(st);
+  }
+
+  /* ---------- links: Instagram profile deeplink + WhatsApp ---------- */
+
+  const igProfileUrl = username =>
+    username && /^[A-Za-z0-9._]+$/.test(username)
+      ? `https://www.instagram.com/${username}/`
+      : null;
+
+  const waDigits = phone => String(phone || '').replace(/\D+/g, '');
+
+  const waChip = phone => {
+    const d = waDigits(phone);
+    if (!d) return '';
+    return `<a class="gx-wa" href="https://wa.me/${d}" target="_blank" rel="noopener noreferrer">↗ WhatsApp +${esc(d)}</a>`;
+  };
+
+  const igChip = (username, igId) => {
+    const url = igProfileUrl(username);
+    return url
+      ? `<a class="gx-ig" href="${esc(url)}" target="_blank" rel="noopener noreferrer">↗ Instagram @${esc(username)}</a>`
+      : `<span class="gx-meta">Instagram ID ${esc(igId || '—')}</span>`;
+  };
+
+  /* ---------- WhatsApp / Instagram: customer-wise list + full chat ---------- */
+
+  const CHAT_LIST_LIMIT = 500;
+  const CHAT_MSG_LIMIT = 500;
+  const IG_PREVIEW_SCAN = 400;
 
   const CHANNELS = {
     whatsapp: {
@@ -203,52 +276,75 @@
       panelId: 'tab-whatsapp-admin',
       convTable: 'whatsapp_conversations',
       convCols:
-        'id,client_id,customer_id,lead_id,phone_number_id,customer_phone,customer_name,status,' +
-        'active_specialist_module_slug,last_message_at,last_inbound_at,last_outbound_at,' +
-        'last_message_preview,last_message_direction,created_at,updated_at',
+        'id,client_id,customer_phone,customer_name,status,active_specialist_module_slug,' +
+        'last_message_at,last_message_preview,last_message_direction',
       msgTable: 'whatsapp_messages',
-      msgCols:
-        'id,conversation_id,provider_message_id,direction,message_type,text_body,status,' +
-        'sender_phone,recipient_phone,provider_timestamp,specialist_module_slug,created_at,updated_at',
       connKey: 'whatsapp',
-      hasPreview: true,
-      whoHead: 'Phone',
-      convName: c => c.customer_name || c.customer_phone || '—',
-      convWho: c => c.customer_phone || '—',
-      msgWho: m => (isInbound(m.direction) ? m.sender_phone : m.recipient_phone),
+      linkRpc: 'admin_client_whatsapp_ig_links',
+      scanPreview: false,
+      linkEntry: r => [r.phone, r],
+      convKey: c => waDigits(c.customer_phone),
       connFields: c => [
         ['Number', esc(c.display_phone_number || '—')],
         ['Verified name', esc(c.verified_name || '—')],
         ['Business', esc(c.business_name || '—')],
         ['Status', badge(c.status || '—')],
         ['Connected', esc(dt(c.connected_at))]
-      ]
+      ],
+      view: (c, link) => {
+        const d = waDigits(c.customer_phone);
+        const name = c.customer_name || (d ? '+' + d : '—');
+        return {
+          name,
+          initial: (name.replace(/[^A-Za-z0-9]/g, '').charAt(0) || '#').toUpperCase(),
+          primary: waChip(c.customer_phone),
+          secondary: link ? igChip(link.username, link.instagram_user_id) : '',
+          idLine: `Phone: ${d ? '+' + d : '—'}${link ? ' · also chatted on Instagram' : ''}`,
+          search: [c.customer_name, d, link && link.username, link && link.instagram_user_id]
+        };
+      },
+      preview: c => c.last_message_preview
+        ? { direction: c.last_message_direction, text: c.last_message_preview }
+        : null
     },
     instagram: {
       label: 'Instagram',
       panelId: 'tab-instagram-admin',
       convTable: 'instagram_conversations',
       convCols:
-        'id,client_id,instagram_user_id,instagram_thread_id,username,customer_id,lead_id,status,' +
-        'active_specialist_module_slug,last_message_at,last_inbound_at,last_outbound_at,created_at,updated_at',
+        'id,client_id,instagram_user_id,instagram_thread_id,username,status,' +
+        'active_specialist_module_slug,last_message_at',
       msgTable: 'instagram_messages',
-      msgCols:
-        'id,conversation_id,provider_message_id,direction,message_type,text_body,status,' +
-        'sender_instagram_user_id,recipient_instagram_user_id,provider_timestamp,specialist_module_slug,created_at,updated_at',
       connKey: 'instagram',
-      hasPreview: false,
-      whoHead: 'Instagram user ID',
-      convName: c => (c.username ? '@' + c.username : c.instagram_user_id || '—'),
-      convWho: c => c.instagram_user_id || '—',
-      msgWho: m => (isInbound(m.direction) ? m.sender_instagram_user_id : m.recipient_instagram_user_id),
+      linkRpc: 'admin_client_instagram_wa_links',
+      scanPreview: true,
+      linkEntry: r => [r.instagram_user_id, r.phone],
+      convKey: c => c.instagram_user_id,
       connFields: c => [
         ['Account', esc(c.username ? '@' + c.username : '—')],
         ['Type', esc(c.account_type || '—')],
         ['Status', badge(c.status || '—')],
         ['Connected', esc(dt(c.connected_at))]
-      ]
+      ],
+      view: (c, phone) => {
+        const name = c.username ? '@' + c.username : (c.instagram_user_id || '—');
+        return {
+          name,
+          initial: (c.username || c.instagram_user_id || '?').charAt(0).toUpperCase(),
+          primary: igChip(c.username, c.instagram_user_id),
+          secondary: phone ? waChip(phone) : '',
+          idLine: `Instagram ID: ${c.instagram_user_id || '—'}${phone ? ' · also chatted on WhatsApp' : ''}`,
+          search: [c.username, c.instagram_user_id, phone]
+        };
+      },
+      preview: (c, st) => {
+        const p = st.previews.get(c.id);
+        return p ? { direction: p.direction, text: p.text_body || `[${p.message_type || 'message'}]` } : null;
+      }
     }
   };
+
+  const chatState = { whatsapp: null, instagram: null };
 
   function connectionCard(cfg, clientId, conns) {
     if (conns.error) {
@@ -267,203 +363,45 @@
     return card(`${cfg.label} Connection`, `<div class="kv">${kv}</div>`);
   }
 
-  async function loadChannel(key, clientId, seq, force = false) {
+  const hasConnection = (cfg, clientId, conns) => {
+    if (conns.error) return true; // unknown: show everything we can
+    const row = (conns.rows || []).find(r => r.client_id === clientId);
+    return !!(row && row[cfg.connKey]);
+  };
+
+  async function loadChats(key, clientId, seq, force = false) {
     const cfg = CHANNELS[key];
     const panel = $(cfg.panelId);
     if (!panel) return;
 
+    injectStyles();
     panel.innerHTML = `<div class="sub">Loading ${esc(cfg.label)} data…</div>`;
-
-    const bindRefresh = () => {
-      panel.querySelector('[data-glime-refresh]')
-        ?.addEventListener('click', () => loadChannel(key, clientId, viewSeq, true));
-    };
+    chatState[key] = null;
 
     try {
-      const [conv, msg, open, conns] = await Promise.all([
-        sb.from(cfg.convTable)
-          .select(cfg.convCols, { count: 'exact' })
-          .eq('client_id', clientId)
-          .order('last_message_at', { ascending: false, nullsFirst: false })
-          .limit(LIMIT),
-        sb.from(cfg.msgTable)
-          .select(cfg.msgCols, { count: 'exact' })
-          .eq('client_id', clientId)
-          .order('created_at', { ascending: false })
-          .limit(LIMIT),
-        sb.from(cfg.convTable)
-          .select('id', { count: 'exact', head: true })
-          .eq('client_id', clientId)
-          .eq('status', 'open'),
-        getConnections(force)
-      ]);
+      const previewQ = cfg.scanPreview
+        ? sb.from(cfg.msgTable)
+            .select('conversation_id,direction,message_type,text_body,created_at')
+            .eq('client_id', clientId)
+            .order('created_at', { ascending: false })
+            .limit(IG_PREVIEW_SCAN)
+        : Promise.resolve({ data: [] });
 
-      if (seq !== viewSeq) return;
-      if (conv.error) throw conv.error;
-      if (msg.error) throw msg.error;
-
-      const conversations = conv.data || [];
-      const messages = msg.data || [];
-      const convTotal = conv.count ?? conversations.length;
-      const msgTotal = msg.count ?? messages.length;
-      const openCount = open.error ? '—' : nf(open.count);
-
-      const nameById = new Map(conversations.map(c => [c.id, cfg.convName(c)]));
-
-      const convRows = conversations.map(c => {
-        const row = [
-          esc(cfg.convName(c)),
-          esc(cfg.convWho(c)),
-          badge(c.status),
-          esc(c.active_specialist_module_slug || '—'),
-          esc(dt(c.last_message_at))
-        ];
-        if (cfg.hasPreview) {
-          row.push(
-            c.last_message_preview
-              ? `${dirBadge(c.last_message_direction)} ${esc(clip(c.last_message_preview, 120))}`
-              : '—'
-          );
-        }
-        return row;
-      });
-
-      const convHeads = ['Customer', cfg.whoHead, 'Status', 'Specialist', 'Last message'];
-      if (cfg.hasPreview) convHeads.push('Preview');
-
-      const msgRows = messages.map(m => [
-        esc(nameById.get(m.conversation_id) || msgWhoSafe(cfg, m)),
-        dirBadge(m.direction),
-        esc(m.message_type || '—'),
-        textCell(m.text_body ? clip(m.text_body) : `[${m.message_type || 'message'}]`),
-        badge(m.status),
-        esc(dt(m.created_at || m.provider_timestamp))
-      ]);
-
-      panel.innerHTML = `
-        ${toolbar(`${cfg.label}: conversations ${showing(conversations.length, convTotal)} · messages ${showing(messages.length, msgTotal)}`)}
-        <div class="grid" style="margin-bottom:12px">
-          ${metric('Conversations', nf(convTotal))}
-          ${metric('Open conversations', openCount)}
-          ${metric('Messages', nf(msgTotal))}
-          ${metric('Latest message', esc(dt(messages[0]?.created_at || conversations[0]?.last_message_at)), true)}
-        </div>
-        ${connectionCard(cfg, clientId, conns)}
-        ${card(`${cfg.label} Conversations`, tableHtml(convHeads, convRows, `No ${cfg.label} conversations found.`))}
-        ${card(`${cfg.label} Messages`,
-          tableHtml(['Customer', 'Direction', 'Type', 'Message', 'Status', 'Time'], msgRows, `No ${cfg.label} messages found.`))}
-      `;
-      bindRefresh();
-    } catch (e) {
-      if (seq !== viewSeq) return;
-      console.error(`[GLIME ${cfg.label} client view]`, e);
-      panel.innerHTML = `
-        ${toolbar('')}
-        <div class="notice">
-          ${esc(cfg.label)} data could not be loaded.<br>
-          <small>${esc(e.message || 'Access/read error')}</small>
-        </div>`;
-      bindRefresh();
-    }
-  }
-
-  function msgWhoSafe(cfg, m) {
-    return cfg.msgWho(m) || '—';
-  }
-
-  /* ---------- Instagram: customer-wise list + full chat ---------- */
-
-  const IG_LIST_LIMIT = 500;
-  const IG_CHAT_LIMIT = 500;
-  const IG_PREVIEW_SCAN = 400;
-
-  let igState = null;
-
-  function injectIgStyles() {
-    if ($('gx-ig-style')) return;
-    const st = document.createElement('style');
-    st.id = 'gx-ig-style';
-    st.textContent = `
-      .gx-search{width:100%;box-sizing:border-box;padding:11px 14px;border-radius:12px;border:1px solid rgba(148,163,184,.25);background:rgba(15,23,42,.6);color:inherit;font:inherit;margin-bottom:10px}
-      .gx-item{display:flex;gap:12px;align-items:flex-start;padding:12px;border:1px solid rgba(148,163,184,.18);border-radius:14px;margin-bottom:8px;cursor:pointer;background:rgba(15,23,42,.35)}
-      .gx-item:hover,.gx-item:active{border-color:#22d3ee}
-      .gx-av{flex:0 0 40px;width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;background:linear-gradient(135deg,#f58529,#dd2a7b,#8134af);color:#fff}
-      .gx-main{min-width:0;flex:1}
-      .gx-top{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
-      .gx-name{font-weight:700;word-break:break-word}
-      .gx-ig,.gx-wa{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;text-decoration:none}
-      .gx-ig{background:rgba(221,42,123,.16);color:#f472b6}
-      .gx-wa{background:rgba(37,211,102,.16);color:#4ade80}
-      .gx-meta{font-size:12px;opacity:.7;margin-top:4px;word-break:break-all}
-      .gx-prev{font-size:13px;opacity:.88;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-      .gx-head{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin-bottom:10px}
-      .gx-chat{display:flex;flex-direction:column;gap:8px;max-height:58vh;overflow-y:auto;padding:10px;border:1px solid rgba(148,163,184,.18);border-radius:14px}
-      .gx-b{max-width:86%;padding:9px 12px;border-radius:14px;font-size:14px;white-space:pre-wrap;word-break:break-word}
-      .gx-in{align-self:flex-start;background:rgba(148,163,184,.16)}
-      .gx-out{align-self:flex-end;background:rgba(34,211,238,.18)}
-      .gx-lbl{font-size:11px;opacity:.75;margin-bottom:3px;font-weight:600}
-      .gx-t{font-size:11px;opacity:.6;margin-top:4px;text-align:right}
-      .gx-day{align-self:center;font-size:11px;opacity:.65;padding:2px 10px;border-radius:999px;background:rgba(148,163,184,.14)}
-    `;
-    document.head.appendChild(st);
-  }
-
-  const igProfileUrl = username =>
-    username && /^[A-Za-z0-9._]+$/.test(username)
-      ? `https://www.instagram.com/${username}/`
-      : null;
-
-  const waDigits = phone => String(phone || '').replace(/\D+/g, '');
-
-  const waChip = phone => {
-    const d = waDigits(phone);
-    if (!d) return '';
-    return `<a class="gx-wa" href="https://wa.me/${d}" target="_blank" rel="noopener noreferrer">WhatsApp +${esc(d)}</a>`;
-  };
-
-  const igChip = c => {
-    const url = igProfileUrl(c.username);
-    const label = c.username ? '@' + c.username : 'Instagram';
-    return url
-      ? `<a class="gx-ig" href="${esc(url)}" target="_blank" rel="noopener noreferrer">↗ ${esc(label)}</a>`
-      : `<span class="gx-name">${esc(c.instagram_user_id || '—')}</span>`;
-  };
-
-  function igPreviewLine(p) {
-    if (!p) return '';
-    const who = isInbound(p.direction) ? 'Customer' : 'GLIME';
-    const text = p.text_body ? clip(p.text_body, 140) : `[${p.message_type || 'message'}]`;
-    return `<div class="gx-prev"><b>${who}:</b> ${esc(text)}</div>`;
-  }
-
-  async function loadInstagramChats(clientId, seq, force = false) {
-    const cfg = CHANNELS.instagram;
-    const panel = $(cfg.panelId);
-    if (!panel) return;
-
-    injectIgStyles();
-    panel.innerHTML = '<div class="sub">Loading Instagram data…</div>';
-
-    try {
       const [conv, msgCount, open, recent, links, conns] = await Promise.all([
-        sb.from('instagram_conversations')
+        sb.from(cfg.convTable)
           .select(cfg.convCols, { count: 'exact' })
           .eq('client_id', clientId)
           .order('last_message_at', { ascending: false, nullsFirst: false })
-          .limit(IG_LIST_LIMIT),
-        sb.from('instagram_messages')
+          .limit(CHAT_LIST_LIMIT),
+        sb.from(cfg.msgTable)
           .select('id', { count: 'exact', head: true })
           .eq('client_id', clientId),
-        sb.from('instagram_conversations')
+        sb.from(cfg.convTable)
           .select('id', { count: 'exact', head: true })
           .eq('client_id', clientId)
           .eq('status', 'open'),
-        sb.from('instagram_messages')
-          .select('conversation_id,direction,message_type,text_body,created_at')
-          .eq('client_id', clientId)
-          .order('created_at', { ascending: false })
-          .limit(IG_PREVIEW_SCAN),
-        sb.rpc('admin_client_instagram_wa_links', { p_client_id: clientId }),
+        previewQ,
+        sb.rpc(cfg.linkRpc, { p_client_id: clientId }),
         getConnections(force)
       ]);
 
@@ -479,11 +417,12 @@
       const linkMap = new Map();
       if (!links.error && Array.isArray(links.data)) {
         links.data.forEach(r => {
-          if (r && r.instagram_user_id && r.phone) linkMap.set(r.instagram_user_id, r.phone);
+          const [k, v] = cfg.linkEntry(r);
+          if (k && v) linkMap.set(k, v);
         });
       }
 
-      igState = {
+      chatState[key] = {
         clientId,
         conversations,
         previews,
@@ -492,145 +431,157 @@
         convTotal: conv.count ?? conversations.length,
         msgTotal: msgCount.error ? null : (msgCount.count ?? 0),
         openCount: open.error ? '—' : nf(open.count),
-        latestAt: recent.data?.[0]?.created_at || conversations[0]?.last_message_at,
+        latestAt: conversations[0]?.last_message_at,
         conns,
+        connected: hasConnection(cfg, clientId, conns),
         query: ''
       };
 
-      renderIgList(seq);
+      renderChatList(key);
     } catch (e) {
       if (seq !== viewSeq) return;
-      console.error('[GLIME Instagram client view]', e);
+      console.error(`[GLIME ${cfg.label} client view]`, e);
       panel.innerHTML = `
         ${toolbar('')}
         <div class="notice">
-          Instagram data could not be loaded.<br>
+          ${esc(cfg.label)} data could not be loaded.<br>
           <small>${esc(e.message || 'Access/read error')}</small>
         </div>`;
       panel.querySelector('[data-glime-refresh]')
-        ?.addEventListener('click', () => loadInstagramChats(clientId, viewSeq, true));
+        ?.addEventListener('click', () => loadChats(key, clientId, viewSeq, true));
     }
   }
 
-  function igItemHtml(c) {
-    const st = igState;
-    const phone = st.linkMap.get(c.instagram_user_id);
-    const initial = (c.username || c.instagram_user_id || '?').replace(/^@/, '').charAt(0).toUpperCase();
+  function chatItemHtml(key, c) {
+    const cfg = CHANNELS[key];
+    const st = chatState[key];
+    const v = cfg.view(c, st.linkMap.get(cfg.convKey(c)));
+    const p = cfg.preview(c, st);
+    const prev = p
+      ? `<div class="gx-prev"><b>${isInbound(p.direction) ? 'Customer' : 'GLIME'}:</b> ${esc(clip(p.text, 140))}</div>`
+      : '';
     return `
       <div class="gx-item" data-conv="${esc(c.id)}">
-        <div class="gx-av">${esc(initial)}</div>
+        <div class="gx-av ${key}">${esc(v.initial)}</div>
         <div class="gx-main">
-          <div class="gx-top">
-            ${igChip(c)}
-            ${badge(c.status)}
-            ${phone ? waChip(phone) : ''}
-          </div>
-          <div class="gx-meta">Instagram ID: ${esc(c.instagram_user_id || '—')}</div>
+          <div class="gx-top"><span class="gx-name">${esc(v.name)}</span>${badge(c.status)}</div>
+          <div class="gx-top" style="margin-top:6px">${v.primary}${v.secondary}</div>
+          <div class="gx-meta">${esc(v.idLine)}</div>
           <div class="gx-meta">Last message: ${esc(dt(c.last_message_at))}${c.active_specialist_module_slug ? ' · ' + esc(c.active_specialist_module_slug) : ''}</div>
-          ${igPreviewLine(st.previews.get(c.id))}
+          ${prev}
         </div>
       </div>`;
   }
 
-  function fillIgList() {
-    const st = igState;
-    const box = $('gx-ig-list');
+  function fillChatList(key) {
+    const cfg = CHANNELS[key];
+    const st = chatState[key];
+    const box = $(`gx-${key}-list`);
     if (!st || !box) return;
 
     const q = st.query.trim().toLowerCase();
     const rows = !q
       ? st.conversations
-      : st.conversations.filter(c => {
-          const phone = st.linkMap.get(c.instagram_user_id) || '';
-          return [c.username, c.instagram_user_id, phone]
-            .some(v => String(v || '').toLowerCase().includes(q));
-        });
+      : st.conversations.filter(c =>
+          cfg.view(c, st.linkMap.get(cfg.convKey(c))).search
+            .some(x => String(x || '').toLowerCase().includes(q)));
 
     box.innerHTML = rows.length
-      ? rows.map(igItemHtml).join('')
-      : '<div class="sub">No Instagram customers found.</div>';
+      ? rows.map(c => chatItemHtml(key, c)).join('')
+      : `<div class="sub">No ${esc(cfg.label)} customers found.</div>`;
   }
 
-  function renderIgList(seq) {
-    const cfg = CHANNELS.instagram;
+  function renderChatList(key) {
+    const cfg = CHANNELS[key];
     const panel = $(cfg.panelId);
-    const st = igState;
+    const st = chatState[key];
     if (!panel || !st) return;
 
-    const linkedCount = st.conversations.filter(c => st.linkMap.has(c.instagram_user_id)).length;
+    // Not connected and nothing ever received: one clear message instead of zeros.
+    if (!st.connected && !st.conversations.length) {
+      panel.innerHTML = `
+        ${toolbar('')}
+        ${card(`${cfg.label}`, `<div class="gx-empty"><b>${esc(cfg.label)} is not connected for this client</b><span class="sub">There are no ${esc(cfg.label)} customers or messages to show yet.</span></div>`)}`;
+      panel.querySelector('[data-glime-refresh]')
+        ?.addEventListener('click', () => loadChats(key, st.clientId, viewSeq, true));
+      return;
+    }
+
+    const linkedCount = st.conversations.filter(c => st.linkMap.has(cfg.convKey(c))).length;
+    const other = key === 'instagram' ? 'WhatsApp' : 'Instagram';
 
     panel.innerHTML = `
-      ${toolbar(`Instagram: ${showing(st.conversations.length, st.convTotal)} customers`)}
+      ${toolbar(`${cfg.label}: ${showing(st.conversations.length, st.convTotal)} customers`)}
       <div class="grid" style="margin-bottom:12px">
-        ${metric('Conversations', nf(st.convTotal))}
+        ${metric('Customers (chats)', nf(st.convTotal))}
         ${metric('Open conversations', st.openCount)}
         ${metric('Messages', st.msgTotal == null ? '—' : nf(st.msgTotal))}
         ${metric('Latest message', esc(dt(st.latestAt)), true)}
       </div>
       ${connectionCard(cfg, st.clientId, st.conns)}
       ${st.linksError
-        ? notice(`WhatsApp numbers could not be loaded.<br><small>${esc(st.linksError)}</small>`)
+        ? notice(`${esc(other)} links could not be loaded.<br><small>${esc(st.linksError)}</small>`)
         : ''}
-      ${card('Instagram Customers',
-        `<div class="sub" style="margin-bottom:8px">${nf(linkedCount)} customers also have a WhatsApp number linked. Tap a customer to read the full chat.</div>
-         <input class="gx-search" id="gx-ig-search" type="search" placeholder="Search username, Instagram ID or WhatsApp number" value="${esc(st.query)}">
-         <div id="gx-ig-list"></div>`)}
+      ${card(`${cfg.label} Customers`,
+        `<div class="sub" style="margin-bottom:8px">${nf(linkedCount)} customers are also linked on ${esc(other)}. Tap a customer to read the full chat.</div>
+         <input class="gx-search" id="gx-${key}-search" type="search" placeholder="Search name, username, ID or phone number" value="${esc(st.query)}">
+         <div id="gx-${key}-list"></div>`)}
     `;
 
     panel.querySelector('[data-glime-refresh]')
-      ?.addEventListener('click', () => loadInstagramChats(st.clientId, viewSeq, true));
+      ?.addEventListener('click', () => loadChats(key, st.clientId, viewSeq, true));
 
-    $('gx-ig-search')?.addEventListener('input', e => {
+    $(`gx-${key}-search`)?.addEventListener('input', e => {
       st.query = e.target.value || '';
-      fillIgList();
+      fillChatList(key);
     });
 
-    $('gx-ig-list')?.addEventListener('click', e => {
+    $(`gx-${key}-list`)?.addEventListener('click', e => {
       if (e.target.closest('a')) return; // let the Instagram / WhatsApp links open
       const item = e.target.closest('.gx-item');
-      if (item) openIgChat(item.dataset.conv, viewSeq);
+      if (item) openChat(key, item.dataset.conv, viewSeq);
     });
 
-    fillIgList();
+    fillChatList(key);
   }
 
-  async function openIgChat(convId, seq) {
-    const st = igState;
-    const panel = $(CHANNELS.instagram.panelId);
+  async function openChat(key, convId, seq) {
+    const cfg = CHANNELS[key];
+    const st = chatState[key];
+    const panel = $(cfg.panelId);
     if (!st || !panel) return;
 
     const c = st.conversations.find(x => x.id === convId);
     if (!c) return;
 
-    const phone = st.linkMap.get(c.instagram_user_id);
-    const customerName = c.username ? '@' + c.username : (c.instagram_user_id || 'Customer');
+    const v = cfg.view(c, st.linkMap.get(cfg.convKey(c)));
 
     const header = `
       <div class="gx-head">
         <button class="btn" type="button" data-gx-back>← Back</button>
-        ${igChip(c)}
+        <span class="gx-name">${esc(v.name)}</span>
         ${badge(c.status)}
-        ${phone ? waChip(phone) : ''}
       </div>
-      <div class="gx-meta" style="margin:-4px 0 10px">Instagram ID: ${esc(c.instagram_user_id || '—')}${c.active_specialist_module_slug ? ' · ' + esc(c.active_specialist_module_slug) : ''}</div>`;
+      <div class="gx-head" style="margin-top:-2px">${v.primary}${v.secondary}</div>
+      <div class="gx-meta" style="margin:-4px 0 10px">${esc(v.idLine)}${c.active_specialist_module_slug ? ' · ' + esc(c.active_specialist_module_slug) : ''}</div>`;
 
     const bindBack = () => {
       panel.querySelector('[data-gx-back]')
-        ?.addEventListener('click', () => { if (igState === st) renderIgList(viewSeq); });
+        ?.addEventListener('click', () => { if (chatState[key] === st) renderChatList(key); });
     };
 
     panel.innerHTML = `${header}<div class="sub">Loading chat…</div>`;
     bindBack();
 
     try {
-      const r = await sb.from('instagram_messages')
-        .select('id,direction,message_type,text_body,status,specialist_module_slug,created_at,provider_timestamp', { count: 'exact' })
+      const r = await sb.from(cfg.msgTable)
+        .select('id,direction,message_type,text_body,status,specialist_module_slug,created_at', { count: 'exact' })
         .eq('client_id', st.clientId)
         .eq('conversation_id', convId)
         .order('created_at', { ascending: false })
-        .limit(IG_CHAT_LIMIT);
+        .limit(CHAT_MSG_LIMIT);
 
-      if (seq !== viewSeq || igState !== st) return;
+      if (seq !== viewSeq || chatState[key] !== st) return;
       if (r.error) throw r.error;
 
       const msgs = (r.data || []).slice().reverse();
@@ -638,9 +589,9 @@
 
       let lastDay = '';
       const bubbles = msgs.map(m => {
-        const when = m.created_at || m.provider_timestamp;
-        const d = when ? new Date(when) : null;
-        const day = d && !isNaN(d.getTime())
+        const d = m.created_at ? new Date(m.created_at) : null;
+        const ok = d && !isNaN(d.getTime());
+        const day = ok
           ? d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
           : '';
         const sep = day && day !== lastDay ? `<div class="gx-day">${esc(day)}</div>` : '';
@@ -648,12 +599,10 @@
 
         const inbound = isInbound(m.direction);
         const label = inbound
-          ? customerName
+          ? v.name
           : 'GLIME' + (m.specialist_module_slug ? ' · ' + m.specialist_module_slug : '');
         const body = m.text_body ? m.text_body : `[${m.message_type || 'message'}]`;
-        const time = d && !isNaN(d.getTime())
-          ? d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
-          : '';
+        const time = ok ? d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '';
         const failed = !inbound && /fail|error/i.test(String(m.status || ''));
 
         return `${sep}
@@ -667,18 +616,152 @@
       panel.innerHTML = `
         ${header}
         <div class="sub" style="margin-bottom:8px">${total > msgs.length ? `Showing latest ${nf(msgs.length)} of ${nf(total)} messages` : `${nf(total)} messages`}</div>
-        <div class="gx-chat" id="gx-ig-chat">${bubbles || '<div class="sub">No messages found.</div>'}</div>`;
+        <div class="gx-chat" id="gx-${key}-chat">${bubbles || '<div class="sub">No messages found.</div>'}</div>`;
       bindBack();
 
-      const chat = $('gx-ig-chat');
+      const chat = $(`gx-${key}-chat`);
       if (chat) chat.scrollTop = chat.scrollHeight;
     } catch (e) {
-      if (seq !== viewSeq || igState !== st) return;
-      console.error('[GLIME Instagram chat view]', e);
+      if (seq !== viewSeq || chatState[key] !== st) return;
+      console.error(`[GLIME ${cfg.label} chat view]`, e);
       panel.innerHTML = `${header}
         <div class="notice">Chat could not be loaded.<br><small>${esc(e.message || 'Access/read error')}</small></div>`;
       bindBack();
     }
+  }
+
+  /* ---------- Storage: files + business data ---------- */
+
+  let storeState = { clientId: null, html: '' };
+
+  const usageBar = (used, quota) => {
+    const q = Number(quota) || 0;
+    const u = Number(used) || 0;
+    if (!q) {
+      return { pct: null, bar: '', badge: '<span class="badge red">No limit set</span>', text: `${fmtBytes(u)} used` };
+    }
+    const pct = u / q * 100;
+    const shown = pct < 1 && u > 0 ? '<1' : String(Math.round(pct));
+    const color = pct >= 100 ? '#ef4444' : pct >= 80 ? '#f59e0b' : '#22c55e';
+    const label = pct >= 100 ? '<span class="badge red">Full</span>'
+      : pct >= 80 ? '<span class="badge orange">Almost full</span>'
+      : '<span class="badge green">OK</span>';
+    return {
+      pct,
+      bar: `<div class="gx-bar"><i style="width:${Math.min(100, Math.max(pct, u > 0 ? 1 : 0))}%;background:${color}"></i></div>`,
+      badge: label,
+      text: `${fmtBytes(u)} <small>of ${fmtBytes(q)} · ${shown}% used</small>`
+    };
+  };
+
+  function buildStorageHtml(d, dup) {
+    const f = d.files || {};
+    const db = d.database || {};
+    const fb = usageBar(f.recorded_bytes, f.quota_bytes);
+    const dbb = usageBar(db.live_bytes, db.quota_bytes);
+    const totalDb = Number(db.live_bytes) || 0;
+
+    const catRows = (d.categories || []).map(c => {
+      const share = totalDb ? Math.round(Number(c.bytes) / totalDb * 100) : 0;
+      return [
+        esc(c.category),
+        `${fmtBytes(c.bytes)}<div class="gx-bar gx-mini"><i style="width:${Math.max(share, 1)}%;background:#22d3ee"></i></div>`,
+        `${share}%`,
+        nf(c.rows)
+      ];
+    });
+
+    const tableRows = (d.top_tables || []).map(t => [
+      `<b>${esc(t.table)}</b><div class="sub">${esc(t.category)}</div>`,
+      nf(t.rows),
+      fmtBytes(t.bytes)
+    ]);
+
+    const typeRows = (d.file_types || []).map(t => [esc(t.kind), nf(t.files), fmtBytes(t.bytes)]);
+
+    const fileRows = (d.top_files || []).map(x => [
+      `<div style="max-width:220px;word-break:break-all">${esc(clip(x.name, 46))}</div>`,
+      fmtBytes(x.bytes),
+      esc(x.source || '—'),
+      esc(dt(x.created_at))
+    ]);
+
+    const dupNote = dup && Number(dup.wasted_bytes) > 0
+      ? notice(`<b>${nf(dup.extra_files)} repeated copies found.</b> The same file was uploaded more than once in ${nf(dup.groups)} case(s). About <b>${fmtBytes(dup.wasted_bytes)}</b> can be freed by removing the extra copies.`)
+      : '';
+
+    const sw = d.switch || {};
+    const refreshed = d.refreshed_at ? `Files figure last recorded ${dt(d.refreshed_at)}` : 'Measured live';
+
+    return `<div data-gx-store="1">
+      ${toolbar(`Storage & business data · business data measured live · ${refreshed}`, 'data-gx-store-refresh')}
+      ${dupNote}
+      ${card('Files & images',
+        `<div class="gx-big">${fb.text}</div>${fb.bar}<div>${fb.badge}</div>
+         <div class="kv" style="margin-top:12px">
+           <div><small>Uploaded images &amp; files</small><b>${fmtBytes(f.uploaded_bytes)} <span class="sub">(${nf(f.uploaded_count)} files)</span></b></div>
+           <div><small>Customer chat media</small><b>${fmtBytes(f.chat_media_bytes)} <span class="sub">(${nf(f.chat_media_count)} files)</span></b></div>
+           <div><small>Largest single file allowed</small><b>${sw.max_file_bytes ? fmtBytes(sw.max_file_bytes) : '—'}</b></div>
+           <div><small>Storage switch</small><b>${sw.enabled === false ? '<span class="badge red">off</span>' : '<span class="badge green">on</span>'}</b></div>
+         </div>`)}
+      ${card('Business data (leads, chats, logs)',
+        `<div class="gx-big">${dbb.text}</div>${dbb.bar}<div>${dbb.badge}</div>
+         <div class="sub" style="margin:12px 0 6px">What is taking the space</div>
+         ${tableHtml(['Type', 'Size', 'Share', 'Rows'], catRows, 'No business data yet.')}
+         <div class="sub" style="margin:14px 0 6px">Biggest tables</div>
+         ${tableHtml(['Table', 'Rows', 'Size'], tableRows, 'No data yet.')}`)}
+      ${card('File types', tableHtml(['Type', 'Files', 'Size'], typeRows, 'No files yet.'))}
+      ${card('Biggest files', tableHtml(['File', 'Size', 'From', 'Added'], fileRows, 'No files yet.'))}
+    </div>`;
+  }
+
+  function paintStorage() {
+    const p = $('tab-storage');
+    if (!p || !storeState.clientId || storeState.clientId !== currentClientId()) return;
+    if (p.querySelector('[data-gx-store]')) return; // already ours
+    p.innerHTML = storeState.html || '<div class="sub" data-gx-store="1">Loading storage…</div>';
+  }
+
+  async function loadStorage(clientId, seq) {
+    injectStyles();
+    storeState = { clientId, html: '' };
+    paintStorage();
+
+    try {
+      const [u, dup] = await Promise.all([
+        sb.rpc('admin_client_data_usage', { p_client_id: clientId }),
+        sb.rpc('admin_client_duplicate_files', { p_client_id: clientId })
+      ]);
+      if (seq !== viewSeq) return;
+      if (u.error) throw u.error;
+
+      storeState.html = buildStorageHtml(u.data || {}, dup.error ? null : dup.data);
+    } catch (e) {
+      if (seq !== viewSeq) return;
+      console.error('[GLIME Storage client view]', e);
+      storeState.html = `<div data-gx-store="1">
+        ${toolbar('', 'data-gx-store-refresh')}
+        <div class="notice">Storage data could not be loaded.<br><small>${esc(e.message || 'Access/read error')}</small></div>
+      </div>`;
+    }
+
+    const p = $('tab-storage');
+    if (p && storeState.clientId === currentClientId()) p.innerHTML = storeState.html;
+  }
+
+  function bootStorage() {
+    const p = $('tab-storage');
+    if (!p || p.dataset.gxBound) return;
+    p.dataset.gxBound = '1';
+
+    // admin.html writes its own (older) storage view after we do; put ours back.
+    new MutationObserver(paintStorage).observe(p, { childList: true });
+
+    p.addEventListener('click', e => {
+      if (!e.target.closest('[data-gx-store-refresh]')) return;
+      const id = currentClientId();
+      if (id) loadStorage(id, viewSeq);
+    });
   }
 
   /* ---------- Activity ---------- */
@@ -828,7 +911,9 @@
       }
 
       const seq = ++viewSeq;
-      igState = null;
+      chatState.whatsapp = null;
+      chatState.instagram = null;
+      storeState = { clientId: null, html: '' };
       addFullTabs();
       setLoadingAll();
 
@@ -842,12 +927,14 @@
       if (seq !== viewSeq) return; // another client was opened meanwhile
 
       addFullTabs();
+      bootStorage();
       const clientId = currentClientId();
       if (!clientId) return;
 
       // Do not block the original open flow (or other addons) on these loads.
-      loadChannel('whatsapp', clientId, seq);
-      loadInstagramChats(clientId, seq);
+      loadChats('whatsapp', clientId, seq);
+      loadChats('instagram', clientId, seq);
+      loadStorage(clientId, seq);
       loadActivity(clientId, seq);
     };
 
@@ -868,6 +955,7 @@
     }
 
     addFullTabs();
+    bootStorage();
 
     const modal = $('clientModal');
     if (modal) {
