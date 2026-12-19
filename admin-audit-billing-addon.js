@@ -4,8 +4,11 @@
    - Uses the shared admin client (window.supabaseClient) - no extra login sessions.
    - Removed the old browser-side audit wrappers; the secure RPCs write their own audit rows.
    Adds: Audit Logs section, "Audit" and "Billing Detail" tabs in the client window, live Billing section.
-   Needs: window.supabaseClient from admin.html. RPCs: admin_audit_list, admin_audit_write, admin_session_status.
-   Edge function: admin-billing-read (read-only). */
+   Billing Detail (client window) now shows: plan, what the client bought, tokens left / used,
+   where tokens were spent and the tokens used by every AI reply (RPC admin_client_billing_summary).
+   Needs: window.supabaseClient from admin.html. RPCs: admin_audit_list, admin_audit_write, admin_session_status,
+   admin_client_billing_summary.
+   Edge function: admin-billing-read (read-only, used by the global Billing page). */
 (() => {
   'use strict';
   const sb = window.supabaseClient;
@@ -95,18 +98,112 @@
         <div class="notice" style="margin-top:14px">Read-only. Payments, subscriptions and activation cannot be changed from here.</div></div>`;
     } catch (e) { v.innerHTML = `<div class="card">${err(e)}</div>`; }
   }
+
+  /* ---------- Client Billing Detail ---------- */
+  const nfi = n => Number(n || 0).toLocaleString('en-IN');
+  const cardBox = (title, inner) => `<div class="card" style="margin-bottom:12px"><h3>${esc(title)}</h3>${inner}</div>`;
+  const ORDER_TYPES = {
+    subscription_initial: 'New plan', subscription_upgrade: 'Plan upgrade', ai_credit_purchase: 'AI tokens',
+    storage_addon: 'Extra storage', business_data_addon: 'Extra business data', wallet_topup: 'Wallet top-up', one_time: 'One-time purchase'
+  };
+  const GRANT_SOURCES = {
+    free_trial: 'Free trial', subscription: 'Plan credit', razorpay_order: 'Bought by client',
+    admin_manual: 'Gift from admin', promo: 'Promo code'
+  };
+  const PROVIDERS = { admin_manual: 'Given by admin (not paid)', razorpay: 'Razorpay' };
+  const pill = s => {
+    const l = String(s || '').toLowerCase();
+    const cls = ['paid', 'active', 'success', 'captured', 'completed'].includes(l) ? 'green'
+      : ['failed', 'cancelled', 'canceled', 'expired', 'refunded'].includes(l) ? 'red' : 'orange';
+    return `<span class="badge ${cls}">${esc(String(s || '—').replace(/_/g, ' '))}</span>`;
+  };
+  const amountOrFree = (v, c) => (Number(v) === 0 ? 'Free' : money(v, c));
+
   async function loadClientBilling(id, panel) {
-    panel.innerHTML = '<div class="sub">Loading live billing…</div>';
+    panel.innerHTML = '<div class="sub">Loading billing…</div>';
+    const bindRefresh = () => {
+      const b = panel.querySelector('[data-bill-refresh]');
+      if (b) b.addEventListener('click', () => loadClientBilling(id, panel));
+    };
     try {
-      const d = await readBilling(id), s = d.subscriptions || [], o = d.orders || [], pay = d.payments || [], i = d.invoices || [], a = d.addons || [], b = d.ai_credit_balances || [], at = d.ai_credit_transactions || [], w = d.wallets || [], u = d.usage_events || [];
-      panel.innerHTML = `<div class="grid" style="margin:0 0 12px">${metric('Subscriptions', s.length)}${metric('Orders', o.length)}${metric('Payments', pay.length)}${metric('Invoices', i.length)}</div>
-        <div class="card" style="margin-bottom:12px"><h3>Subscriptions</h3>${tbl(['Status', 'Provider', 'Plan', 'Amount', 'End'], s.map(x => [esc(x.status || '—'), esc(x.provider_key || '—'), esc(x.provider_plan_id || '—'), money(x.amount, x.currency), esc(dt(x.current_period_end))]), 'No subscriptions.')}</div>
-        <div class="card" style="margin-bottom:12px"><h3>Orders &amp; payments</h3>${tbl(['Order', 'Order status', 'Total', 'Payment', 'Paid'], o.map(x => { const pp = pay.find(y => y.order_id === x.id); return [esc(x.order_number || x.id), esc(x.status || '—'), money(x.total_amount, x.currency), esc((pp && pp.status) || '—'), esc(dt((pp && pp.paid_at) || x.paid_at))]; }), 'No orders.')}</div>
-        <div class="card" style="margin-bottom:12px"><h3>Invoices &amp; add-ons</h3>${tbl(['Invoice / add-on', 'Status', 'Amount / qty', 'Start', 'End'], [...i.map(x => [esc(x.invoice_number || 'Invoice'), esc(x.status || '—'), money(x.total_amount, x.currency), esc(dt(x.period_start)), esc(dt(x.paid_at))]), ...a.map(x => [esc(x.addon_code || 'Add-on'), esc(x.status || '—'), esc(x.quantity), esc(dt(x.effective_from)), esc(dt(x.effective_until))])], 'No invoices or add-ons.')}</div>
-        <div class="split" style="margin-bottom:12px"><div class="card"><h3>AI credits</h3>${b.map(x => `<p>Balance: <b>${esc(x.balance_credits)}</b></p>`).join('') || '<p class="sub">No balance.</p>'}${tbl(['Type', 'Credits', 'Date'], at.slice(0, 20).map(x => [esc(x.transaction_type), esc(x.credits_delta), esc(dt(x.created_at))]), 'No transactions.')}</div>
-        <div class="card"><h3>Wallet</h3>${w.map(x => `<p>Balance: <b>${money(x.balance, x.currency)}</b></p><p>Status: ${esc(x.status || '—')}</p>`).join('') || '<p class="sub">No wallet.</p>'}</div></div>
-        <div class="card"><h3>Usage</h3>${tbl(['Code', 'Qty', 'Charge', 'Time'], u.slice(0, 50).map(x => [esc(x.usage_code), esc(x.quantity), money(x.charge_amount, x.currency), esc(dt(x.occurred_at))]), 'No usage events.')}</div>
-        <div class="notice" style="margin-top:12px">Read-only. The billing backend stays the single source of truth.</div>`;
+      const r = await sb.rpc('admin_client_billing_summary', { p_client_id: id });
+      if (r.error) throw r.error;
+      const d = r.data || {};
+      const balance = Number(d.balance || 0), granted = Number(d.granted || 0), used = Number(d.used || 0);
+      const plans = d.plans || [], addons = d.addons || [], purchases = d.purchases || [];
+      const cats = d.categories || [], replies = d.replies || [], grants = d.grants || [], msgs = d.messages || [];
+      const eventsTotal = Number(d.events_total || 0);
+
+      const alert = balance <= 0
+        ? `<div class="notice" style="margin-bottom:12px"><b>AI tokens are finished (0 left).</b> The AI cannot reply to customers until tokens are added or bought.</div>`
+        : granted > 0 && balance / granted < 0.1
+          ? `<div class="notice" style="margin-bottom:12px"><b>AI tokens are running low</b> (${nfi(balance)} left).</div>`
+          : '';
+
+      const planRows = plans.map(x => [
+        `<b>${esc(x.product || 'Plan')}</b>`, pill(x.status), esc(x.billing_interval || '—'),
+        amountOrFree(x.amount, x.currency), esc(PROVIDERS[x.provider_key] || x.provider_key || '—'),
+        esc(dt(x.current_period_start)), esc(dt(x.current_period_end))
+      ]);
+
+      const buyRows = purchases.map(o => {
+        const kind = ORDER_TYPES[o.order_type] || o.order_type || 'Order';
+        return [
+          esc(dt(o.paid_at || o.created_at)),
+          `<b>${esc(kind)}</b>${o.items ? `<div class="sub">${esc(o.items)}</div>` : ''}`,
+          amountOrFree(o.total_amount, o.currency),
+          pill(o.status),
+          esc(PROVIDERS[o.provider_key] || o.provider_key || '—')
+        ];
+      });
+
+      const addonRows = addons.map(a => [
+        `<b>${esc(a.name || 'Add-on')}</b>`, esc(a.quantity ?? '—'), pill(a.status),
+        esc(dt(a.effective_from)), esc(dt(a.effective_until))
+      ]);
+
+      const catRows = cats.map(c => [
+        `<b>${esc(c.category)}</b>`, nfi(c.events), nfi(c.tokens), nfi(c.avg_tokens),
+        used ? Math.round(Number(c.tokens) / used * 100) + '%' : '—'
+      ]);
+
+      const replyRows = replies.map(x => [
+        esc(dt(x.at)), esc(x.category), esc(x.customer || '—'), `<b>${nfi(x.tokens)}</b>`,
+        x.note === 'capped_to_remaining' ? '<span class="badge red">Cut short: tokens ran out</span>' : ''
+      ]);
+
+      const grantRows = grants.map(g => [
+        esc(dt(g.at)), esc(GRANT_SOURCES[g.source_type] || g.source_type || '—'), `<b>+${nfi(g.tokens)}</b>`, esc(g.description || '')
+      ]);
+
+      const msgRows = msgs.map(m => [
+        esc(String(m.usage_code || '').replace(/_/g, ' ')), nfi(m.quantity), money(m.charged, 'INR')
+      ]);
+
+      const wallet = d.wallet ? money(d.wallet.balance, d.wallet.currency) : '—';
+
+      panel.innerHTML = `
+        <div style="display:flex;justify-content:flex-end;margin-bottom:12px"><button class="btn" type="button" data-bill-refresh>↻ Refresh</button></div>
+        ${alert}
+        <div class="grid" style="margin:0 0 12px">
+          ${metric('AI tokens left', nfi(balance))}
+          ${metric('AI tokens used (all time)', nfi(used))}
+          ${metric('Used in last 7 days', nfi(d.used_7d))}
+          ${metric('Tokens added (all time)', nfi(granted))}
+          ${metric('AI uses counted', nfi(eventsTotal))}
+          ${metric('Money paid by client', Number(d.paid_total) ? money(d.paid_total, 'INR') : 'Nothing paid')}
+          ${metric('Wallet balance', wallet.replace(/&amp;/g, '&'))}
+        </div>
+        ${cardBox('Current plan', tbl(['Plan', 'Status', 'Billing', 'Amount', 'Given via', 'Started', 'Ends'], planRows, 'No plan found.'))}
+        ${cardBox('What this client bought', tbl(['Date', 'What', 'Amount', 'Status', 'Paid via'], buyRows, 'Nothing bought yet.'))}
+        ${addonRows.length ? cardBox('Extra add-ons', tbl(['Add-on', 'Qty', 'Status', 'From', 'Until'], addonRows, '')) : ''}
+        ${cardBox('Where the tokens were spent', tbl(['Used for', 'Times', 'Tokens', 'Average per use', 'Share'], catRows, 'No tokens used yet.'))}
+        ${cardBox(`Tokens used by every AI reply (latest ${nfi(replies.length)} of ${nfi(eventsTotal)})`,
+          `<div style="max-height:420px;overflow:auto">${tbl(['Time', 'Type', 'Customer', 'Tokens', ''], replyRows, 'No AI use yet.')}</div>`)}
+        ${cardBox('Tokens added', tbl(['Date', 'From', 'Tokens', 'Note'], grantRows, 'No tokens added yet.'))}
+        ${msgRows.length ? cardBox('Messages sent (billed per message)', tbl(['Type', 'Messages', 'Charged'], msgRows, '')) : ''}
+        <div class="notice">Read-only. The billing backend stays the single source of truth.</div>`;
+      bindRefresh();
     } catch (e) { panel.innerHTML = err(e); }
   }
 
