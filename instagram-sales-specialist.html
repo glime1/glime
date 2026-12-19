@@ -11,6 +11,11 @@
 <link rel="stylesheet" href="instagram-sales-specialist.css?v=20261105b">
 <link rel="stylesheet" href="instagram-block-addon.css?v=20261206">
 <link rel="stylesheet" href="glime-app-shell.css">
+<style>
+.ih-r{display:flex;align-items:center;gap:8px}
+.cm-top{padding:8px 14px;border-radius:999px;background:var(--ggrad);color:#04110a;font-weight:700;font-size:13px;white-space:nowrap;box-shadow:0 6px 18px -8px rgba(0,255,136,.55)}
+.chips a.cm-chip{position:sticky;right:0;flex:0 0 auto;margin-left:auto;padding:9px 12px;border-radius:999px;background:var(--gcard2);border:1px solid var(--gpriB);color:var(--gpri);font-size:14px;font-weight:700;white-space:nowrap;box-shadow:-10px 0 10px -4px var(--gbg)}
+</style>
 <script src="glime-app-shell.js" defer></script>
 </head>
 <body data-gas-title="Instagram Sales">
@@ -38,7 +43,7 @@
       <div class="st"><b id="sAi">–</b><span>AI Handled</span></div>
     </div>
 
-    <div class="ih"><h2>Inbox</h2><button id="searchBtn" class="ib2" aria-label="Search">⌜</button></div>
+    <div class="ih"><h2>Inbox</h2><div class="ih-r"><a class="cm-top" href="instagram-comments.html">💬 Comments</a><button id="searchBtn" class="ib2" aria-label="Search">⌜</button></div></div>
     <input id="search" class="srch hide" type="search" placeholder="Search customers">
     <div id="chips" class="chips">
       <button class="on" data-f="all">All</button>
@@ -48,6 +53,7 @@
       <button data-f="hot">Hot Leads</button>
       <button data-f="attn">Needs Attention</button>
       <button data-f="closed">Closed</button>
+      <a class="cm-chip" href="instagram-comments.html">💬 Comments</a>
     </div>
     <div id="tagChips" class="chips tagc hide"></div>
     <div id="list" class="list"><div class="emp">Loading conversations…</div></div>
@@ -58,7 +64,6 @@
       <button id="modeBtn" type="button">Auto Reply<small id="modeLbl">–</small></button>
       <button id="insBtn" type="button">Insights</button>
     </div>
-    <a class="btn full" href="instagram-comments.html">💬 Comments</a>
   </main>
 
 </div>
