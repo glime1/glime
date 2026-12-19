@@ -15,6 +15,10 @@
    Not touched: the "Creator course" profile (it needs its own course
    link, delivery and AI rules to work).
 
+   Products: the catalog type "Products" skips Step 3 completely
+   (Delivery mode online / in person means nothing for a product).
+   Back / Next jump over it and the stepper shows 4 steps.
+
    Load order: LAST, after every other services-*.js file.
    Frontend only. No backend change.
 ========================================================= */
@@ -105,6 +109,48 @@
 
     return baseSave.apply(this, arguments);
   };
+
+  /* ---------- 5) catalog type "Products" skips Step 3 ---------- */
+
+  var SKIP_TYPE = 'product';
+
+  function isProduct() {
+    var t = byId('fType');
+    return !!t && t.value === SKIP_TYPE;
+  }
+
+  function syncStepper() {
+    var prod = isProduct();
+    var bar = byId('stepper');
+    if (!bar) return;
+
+    var btns = bar.querySelectorAll('.step');
+    Array.prototype.forEach.call(btns, function (b) {
+      var n = Number(b.dataset.step);
+      var num = b.querySelector('span');
+      if (n === 3) {
+        b.style.display = prod ? 'none' : '';
+        if (b.nextElementSibling && b.nextElementSibling.tagName === 'I') {
+          b.nextElementSibling.style.display = prod ? 'none' : '';
+        }
+      }
+      if (num) num.textContent = String(prod && n > 3 ? n - 1 : n);
+    });
+  }
+
+  var baseSetStep = setStep;
+
+  setStep = function (n) {
+    var prev = state.step;
+    if (isProduct() && Number(n) === 3) n = prev < 3 ? 4 : 2;
+    var r = baseSetStep.call(this, n);
+    syncStepper();
+    return r;
+  };
+
+  var typeSel = byId('fType');
+  if (typeSel) typeSel.addEventListener('change', syncStepper);
+  syncStepper();
 
   console.log('[GLIME STEP3] Step 3 trimmed to Delivery mode + FAQs.');
 })();
