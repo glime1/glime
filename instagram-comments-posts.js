@@ -41,6 +41,28 @@ async function loadAll() {
   P.ready = true;
 }
 
+/* Suggestion only (never saved automatically): find the offer whose name appears in the post caption.
+   Runs in the browser, uses no AI tokens. A suggestion is made only when exactly one offer is the best match. */
+const norm = t => String(t || '').toLowerCase().normalize('NFC').replace(/[^\p{L}\p{N}\p{M}]+/gu, ' ').trim();
+function suggestFor(p) {
+  if (p.mapped_offer_id) return null;
+  const cap = ' ' + norm(p.caption) + ' ';
+  if (cap.trim().length < 3) return null;
+  const capTok = new Set(cap.trim().split(' '));
+  let best = null, bestScore = 0, tie = false;
+  for (const o of P.offers) {
+    const n = norm(o.name); if (n.length < 3) continue;
+    const toks = n.split(' ').filter(Boolean);
+    let score = 0;
+    if (cap.includes(' ' + n + ' ')) score = toks.length * 2 + 1;
+    else if (toks.length > 1 && toks.every(t => capTok.has(t))) score = toks.length;
+    if (!score) continue;
+    if (score > bestScore) { best = o; bestScore = score; tie = false; }
+    else if (score === bestScore) tie = true;
+  }
+  return best && !tie ? best : null;
+}
+
 function optionsFor(p) {
   const list = P.offers.slice();
   const missing = p.mapped_offer_id && !list.some(o => o.id === p.mapped_offer_id);
@@ -55,10 +77,13 @@ function card(p) {
   const img = p.media_url
     ? `<img src='${esc(p.media_url)}' data-ph='▣' referrerpolicy='no-referrer' alt='' loading='lazy'>`
     : `<span class='ph'>▣</span>`;
+  const sg = suggestFor(p);
+  const sgHtml = sg ? `<div class='hint' style='margin:8px 0'>Suggestion: <b>${esc(sg.name)}</b> <button class='btn' type='button' data-use='${esc(p.id)}' data-off='${esc(sg.id)}' style='margin-left:6px'>Use this</button></div>` : '';
   return `<div class='adc' data-pid='${esc(p.id)}'>
     <div class='ad-h'><div class='pp'>${img}</div>
       <div class='ad-t'><b>${esc(cap)}</b>${p.permalink ? `<small><a class='cd-lk' href='${esc(p.permalink)}' target='_blank' rel='noopener noreferrer'>View on Instagram ↗</a></small>` : ''}</div>
       <span class='b ${linked ? 'ok' : 'pw'}'>${linked ? 'Linked' : 'Not linked'}</span></div>
+    ${sgHtml}
     <label class='lbl' for='ps-${esc(p.id)}'>Product / offer shown in this post</label>
     <select id='ps-${esc(p.id)}' class='fld'>${optionsFor(p)}</select>
     <label class='lbl' for='pn-${esc(p.id)}'>Note for AI (optional)</label>
@@ -72,20 +97,22 @@ function render() {
   const total = P.posts.length, linked = P.posts.filter(p => p.mapped_offer_id).length;
   $('pN').textContent = total - linked > 0 ? ' (' + (total - linked) + ')' : '';
   const rows = P.posts.filter(p => P.f === 'all' || (P.f === 'no' && !p.mapped_offer_id) || (P.f === 'yes' && !!p.mapped_offer_id));
+  const nSug = P.posts.filter(p => suggestFor(p)).length;
   const chip = (f, t) => `<button type='button' data-pf='${f}'${P.f === f ? " class='on'" : ''}>${t}</button>`;
   box.innerHTML = `<p class='hint'><b>${linked} of ${total}</b> posts are linked to a product. When a post is linked, the AI answers from your offer (real price and options) and uses fewer tokens. For a post that is not linked, the AI will not quote a price.</p>
+    ${nSug ? `<div class='hint'><b>${nSug}</b> posts have a suggested product (matched from the caption). Check each one, or <button class='btn' type='button' data-useall='1'>Link all ${nSug} suggestions</button></div>` : ''}
     <div id='pChips' class='chips'>${chip('all', 'All (' + total + ')')}${chip('no', 'Not linked (' + (total - linked) + ')')}${chip('yes', 'Linked (' + linked + ')')}</div>
     <div class='list'>${rows.map(card).join('') || `<div class='emp'>${total ? 'Nothing here.' : 'No posts yet. A post appears here after someone comments on it.'}</div>`}</div>
     ${P.offers.length ? '' : `<p class='cap'>You have no active offers yet. Add your products in Services first, then link them here.</p>`}`;
 }
 
-async function save(id, btn) {
+async function save(id, btn, forceOffer) {
   const p = P.posts.find(x => x.id === id); if (!p) return;
-  const offerId = ($('ps-' + id)?.value || '') || null;
+  const offerId = (forceOffer || $('ps-' + id)?.value || '') || null;
   const note = ($('pn-' + id)?.value || '').trim().slice(0, 300) || null;
   const now = new Date().toISOString();
   const patch = { mapped_offer_id: offerId, ai_note: note, ai_note_updated_at: now, mapping_source: offerId ? 'manual' : null, confidence_score: offerId ? 1 : null };
-  btn.disabled = true;
+  if (btn) btn.disabled = true;
   try {
     const r = await db.from('instagram_posts').update(patch).eq('id', id).eq('client_id', P.cid).select('id');
     if (r.error) throw r.error;
@@ -97,7 +124,8 @@ async function save(id, btn) {
     render();
     Object.keys(keep).forEach(k => { const el = $(k); if (el) el.value = keep[k]; });
     toast('Saved.');
-  } catch (err) { toast(err.message || 'Could not save.', true); } finally { btn.disabled = false; }
+    return true;
+  } catch (err) { toast(err.message || 'Could not save.', true); return false; } finally { if (btn) btn.disabled = false; }
 }
 
 async function openPosts() {
@@ -117,6 +145,16 @@ $('seg').addEventListener('click', e => {
 
 $('vP').addEventListener('click', e => {
   const f = e.target.closest('[data-pf]'); if (f) { P.f = f.dataset.pf; render(); return; }
+  const u = e.target.closest('[data-use]');
+  if (u && !u.disabled) { u.disabled = true; save(u.dataset.use, u, u.dataset.off); return; }
+  const ua = e.target.closest('[data-useall]');
+  if (ua && !ua.disabled) {
+    const todo = P.posts.map(p => ({ p, o: suggestFor(p) })).filter(x => x.o);
+    if (!todo.length || !confirm('Link ' + todo.length + ' posts to the suggested products? You can change any of them later.')) return;
+    ua.disabled = true;
+    (async () => { let ok = 0; for (const x of todo) { if (await save(x.p.id, null, x.o.id)) ok++; } toast(ok + ' posts linked.'); })();
+    return;
+  }
   const s = e.target.closest('[data-save]'); if (s && !s.disabled) save(s.dataset.save, s);
 });
 })();
