@@ -80,7 +80,9 @@
     '.oi-paper .p-box{border:1px solid #e5e7eb;border-radius:8px;padding:9px 11px;margin-bottom:10px;font-size:12px;color:#344054}' +
     '.oi-paper .p-foot{display:flex;justify-content:space-between;gap:12px;margin-top:22px;padding-top:10px;border-top:1px solid #dbdfe6;color:#667085;font-size:11px}' +
     '.oi-paper .p-glime{text-align:center;margin-top:12px;padding:8px 0;border-top:1px solid #d3dedc;border-bottom:1px solid #d3dedc;color:#667085;font-size:11px}' +
-    '.oi-paper .p-glime b{display:block;color:#0f8f87;font-size:13px;margin-top:2px}';
+    '.oi-paper .p-glime b{display:block;color:#0f8f87;font-size:13px;margin-top:2px}' +
+    '.oi-paper.oi-own{border:2px solid #1c2130}' +
+    '.oi-paper.oi-pdf{border-radius:0;padding:26px 28px}';
 
   var PAGE_CSS =
     '.oi .oi-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}' +
@@ -389,7 +391,7 @@
       return { label: 'UNPAID', warn: true };
     }
 
-    function ownPaperHtml() {
+    function ownPaperHtml(forPdf) {
       var c = calc();
       var logo = logoUrl();
       var addr = [v.address_line1, v.address_line2, v.city, v.state, v.postal_code].map(t).filter(Boolean).join(', ');
@@ -447,7 +449,7 @@
           : '<div><span>Amount paid</span><span>' + money(c.paid) + '</span></div>' +
             (c.due > 0 ? '<div class="d"><span>Balance due</span><span>' + money(c.due) + '</span></div>' : ''));
 
-      return '<div class="oi-paper">' +
+      return '<div class="oi-paper' + (forPdf ? ' oi-pdf' : ' oi-own') + '">' +
         '<div class="p-head">' +
           '<div class="p-brandrow">' +
             (logo ? '<img class="p-logo" src="' + esc(logo) + '" alt="" referrerpolicy="no-referrer" crossorigin="anonymous">' : '') +
@@ -481,7 +483,8 @@
         '<div class="p-tot">' + totHtml + '</div>' +
         '<div class="p-words">Amount in words: <b>Indian Rupees ' + esc(words(c.total)) + ' Only</b></div>' +
         payBox + notesBox + termsBox +
-        '<div class="p-foot"><span>Thank you for your business!</span><span>For ' + (nl(v.business_display_name) || 'your business') + '</span></div>' +
+        '<div class="p-foot"><span>Thanks for choosing <b>' + (nl(v.business_display_name) || 'us') + '</b></span></div>' +
+        '<div class="p-glime">Invoice made with GLIME<b>glime.online</b></div>' +
       '</div>';
     }
 
@@ -796,25 +799,29 @@
     async function makePdfBlob() {
       await loadPdfLibs();
       var host = document.createElement('div');
-      host.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;background:#fff;z-index:-1';
-      host.innerHTML = ownPaperHtml();
+      /* kept on screen at left:0 (behind the page): off-screen hosts make html2canvas cut the left side */
+      host.style.cssText = 'position:absolute;left:0;top:0;width:794px;background:#fff;z-index:-1;pointer-events:none';
+      host.innerHTML = ownPaperHtml(true);
       document.body.appendChild(host);
       var node = host.firstChild;
       var canvas;
+      var opts = { scale: 2, backgroundColor: '#ffffff', useCORS: true, x: 0, y: 0, scrollX: 0, scrollY: 0, windowWidth: 794 };
       try {
         try {
-          canvas = await window.html2canvas(node, { scale: 2, backgroundColor: '#ffffff', useCORS: true });
+          canvas = await window.html2canvas(node, opts);
         } catch (e1) {
           var im = node.querySelector('.p-logo');
           if (im) im.remove();
-          canvas = await window.html2canvas(node, { scale: 2, backgroundColor: '#ffffff', useCORS: true });
+          canvas = await window.html2canvas(node, opts);
         }
       } finally {
         document.body.removeChild(host);
       }
       var pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' });
-      var pw = 210, ph = 297;
-      var pagePx = Math.floor(canvas.width * ph / pw);
+      /* page frame: 8 mm margin, a line on all four sides of every page */
+      var pw = 210, ph = 297, mg = 8;
+      var cw = pw - 2 * mg, chh = ph - 2 * mg;
+      var pagePx = Math.floor(canvas.width * chh / cw);
       var y = 0, first = true;
       while (y < canvas.height) {
         var h = Math.min(pagePx, canvas.height - y);
@@ -826,7 +833,10 @@
         pc.fillRect(0, 0, part.width, part.height);
         pc.drawImage(canvas, 0, y, canvas.width, h, 0, 0, canvas.width, h);
         if (!first) pdf.addPage();
-        pdf.addImage(part.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, pw, h * pw / canvas.width);
+        pdf.addImage(part.toDataURL('image/jpeg', 0.95), 'JPEG', mg, mg, cw, h * cw / canvas.width);
+        pdf.setDrawColor(28, 33, 48);
+        pdf.setLineWidth(0.5);
+        pdf.rect(mg, mg, cw, chh);
         first = false;
         y += h;
       }
