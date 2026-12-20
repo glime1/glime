@@ -11,15 +11,21 @@
      offer Cash on Delivery. Clients never see another business's orders,
      names or amounts. They see ONE risk score from 0 to 100 (0 is safest,
      100 is riskiest) with a level (Low / Medium / High / No history),
-     and only for a customer who has ALREADY contacted them. Until that
-     customer reaches the client, no lead or data is shown.
+     and only for a customer who has ALREADY contacted them.
 
-   Where the signals come from (all automatic except the report form)
+   Identity is the MOBILE NUMBER only
+     Customers are listed by mobile number. If the same person also chats
+     on Instagram and GLIME has linked the two (Instagram to WhatsApp),
+     the Instagram ID is shown next to the number and opens Instagram when
+     tapped. Instagram-only leads with no mobile number are not listed.
+
+   Where the signals come from
      - customer paid online before            -> lowers the score
      - COD order delivered (Shiprocket)       -> lowers the score
      - COD order returned / refused (RTO)     -> raises the score
      - COD order cancelled                    -> raises it slightly
-     - the client reports an outcome by hand  -> same as above
+     - the client reports a customer by mobile number -> same as above,
+       but counts for less than a confirmed Shiprocket result
      Failed COD counts for more than a success earns, and events older
      than 180 days count less. Demo orders are never counted.
 
@@ -29,12 +35,17 @@
        anything other than approved, the client sees the locked screen.
      risk_network_my_customers( p_search, p_risk, p_limit, p_offset ) -> jsonb
        { total, summary: { low, medium, high, unknown },
-         items: [{ id, name, phone_masked, channel,
+         items: [{ id, name, phone_masked, instagram: [username],
                    risk: low | medium | high | unknown,
                    risk_score: 0..100 | null,
                    reasons: [text], last_order_at }] }
-     risk_network_report_outcome( p_order_ref, p_outcome, p_note ) -> jsonb
-       p_outcome: delivered | rto | refused | cancelled
+     risk_network_report_customer( p_phone, p_reason, p_note ) -> jsonb
+       p_reason: delivered | rto | refused | fake_order | cancelled
+       Only numbers that are the client's own leads or customers are
+       accepted (error not_your_customer). One report per customer per
+       business (a new report replaces the old one), 30 reports a day.
+       Errors: invalid_phone, invalid, not_your_customer, rate_limited,
+       not_approved.
      Admin side: admin_risk_network_access_list / admin_risk_network_access_set
      (admin-risk-addon.js).
 ========================================================= */
@@ -44,6 +55,7 @@
 
   var esc = function (v) { return window.GLIME_OTHERS.ui.escapeHtml(v); };
   var PAGE_SIZE = 24;
+  var IG_RE = /^[A-Za-z0-9._]{1,30}$/;
 
   function arr(v) { return Array.isArray(v) ? v.filter(Boolean) : []; }
   function fmtDate(v) {
@@ -58,7 +70,9 @@
   function errText(err) {
     var t = ((err && err.message) || '').toLowerCase();
     if (/not_approved/.test(t)) return 'Your account is not approved for the COD Risk Network.';
-    if (/not_found/.test(t)) return 'We could not find that order.';
+    if (/not_your_customer/.test(t)) return 'This number is not one of your customers. You can report only your own customers.';
+    if (/invalid_phone/.test(t)) return 'Enter a valid mobile number (at least 10 digits).';
+    if (/rate_limited/.test(t)) return 'You have reached today\u2019s report limit. Please try again tomorrow.';
     if (/invalid/.test(t)) return 'Please check the details and try again.';
     if (rpcMissing(err)) return 'This feature is not available yet.';
     return 'Something went wrong. Please try again.';
@@ -99,13 +113,15 @@
       'html[data-theme="light"] .rkn .tab.active{color:#0e7490;border-color:rgba(14,116,144,.45);background:rgba(14,116,144,.09)}' +
       '.rkn .filters{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;gap:10px;margin-bottom:12px}' +
       '.rkn input,.rkn select,.rkn textarea{width:100%;background:var(--surf2);color:var(--tx);border:1px solid var(--bd);border-radius:10px;padding:10px 12px;font:inherit;font-size:.82rem;min-width:0}' +
-      '.rkn input:focus-visible,.rkn select:focus-visible,.rkn textarea:focus-visible,.rkn button:focus-visible{outline:2px solid var(--cy);outline-offset:2px}' +
+      '.rkn input:focus-visible,.rkn select:focus-visible,.rkn textarea:focus-visible,.rkn button:focus-visible,.rkn a:focus-visible{outline:2px solid var(--cy);outline-offset:2px}' +
       '.rkn .sumrow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}' +
       '.rkn .sum{background:var(--surf);border:1px solid var(--bd);border-radius:14px;padding:12px 14px}' +
       '.rkn .sum b{display:block;font-size:1.3rem;letter-spacing:-.02em}.rkn .sum span{color:var(--mu);font-size:.72rem}' +
       '.rkn .meta{color:var(--mu);font-size:.76rem;margin-bottom:10px;min-height:20px}' +
       '.rkn .row{background:var(--surf);border:1px solid var(--bd);border-radius:14px;padding:14px 15px;margin-bottom:10px;display:flex;gap:12px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap}' +
-      '.rkn .rn{font-weight:800;font-size:.9rem;word-break:break-word}.rkn .rs{color:var(--mu);font-size:.74rem;margin-top:2px}' +
+      '.rkn .rn{font-weight:800;font-size:.9rem;word-break:break-word}.rkn .rs{color:var(--mu);font-size:.74rem;margin-top:2px;word-break:break-word}' +
+      '.rkn a.ig{color:var(--cy);font-weight:800;text-decoration:none}.rkn a.ig:hover{text-decoration:underline}' +
+      'html[data-theme="light"] .rkn a.ig{color:#0e7490}' +
       '.rkn .tip{font-size:.76rem;margin-top:6px}' +
       '.rkn .tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}' +
       '.rkn .tag{background:var(--surf2);border:1px solid var(--bd);border-radius:8px;padding:3px 8px;font-size:.7rem}' +
@@ -124,6 +140,7 @@
       '.rkn .more{text-align:center;margin:16px 0 4px}' +
       '.rkn .form{display:grid;gap:12px;max-width:520px}' +
       '.rkn .form label{display:block;font-size:.72rem;color:var(--mu);font-weight:800;margin-bottom:5px}' +
+      '.rkn .form .hint{color:var(--mu);font-size:.74rem;margin-top:5px}' +
       '.rkn .how p{font-size:.84rem;margin:0 0 10px}.rkn .how b{font-weight:800}' +
       '@media(max-width:700px){.rkn .filters{grid-template-columns:1fr 1fr}.rkn .filters .q{grid-column:1/-1}.rkn .sumrow{grid-template-columns:1fr 1fr}.rkn .side{flex-direction:row;align-items:center;min-width:0;flex-wrap:wrap}.rkn .meter{width:70px}}';
     document.head.appendChild(s);
@@ -137,7 +154,7 @@
   function lockedView() {
     return head() +
       '<div class="card" style="text-align:center;padding:38px 20px">' +
-        '<div style="font-size:2.4rem;line-height:1" aria-hidden="true">🔒</div>' +
+        '<div style="font-size:2.4rem;line-height:1" aria-hidden="true">\uD83D\uDD12</div>' +
         '<h2 style="font-size:1.1rem;margin:12px 0 6px">This section is locked</h2>' +
         '<p style="color:var(--mu);font-size:.82rem;max-width:460px;margin:0 auto">' +
           'The COD Risk Network opens only after GLIME approves your account.' +
@@ -158,7 +175,7 @@
     root.innerHTML = '<div class="rkn">' + head() +
       '<div class="tabs" role="tablist">' +
         tabBtn('customers', 'My customers', true) +
-        tabBtn('report', 'Report an outcome', false) +
+        tabBtn('report', 'Report a customer', false) +
         tabBtn('how', 'How it works', false) +
       '</div><div id="rknBody"></div></div>';
     var body = root.querySelector('#rknBody');
@@ -185,7 +202,7 @@
     function showCustomers() {
       body.innerHTML =
         '<div class="filters">' +
-          '<input class="q" type="search" id="rknQ" placeholder="Search by name or phone" aria-label="Search customers" maxlength="60" value="' + esc(S.q) + '">' +
+          '<input class="q" type="search" id="rknQ" placeholder="Search by name, phone or Instagram ID" aria-label="Search customers" maxlength="60" value="' + esc(S.q) + '">' +
           '<select id="rknRisk" aria-label="Risk level">' +
             '<option value="">All risk levels</option>' +
             ['low', 'medium', 'high', 'unknown'].map(function (k) {
@@ -220,7 +237,7 @@
       var my = ++S.token;
       if (!append) {
         S.items = [];
-        listEl.innerHTML = '<div class="loading">Loading customers…</div>';
+        listEl.innerHTML = '<div class="loading">Loading customers\u2026</div>';
         body.querySelector('#rknCount').textContent = '';
       }
       var res;
@@ -257,6 +274,21 @@
       }).join('') + '</div>';
     }
 
+    /* Phone and Instagram ID(s) written together. Each Instagram ID opens
+       that profile on Instagram when tapped. */
+    function contactLine(it) {
+      var parts = [];
+      if (it.phone_masked) parts.push(esc(it.phone_masked));
+      arr(it.instagram).forEach(function (u) {
+        u = String(u);
+        if (!IG_RE.test(u)) return;
+        parts.push('Instagram <a class="ig" href="https://www.instagram.com/' + encodeURIComponent(u) +
+          '/" target="_blank" rel="noopener noreferrer">@' + esc(u) + '</a>');
+      });
+      if (it.last_order_at) parts.push('Last order ' + esc(fmtDate(it.last_order_at)));
+      return parts.join(' \u00b7 ');
+    }
+
     function row(it) {
       var m = RISK[it.risk] || RISK.unknown;
       var score = (typeof it.risk_score === 'number' && isFinite(it.risk_score))
@@ -270,7 +302,7 @@
         riskChip(it.risk) + '</div>';
       return '<div class="row"><div style="min-width:0">' +
         '<div class="rn">' + esc(it.name || 'Customer') + '</div>' +
-        '<div class="rs">' + esc([it.phone_masked, it.channel, it.last_order_at ? 'Last order ' + fmtDate(it.last_order_at) : ''].filter(Boolean).join(' · ')) + '</div>' +
+        '<div class="rs">' + contactLine(it) + '</div>' +
         '<div class="tip">' + esc(m.tip) + '</div>' +
         (reasons ? '<div class="tags">' + reasons + '</div>' : '') +
       '</div>' + side + '</div>';
@@ -284,38 +316,41 @@
       if (!S.items.length) {
         listEl.innerHTML = '<div class="empty">' + (S.q || S.risk
           ? 'No customers match these filters.'
-          : 'No customers yet. A customer appears here after they contact your business.') + '</div>';
+          : 'No customers yet. A customer appears here once their mobile number is saved with your business.') + '</div>';
         return;
       }
       listEl.innerHTML = S.items.map(row).join('') +
         (S.items.length < S.total ? '<div class="more"><button type="button" class="btn" data-act="more">Show more</button></div>' : '');
     }
 
-    /* ----- report an outcome ----- */
+    /* ----- report a customer (by mobile number) ----- */
     function showReport() {
       body.innerHTML =
         '<div class="card"><div class="form">' +
-          '<p style="color:var(--mu);font-size:.8rem">Tell the network how a Cash on Delivery order ended. This keeps the score accurate for every business.</p>' +
-          '<div><label for="rknRef">Order number</label><input id="rknRef" maxlength="60" placeholder="For example GLM-0006-20261001"></div>' +
-          '<div><label for="rknOut">What happened?</label><select id="rknOut">' +
-            '<option value="delivered">Delivered and paid</option>' +
-            '<option value="rto">Returned to origin (RTO)</option>' +
-            '<option value="refused">Customer refused at the door</option>' +
-            '<option value="cancelled">Customer cancelled</option>' +
+          '<p style="color:var(--mu);font-size:.8rem">Tell the network how a customer behaved with you. Enter their mobile number and pick what happened. This keeps the score accurate for every business.</p>' +
+          '<div><label for="rknPhone">Customer mobile number</label>' +
+            '<input id="rknPhone" type="tel" inputmode="tel" autocomplete="off" maxlength="20" placeholder="For example 98XXXXXXXX">' +
+            '<div class="hint">Only your own customers can be reported.</div></div>' +
+          '<div><label for="rknReason">What happened?</label><select id="rknReason">' +
+            '<option value="rto">Order came back (RTO)</option>' +
+            '<option value="refused">Refused at the door</option>' +
+            '<option value="fake_order">Fake order</option>' +
+            '<option value="cancelled">Cancelled the order</option>' +
+            '<option value="delivered">Delivered and paid (good customer)</option>' +
           '</select></div>' +
-          '<div><label for="rknNote">Note (optional)</label><textarea id="rknNote" rows="3" maxlength="300"></textarea></div>' +
+          '<div><label for="rknNote">Note (optional, only you can see it)</label><textarea id="rknNote" rows="3" maxlength="300"></textarea></div>' +
           '<div><button type="button" class="btn primary" id="rknSend">Send report</button></div>' +
         '</div></div>';
       body.querySelector('#rknSend').addEventListener('click', async function (e) {
         var btn = e.currentTarget;
-        var ref = (body.querySelector('#rknRef').value || '').trim();
-        if (!ref) { ctx.ui.toast('Enter the order number.', true); return; }
-        btn.disabled = true; btn.textContent = 'Sending…';
+        var phone = (body.querySelector('#rknPhone').value || '').trim();
+        if (phone.replace(/\D/g, '').length < 10) { ctx.ui.toast('Enter a valid mobile number.', true); return; }
+        btn.disabled = true; btn.textContent = 'Sending\u2026';
         var res;
         try {
-          res = await api.supabase.rpc('risk_network_report_outcome', {
-            p_order_ref: ref,
-            p_outcome: body.querySelector('#rknOut').value,
+          res = await api.supabase.rpc('risk_network_report_customer', {
+            p_phone: phone,
+            p_reason: body.querySelector('#rknReason').value,
             p_note: (body.querySelector('#rknNote').value || '').trim()
           });
         } catch (err) { res = { error: err }; }
@@ -325,7 +360,7 @@
           ctx.ui.toast(errText(res.error), true);
           return;
         }
-        body.querySelector('#rknRef').value = '';
+        body.querySelector('#rknPhone').value = '';
         body.querySelector('#rknNote').value = '';
         ctx.ui.toast('Report sent. Thank you.');
       });
@@ -334,12 +369,12 @@
     /* ----- how it works ----- */
     function showHow() {
       body.innerHTML = '<div class="card how">' +
-        '<p><b>Risk score.</b> Every customer with history gets a score from 0 to 100. 0 is the safest and 100 is the riskiest. Under 36 is Low, 36 to 54 is Medium and 55 or more is High.</p>' +
+        '<p><b>Mobile number is the identity.</b> Every customer is matched by mobile number. If the same person also chats with you on Instagram and GLIME has linked the two, you see the Instagram ID next to the number. Tap it to open their Instagram.</p>' +
+        '<p><b>Risk score.</b> Every customer with history gets a score from 0 to 100. 0 is the safest and 100 is the riskiest. Under 36 is Low, 36 to 54 is Medium and 55 or more is High. Customers with no history show No history instead of a score.</p>' +
         '<p><b>What lowers it.</b> Paying online before, and Cash on Delivery orders that were delivered.</p>' +
-        '<p><b>What raises it.</b> Cash on Delivery orders that were returned, refused at the door or cancelled. A failed order counts for more than a successful one, and older history counts less.</p>' +
-        '<p><b>When you see it.</b> Only after that customer has contacted your business. Until then, nothing about them is shown to you. Customers with no history show No history instead of a score.</p>' +
-        '<p><b>What stays private.</b> You never see another business’s orders, products, amounts or customer details, and they never see yours.</p>' +
-        '<p><b>How you help.</b> Delivery results from Shiprocket arrive on their own. For anything else, report how your Cash on Delivery orders end so the score stays accurate for everyone.</p>' +
+        '<p><b>What raises it.</b> Cash on Delivery orders that were returned, refused at the door, cancelled, or reported as fake. A failed order counts for more than a successful one, and older history counts less.</p>' +
+        '<p><b>Reporting.</b> Delivery results from Shiprocket arrive on their own. For anything else, report a customer by mobile number. One report from one business counts for less than a confirmed delivery result and cannot make a customer High risk on its own.</p>' +
+        '<p><b>What stays private.</b> You never see another business\u2019s orders, products, amounts, notes or customer details, and they never see yours.</p>' +
       '</div>';
     }
 
@@ -351,7 +386,7 @@
     label: 'COD Risk Network',
     order: 50,
     render: async function (ctx) {
-      ctx.container.innerHTML = '<div class="loading">Checking access…</div>';
+      ctx.container.innerHTML = '<div class="loading">Checking access\u2026</div>';
       var ok = await isApproved(ctx.api);
       if (!ok) { ctx.container.innerHTML = lockedView(); return; }
       mountApproved(ctx);
