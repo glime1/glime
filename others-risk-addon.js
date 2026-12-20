@@ -72,6 +72,7 @@
     if (/not_approved/.test(t)) return 'Your account is not approved for the COD Risk Network.';
     if (/not_your_customer/.test(t)) return 'This number is not one of your customers. You can report only your own customers.';
     if (/invalid_phone/.test(t)) return 'Enter a valid mobile number (at least 10 digits).';
+    if (/policy_required/.test(t)) return 'Please accept the policy first. Reload this page.';
     if (/rate_limited/.test(t)) return 'You have reached today\u2019s report limit. Please try again tomorrow.';
     if (/invalid/.test(t)) return 'Please check the details and try again.';
     if (rpcMissing(err)) return 'This feature is not available yet.';
@@ -89,17 +90,37 @@
     return '<span class="rkn-chip ' + m.cls + '">' + esc(m.label) + '</span>';
   }
 
-  async function isApproved(api) {
+  /* Returns { approved, policy }. Fails closed: any error means locked. */
+  async function getAccess(api) {
     try {
       var res = await api.supabase.rpc('risk_network_my_access');
-      if (res.error) return false;
+      if (res.error) return { approved: false, policy: false };
       var d = res.data;
       if (Array.isArray(d)) d = d[0];
-      if (d === true) return true;
-      return !!(d && typeof d === 'object' && d.approved === true);
+      if (d === true) return { approved: true, policy: true };
+      var ok = !!(d && typeof d === 'object' && d.approved === true);
+      return { approved: ok, policy: ok && d.policy_accepted === true };
     } catch (e) {
-      return false;
+      return { approved: false, policy: false };
     }
+  }
+
+  function policyView() {
+    return head() +
+      '<div class="card rkn" style="max-width:640px">' +
+        '<h2 style="font-size:1.05rem;margin:0 0 10px">COD Risk Network policy</h2>' +
+        '<ul style="margin:0 0 14px;padding-left:18px;font-size:.82rem;line-height:1.6">' +
+          '<li>Only a customer\u2019s mobile number (kept as an unreadable code) and how their orders ended are shared. Names, products, amounts and chats are never shared.</li>' +
+          '<li>Use the score only to decide about Cash on Delivery. Never use it to harass or shame a customer.</li>' +
+          '<li>Report only what truly happened. False reports can lead to your access being removed.</li>' +
+          '<li>Customers can ask for their data to be corrected or removed. Contact GLIME support and we will handle it.</li>' +
+          '<li>You will tell your customers that their details are used for order safety, as the data protection law requires.</li>' +
+        '</ul>' +
+        '<label style="display:flex;gap:10px;align-items:flex-start;font-size:.84rem;cursor:pointer">' +
+          '<input type="checkbox" id="rknAgree" style="width:18px;height:18px;margin-top:2px;flex:none"> ' +
+          '<span>I have read and agree to this policy.</span></label>' +
+        '<div style="margin-top:14px"><button type="button" class="btn primary" id="rknAccept" disabled>Continue</button></div>' +
+      '</div>';
   }
 
   function ensureStyles() {
@@ -338,6 +359,9 @@
             '<option value="cancelled">Cancelled the order</option>' +
             '<option value="delivered">Delivered and paid (good customer)</option>' +
           '</select></div>' +
+          '<div><label for="rknTimes">How many times?</label>' +
+            '<input id="rknTimes" type="number" inputmode="numeric" min="1" max="10" step="1" value="1">' +
+            '<div class="hint">For example, an order cancelled 3 times, or returned (RTO) 2 times. Choose 1 to 10.</div></div>' +
           '<div><label for="rknNote">Note (optional, only you can see it)</label><textarea id="rknNote" rows="3" maxlength="300"></textarea></div>' +
           '<div><button type="button" class="btn primary" id="rknSend">Send report</button></div>' +
         '</div></div>';
@@ -345,13 +369,16 @@
         var btn = e.currentTarget;
         var phone = (body.querySelector('#rknPhone').value || '').trim();
         if (phone.replace(/\D/g, '').length < 10) { ctx.ui.toast('Enter a valid mobile number.', true); return; }
+        var times = parseInt(body.querySelector('#rknTimes').value, 10);
+        if (!(times >= 1 && times <= 10)) { ctx.ui.toast('Enter how many times, from 1 to 10.', true); return; }
         btn.disabled = true; btn.textContent = 'Sending\u2026';
         var res;
         try {
           res = await api.supabase.rpc('risk_network_report_customer', {
             p_phone: phone,
             p_reason: body.querySelector('#rknReason').value,
-            p_note: (body.querySelector('#rknNote').value || '').trim()
+            p_note: (body.querySelector('#rknNote').value || '').trim(),
+            p_times: times
           });
         } catch (err) { res = { error: err }; }
         btn.disabled = false; btn.textContent = 'Send report';
@@ -362,6 +389,7 @@
         }
         body.querySelector('#rknPhone').value = '';
         body.querySelector('#rknNote').value = '';
+        body.querySelector('#rknTimes').value = '1';
         ctx.ui.toast('Report sent. Thank you.');
       });
     }
@@ -373,7 +401,7 @@
         '<p><b>Risk score.</b> Every customer with history gets a score from 0 to 100. 0 is the safest and 100 is the riskiest. Under 36 is Low, 36 to 54 is Medium and 55 or more is High. Customers with no history show No history instead of a score.</p>' +
         '<p><b>What lowers it.</b> Paying online before, and Cash on Delivery orders that were delivered.</p>' +
         '<p><b>What raises it.</b> Cash on Delivery orders that were returned, refused at the door, cancelled, or reported as fake. A failed order counts for more than a successful one, and older history counts less.</p>' +
-        '<p><b>Reporting.</b> Delivery results from Shiprocket arrive on their own. For anything else, report a customer by mobile number. One report from one business counts for less than a confirmed delivery result and cannot make a customer High risk on its own.</p>' +
+        '<p><b>Reporting.</b> Delivery results from Shiprocket arrive on their own. If you ship with India Post or any other courier, report the result here by mobile number and say how many times it happened. Reports from one business count for less than a confirmed Shiprocket result, and a single business cannot make a customer High risk on its own.</p>' +
         '<p><b>What stays private.</b> You never see another business\u2019s orders, products, amounts, notes or customer details, and they never see yours.</p>' +
       '</div>';
     }
@@ -387,9 +415,27 @@
     order: 50,
     render: async function (ctx) {
       ctx.container.innerHTML = '<div class="loading">Checking access\u2026</div>';
-      var ok = await isApproved(ctx.api);
-      if (!ok) { ctx.container.innerHTML = lockedView(); return; }
-      mountApproved(ctx);
+      var acc = await getAccess(ctx.api);
+      if (!acc.approved) { ctx.container.innerHTML = lockedView(); return; }
+      if (acc.policy) { mountApproved(ctx); return; }
+      ensureStyles();
+      ctx.container.innerHTML = policyView();
+      var box = ctx.container.querySelector('#rknAgree');
+      var go = ctx.container.querySelector('#rknAccept');
+      box.addEventListener('change', function () { go.disabled = !box.checked; });
+      go.addEventListener('click', async function () {
+        if (!box.checked) return;
+        go.disabled = true; go.textContent = 'Please wait\u2026';
+        var res;
+        try { res = await ctx.api.supabase.rpc('risk_network_accept_policy'); } catch (e) { res = { error: e }; }
+        if (res.error) {
+          console.error('Risk policy error:', res.error);
+          ctx.ui.toast(errText(res.error), true);
+          go.disabled = false; go.textContent = 'Continue';
+          return;
+        }
+        mountApproved(ctx);
+      });
     }
   });
 })();
