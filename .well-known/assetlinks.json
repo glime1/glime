@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "online.glime.app",
+    "sha256_cert_fingerprints": ["4C:4D:6A:F8:60:0A:E7:DA:79:F3:AF:34:9E:5D:52:8F:38:78:1D:30:29:FD:AC:0C:41:15:B6:F1:CB:F7:FD:B8"]
+  }
+}]
