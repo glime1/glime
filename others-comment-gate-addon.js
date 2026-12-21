@@ -29,6 +29,27 @@
     if (document.getElementById(STYLE_ID)) return;
     var st = document.createElement('style');
     st.id = STYLE_ID;
+
+    /* Light mode: the grey text was too faint on white, so everything here uses deep black/slate. */
+    var L = 'html[data-theme="light"] .oth .cg-root';
+    var light = [
+      L + ' .section-head h2{color:#05080d}',
+      L + ' .section-head p,' + L + ' .cg-p{color:#1f2937;font-weight:600}',
+      L + ' .cg-h{color:#05080d}',
+      L + ' .cg-row{border-bottom-color:#c5ced8}',
+      L + ' .cg-row .cg-t{color:#05080d}',
+      L + ' .cg-row .cg-d{color:#1f2937;font-weight:600}',
+      L + ' .cg-sw span{background:#9aa7b5}',
+      L + ' .cg-f label{color:#05080d}',
+      L + ' .cg-f input,' + L + ' .cg-f textarea{background:#fff;color:#05080d;border:1.5px solid #6b7a8a;font-weight:600}',
+      L + ' .cg-f input::placeholder,' + L + ' .cg-f textarea::placeholder{color:#4b5563;font-weight:500}',
+      L + ' .cg-f input:focus,' + L + ' .cg-f textarea:focus{outline:0;border-color:#0e7490;box-shadow:0 0 0 3px rgba(14,116,144,.18)}',
+      L + ' .cg-f small{color:#1f2937;font-weight:600}',
+      L + ' .cg-ok{color:#05080d;border-color:#6b7a8a;font-weight:600}',
+      L + ' .cg-warn{color:#a1111f;border-color:#d9626d;font-weight:700}',
+      L + ' #cgMsg{color:#1f2937}'
+    ];
+
     st.textContent = [
       '.oth .cg-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 0;border-bottom:1px solid var(--bd)}',
       '.oth .cg-row:last-child{border-bottom:0}',
@@ -53,7 +74,7 @@
       '.oth .cg-h{font-size:.98rem;font-weight:800;margin-bottom:2px}',
       '.oth .cg-p{color:var(--mu);font-size:.76rem;margin-bottom:6px}',
       '@media(max-width:760px){.oth .cg-grid{grid-template-columns:1fr}}'
-    ].join('\n');
+    ].concat(light).join('\n');
     document.head.appendChild(st);
   }
 
@@ -79,6 +100,7 @@
       var sitePublished = !!s.site_published;
 
       container.innerHTML =
+        '<div class="cg-root">' +
         '<div class="section-head"><h2>Comment Gate</h2><p>Control where the DM button goes, and ask people to follow before they get the access.</p></div>' +
 
         /* ---------- DM button ---------- */
@@ -112,7 +134,8 @@
           '</div>' +
         '</div>' +
 
-        '<div style="display:flex;gap:10px;align-items:center"><button class="btn primary" id="cgSave" type="button">Save</button><span id="cgMsg" style="color:var(--mu);font-size:.76rem"></span></div>';
+        '<div style="display:flex;gap:10px;align-items:center"><button class="btn primary" id="cgSave" type="button">Save</button><span id="cgMsg" style="color:var(--mu);font-size:.76rem"></span></div>' +
+        '</div>';
 
       var $ = function (id) { return container.querySelector('#' + id); };
 
