@@ -11,6 +11,7 @@
    - tracks actual install completion separately
    - on dashboard.html only: shows install banner
    - standalone mode adds "glime-standalone" to <html>
+   - inside the Android app, billing links open in the browser
 
    No login, data or payment logic lives here.
 
@@ -189,6 +190,11 @@
     '.gpw-btn:focus-visible{outline:2px solid #52e8ff;outline-offset:2px}',
     '.gpw-btn.ok{background:linear-gradient(105deg,#50f5a8,#52e8ff);color:#031014;border:0}',
     '@media(max-width:480px){.gpw{flex-wrap:wrap}.gpw-act{width:100%}.gpw-btn{flex:1}}',
+    '.gpw-gate{position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483000;background:#071016;color:#f4fbfd;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;font-family:Manrope,Arial,sans-serif}',
+    '.gpw-gate-box{width:100%;max-width:380px;text-align:center}',
+    '.gpw-gate-box h2{margin:0 0 10px;font-size:1.25rem;letter-spacing:-.01em}',
+    '.gpw-gate-box p{margin:0 0 20px;color:#9cabb9;font-size:.9rem;line-height:1.55}',
+    '.gpw-gate-box .gpw-btn{display:block;width:100%;margin-top:10px;min-height:46px;font-size:.88rem}',
     '@media(prefers-reduced-motion:reduce){.gpw{transition:none}}'
   ].join('');
 
@@ -410,6 +416,97 @@
     group.appendChild(a);
   }
 
+  /* ---- billing opens in the real browser (Android app) ------ */
+  /* Payments stay on the website. Inside the installed app, any
+     link to billing.html is handed to Chrome instead. Chrome and
+     the app share the same login, so the client stays signed in. */
+
+  var BILLING_RE = /\/billing(\.html)?\/?$/i;
+
+  function isAndroidApp() {
+    return isStandalone() && /Android/i.test(navigator.userAgent || '');
+  }
+
+  function isBillingUrl(u) {
+    return !!u && u.origin === location.origin && BILLING_RE.test(u.pathname);
+  }
+
+  function openInBrowser(href) {
+    var u;
+
+    try { u = new URL(href, location.href); }
+    catch (e) { return; }
+
+    location.href = 'intent://' + u.host + u.pathname + u.search + u.hash +
+      '#Intent;scheme=https;package=com.android.chrome;' +
+      'S.browser_fallback_url=' + encodeURIComponent(u.href) + ';end';
+  }
+
+  document.addEventListener('click', function (e) {
+    if (!isAndroidApp()) return;
+
+    var a = e.target && e.target.closest
+      ? e.target.closest('a[href]')
+      : null;
+
+    if (!a) return;
+
+    var u;
+
+    try { u = new URL(a.getAttribute('href'), location.href); }
+    catch (err) { return; }
+
+    if (!isBillingUrl(u)) return;
+
+    e.preventDefault();
+    e.stopPropagation();
+
+    openInBrowser(u.href);
+  }, true);
+
+  /* If billing.html is reached some other way (a script redirect,
+     a saved link), cover it with a one-tap "open in browser" screen. */
+  function showBillingGate() {
+    if (!isAndroidApp() || !BILLING_RE.test(location.pathname)) return;
+    if (document.getElementById('gpwBillingGate')) return;
+
+    ensureStyle();
+
+    var gate = el('div', 'gpw-gate');
+    gate.id = 'gpwBillingGate';
+    gate.setAttribute('role', 'dialog');
+    gate.setAttribute('aria-modal', 'true');
+
+    var box = el('div', 'gpw-gate-box');
+
+    box.appendChild(el('h2', '', 'Payments open in your browser'));
+    box.appendChild(el(
+      'p',
+      '',
+      'Billing and plans are managed on the GLIME website. Tap below to continue, and come back to the app when you are done.'
+    ));
+
+    var go = el('button', 'gpw-btn ok', 'Open billing in browser');
+    go.type = 'button';
+
+    go.addEventListener('click', function () {
+      openInBrowser(location.href);
+    });
+
+    var back = el('button', 'gpw-btn', 'Back to app');
+    back.type = 'button';
+
+    back.addEventListener('click', function () {
+      location.href = '/dashboard.html';
+    });
+
+    box.appendChild(go);
+    box.appendChild(back);
+    gate.appendChild(box);
+
+    document.body.appendChild(gate);
+  }
+
   /* ---- start ------------------------------------------------ */
 
   window.GLIME_PWA = {
@@ -447,6 +544,7 @@
   });
 
   whenBody(addMenuItem);
+  whenBody(showBillingGate);
 
   if (isIOS() && !isStandalone() && isDashboard()) {
     whenBody(function () {
