@@ -40,6 +40,8 @@
       L + ' .cg-row .cg-t{color:#05080d}',
       L + ' .cg-row .cg-d{color:#1f2937;font-weight:600}',
       L + ' .cg-sw span{background:#9aa7b5}',
+      L + ' .cg-sw span:before{box-shadow:0 1px 3px rgba(0,0,0,.35)}',
+      L + ' .cg-sw input:checked+span{background:linear-gradient(105deg,#10b981,#06b6d4)}',
       L + ' .cg-f label{color:#05080d}',
       L + ' .cg-f input,' + L + ' .cg-f textarea{background:#fff;color:#05080d;border:1.5px solid #6b7a8a;font-weight:600}',
       L + ' .cg-f input::placeholder,' + L + ' .cg-f textarea::placeholder{color:#4b5563;font-weight:500}',
