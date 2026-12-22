@@ -52,7 +52,14 @@
       '.oth .cg-dim{opacity:.45}',
       '.oth .cg-h{font-size:.98rem;font-weight:800;margin-bottom:2px}',
       '.oth .cg-p{color:var(--mu);font-size:.76rem;margin-bottom:6px}',
-      '@media(max-width:760px){.oth .cg-grid{grid-template-columns:1fr}}'
+      '.oth .cg-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px}',
+      '.oth .cg-stat{background:var(--surf2);border:1px solid var(--bd);border-radius:14px;padding:14px}',
+      '.oth .cg-n{font-size:1.6rem;font-weight:800;line-height:1.1}',
+      '.oth .cg-l{color:var(--mu);font-size:.72rem;font-weight:700;margin-top:4px}',
+      '.oth .cg-rng{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}',
+      '.oth .cg-rng button{border:1px solid var(--bd);background:transparent;color:var(--mu);border-radius:999px;padding:6px 13px;font-size:.74rem;font-weight:800}',
+      '.oth .cg-rng button.on{color:var(--cy);border-color:rgba(82,232,255,.4);background:rgba(82,232,255,.08)}',
+      '@media(max-width:760px){.oth .cg-grid{grid-template-columns:1fr}.oth .cg-stats{grid-template-columns:1fr 1fr}}'
     ].join('\n');
     document.head.appendChild(st);
   }
@@ -80,6 +87,23 @@
 
       container.innerHTML =
         '<div class="section-head"><h2>Comment Gate</h2><p>Control where the DM button goes, and ask people to follow before they get the access.</p></div>' +
+
+        /* ---------- Numbers ---------- */
+        '<div class="card">' +
+          '<div class="cg-h">Gate numbers</div>' +
+          '<div class="cg-p">Counted from the comments that received the gate button.</div>' +
+          '<div class="cg-rng" id="cgRng">' +
+            '<button type="button" data-d="1">Today</button><button type="button" data-d="7" class="on">7 days</button>' +
+            '<button type="button" data-d="30">30 days</button><button type="button" data-d="0">All time</button>' +
+          '</div>' +
+          '<div class="cg-stats">' +
+            '<div class="cg-stat"><div class="cg-n" id="cgN1">-</div><div class="cg-l">Commented</div></div>' +
+            '<div class="cg-stat"><div class="cg-n" id="cgN2">-</div><div class="cg-l">Pressed the button</div></div>' +
+            '<div class="cg-stat"><div class="cg-n" id="cgN3">-</div><div class="cg-l">New followers</div></div>' +
+            '<div class="cg-stat"><div class="cg-n" id="cgN4">-</div><div class="cg-l">Got the access</div></div>' +
+          '</div>' +
+          '<div class="cg-d" style="margin-top:10px">New followers = people who were not following when they pressed the button and followed afterwards. Waiting to follow: <b id="cgN5">-</b></div>' +
+        '</div>' +
 
         /* ---------- DM button ---------- */
         '<div class="card">' +
@@ -117,6 +141,30 @@
         '<div style="display:flex;gap:10px;align-items:center"><button class="btn primary" id="cgSave" type="button">Save</button><span id="cgMsg" style="color:var(--mu);font-size:.76rem"></span></div>';
 
       var $ = function (id) { return container.querySelector('#' + id); };
+
+      /* Numbers: read-only counts from glime_comment_gate_stats(p_days). A failure here only leaves "-". */
+      async function loadStats(days) {
+        ['cgN1', 'cgN2', 'cgN3', 'cgN4', 'cgN5'].forEach(function (x) { $(x).textContent = '-'; });
+        try {
+          var r = await sb.rpc('glime_comment_gate_stats', { p_days: days });
+          if (r.error) throw r.error;
+          var d = r.data || {};
+          $('cgN1').textContent = d.commented || 0;
+          $('cgN2').textContent = d.tapped || 0;
+          $('cgN3').textContent = d.new_followers || 0;
+          $('cgN4').textContent = d.access_sent || 0;
+          $('cgN5').textContent = d.waiting_to_follow || 0;
+        } catch (e) {
+          console.error('gate stats', e);
+        }
+      }
+      container.querySelectorAll('#cgRng button').forEach(function (b) {
+        b.addEventListener('click', function () {
+          container.querySelectorAll('#cgRng button').forEach(function (x) { x.classList.toggle('on', x === b); });
+          loadStats(Number(b.getAttribute('data-d')));
+        });
+      });
+      loadStats(7);
 
       /* WhatsApp / GLIME website / own website: switching one on switches the others off; one is always on. */
       var btnIds = ['cgWa', 'cgSite', 'cgCustom'];
