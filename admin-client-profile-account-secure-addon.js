@@ -363,6 +363,7 @@ No payment is taken. The plan activates immediately.`)) return;
           <div>
             <label>Duration</label>
             <select id="glimeGrantDuration">
+              <option value="7days">7 Days</option>
               <option value="monthly">1 Month</option>
               <option value="yearly">1 Year</option>
             </select>
