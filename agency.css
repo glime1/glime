@@ -87,3 +87,28 @@ tr:last-child td{border-bottom:0}
   .ag-hero{padding:44px 0 36px}
   .ag-sec{padding:44px 0}
 }
+
+/* ---------- Light theme ---------- */
+:root{
+  color-scheme:light;
+  --bg:#f5f8fa; --bg2:#eef3f6; --card:#ffffff; --card2:#ffffff;
+  --line:#e2e9ee; --line2:#cfdae2;
+  --text:#0f1c26; --muted:#4f6170; --dim:#6b7b89;
+  --green:#067a55; --cyan:#0a6c86; --amber:#8a5a00; --red:#b4233a;
+}
+.btn-ghost{background:#fff}
+.btn-ghost:hover{background:#eef3f6}
+.btn-google{box-shadow:0 4px 14px rgba(15,28,38,.1)}
+.page-glow{opacity:.12}
+.grad{background:linear-gradient(105deg,#067a55,#0a6c86);-webkit-background-clip:text;background-clip:text}
+.ag-top{background:rgba(255,255,255,.93)}
+.ag-points li,.f input,.f select,.f textarea{background:#fff}
+.f select option{background:#fff}
+.ag-box{box-shadow:0 16px 44px rgba(15,28,38,.08)}
+.ag-actions{display:flex;gap:8px;flex:0 0 auto}
+@media (max-width:960px){
+  .ag-top-in .ag-actions{margin-left:auto}
+}
+@media (max-width:420px){
+  .ag-brand span{display:none}
+}

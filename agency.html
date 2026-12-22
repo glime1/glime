@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="partner-base.css">
-<link rel="stylesheet" href="agency.css">
+<link rel="stylesheet" href="agency.css?v=2">
 </head>
 <body>
 <div class="page-glow glow-one"></div>
@@ -27,7 +27,10 @@
       <a href="#faq">FAQ</a>
       <a href="partner.html">Referral program</a>
     </nav>
-    <a class="btn btn-primary btn-sm" href="#apply">Apply now</a>
+    <div class="ag-actions">
+      <button type="button" class="btn btn-ghost btn-sm" id="agLogin">Agency login</button>
+      <a class="btn btn-primary btn-sm" href="#apply">Apply now</a>
+    </div>
   </div>
 </header>
 
@@ -195,6 +198,6 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="partner-config.js"></script>
-<script src="agency.js"></script>
+<script src="agency.js?v=2"></script>
 </body>
 </html>

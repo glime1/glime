@@ -9,6 +9,9 @@
   if (!C || !C.agency) return;
   var A = C.agency, U = C.util, esc = U.esc;
   var $ = function (id) { return document.getElementById(id); };
+  /* Read before Supabase rewrites the URL after Google sign-in. */
+  var entryHash = window.location.hash;
+  var goDirect = !entryHash || entryHash === "#apply" || entryHash.indexOf("#access_token") === 0;
 
   /* ---------- Pricing table ---------- */
   $("agTiers").innerHTML = A.tiers.map(function (t, i) {
@@ -128,6 +131,7 @@
       var r = await sb.rpc("agency_get_dashboard");
       if (r.error) throw r.error;
       var d = Array.isArray(r.data) ? r.data[0] : r.data;
+      if (d && d.agency && d.agency.status === "active" && goDirect) { window.location.replace(A.pages.dashboard); return; }
       if (d && d.agency) statusView(d.agency); else openForm(false);
     } catch (e) {
       openForm(false);
@@ -135,6 +139,15 @@
     var el = $("apply");
     if (el && /apply/.test(window.location.hash)) el.scrollIntoView();
   }
+
+  /* Header button: signed in -> dashboard, otherwise Google sign-in. */
+  $("agLogin").addEventListener("click", async function () {
+    var res;
+    try { res = await sb.auth.getSession(); } catch (e) { res = null; }
+    if (res && res.data && res.data.session) { window.location.href = A.pages.dashboard; return; }
+    $("apply").scrollIntoView();
+    $("agGoogle").click();
+  });
 
   $("agGoogle").addEventListener("click", async function () {
     var btn = this, msg = $("agSigninMsg");

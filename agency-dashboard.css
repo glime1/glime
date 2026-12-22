@@ -38,3 +38,41 @@
 @media (max-width:760px){
   .ad-split,.ad-row2{grid-template-columns:1fr}
 }
+
+/* ---------- Light theme ---------- */
+:root{
+  color-scheme:light;
+  --bg:#f5f8fa; --bg2:#eef3f6; --card:#ffffff; --card2:#ffffff;
+  --line:#e2e9ee; --line2:#cfdae2;
+  --text:#0f1c26; --muted:#4f6170; --dim:#6b7b89;
+  --green:#067a55; --cyan:#0a6c86; --amber:#8a5a00; --red:#b4233a;
+}
+.btn-ghost{background:#fff}
+.btn-ghost:hover{background:#eef3f6}
+.btn-google{box-shadow:0 4px 14px rgba(15,28,38,.1)}
+.pd-top{background:rgba(255,255,255,.95)}
+.pd-user-btn{background:#fff}
+.pd-menu{box-shadow:0 18px 40px rgba(15,28,38,.14)}
+.pd-menu a:hover,.pd-menu button:hover,.pd-nav a:hover{background:#eef3f6}
+.pd-nav a.active{background:#e6f7f0;border-color:#9fdcc5}
+.pd-banner{color:#0a5468;background:#e8f6fa;border-color:#b5dde8}
+.pd-banner.warn{color:#7a4f00;background:#fff6e0;border-color:#f0d79a}
+.pd-card,.tbl-wrap{box-shadow:0 2px 10px rgba(15,28,38,.04)}
+.bar{background:#e2e9ee}
+.check li,.f label,.copyblock{color:#243442}
+.f input,.f select,.tools input,.tools select,.linkbox input{background:#fff}
+.copyblock{background:#f5f8fa}
+.f-msg.err{color:var(--red)}
+.pd-toast{box-shadow:0 14px 40px rgba(15,28,38,.18)}
+.ad-chips button,.ad-modal .f input,.ad-modal .f select,.ad-modal .f textarea,.pd-main .f textarea{background:#fff}
+.ad-modal .f select option{background:#fff}
+.ad-modal-back{background:rgba(15,28,38,.45)}
+.ad-modal{box-shadow:0 30px 80px rgba(15,28,38,.22)}
+.ad-alert{background:#fff6e0;border-color:#f0d79a}
+.ad-alert.bad{background:#fdecee;border-color:#f3bcc4}
+
+/* Mobile: stop the menu row stretching, which left a large empty gap */
+@media (max-width:820px){
+  .pd-body{align-content:start}
+  .pd-nav{background:rgba(255,255,255,.96)}
+}
