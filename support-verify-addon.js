@@ -79,3 +79,10 @@
     });
   }, true);
 })();
+
+/* Billing page only: load the GLIME Launch card. */
+if (document.getElementById('plansSection')) {
+  var glimeLaunch = document.createElement('script');
+  glimeLaunch.src = './billing-launch-addon.js';
+  document.body.appendChild(glimeLaunch);
+}
