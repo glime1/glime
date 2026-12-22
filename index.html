@@ -9,7 +9,7 @@
 <link rel="canonical" href="https://glime.online/">
 <link rel="alternate" hreflang="en-IN" href="https://glime.online/">
 <link rel="alternate" hreflang="x-default" href="https://glime.online/">
-<meta name="theme-color" content="#071016">
+<meta name="theme-color" content="#f2f7f6">
 <meta name="author" content="GLIME">
 <link rel="icon" href="glime_logo_clean.svg" type="image/svg+xml">
 <meta property="og:type" content="website">
@@ -450,9 +450,109 @@ body{padding-top:82px}
 .pt-b b{color:var(--tx);font-size:.92rem}
 .pt-b small{color:var(--mu);font-size:.62rem;font-weight:700;letter-spacing:.04em}
 .pt-n{margin-top:14px;font-size:.66rem}
-#packages .pk-launch{grid-column:1/-1;margin-top:0}
-#packages .pk-tabs button{padding:8px 6px;font-size:.78rem}
-@media(min-width:700px){#packages .pk-card[data-pk="launch"]{display:flex}}
+#packages .pk-launch,#packages .pk-free{grid-column:1/-1;margin-top:0}
+#packages .pk-tabs button{padding:8px 4px;font-size:.76rem}
+@media(min-width:700px){#packages .pk-card[data-pk="launch"],#packages .pk-card[data-pk="free"]{display:flex}}
+</style>
+<style id="glime-index-light">
+/* Light theme like the Agency page (index.html only) */
+:root{color-scheme:light;--bg:#f2f7f6;--deep:#eaf1f2;--bd:#dde7ec;--sb:#e6edf1;--tx:#0f1c26;--mu:#4f6170;--dm:#6b7b89;--cy:#0a6c86;--gr:#067a55}
+html{background:#f2f7f6}
+body{background:radial-gradient(760px 520px at 88% 0,rgba(80,245,168,.16),transparent 70%),radial-gradient(700px 560px at 4% 62%,rgba(82,232,255,.12),transparent 70%),linear-gradient(180deg,#f6faf9,#eef4f5 60%,#f2f7f6);color:var(--tx)}
+::selection{background:rgba(6,122,85,.2)}
+/* headings: gradient text -> solid dark */
+.hg h1,.t,.fx-h{background:none;-webkit-background-clip:border-box;background-clip:border-box;-webkit-text-fill-color:currentColor;color:#0f1c26}
+.t .g{-webkit-text-fill-color:#067a55;color:#067a55}
+.hx-cu{background:linear-gradient(95deg,#067a55,#0a6c86 45%,#7a3fd1 85%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.hg h1 .wa{color:#128c4a;-webkit-text-fill-color:#128c4a}
+.hero .lead{color:#3f5262}
+/* buttons keep the bright gradient with dark text */
+.b1,.btn-p,.m.out,.gc-btn,.gc-log .me,.gc-f button,.tg.on,.steps li:before,.lb i.sl,#packages .pk-tabs button.on,#packages .pk-bill button.on,.glime-desktop-nav a.glime-nav-trial,.glime-mobile-nav .glime-mobile-cta{background:linear-gradient(105deg,#50f5a8,#52e8ff)!important;color:#031014!important}
+.b1{box-shadow:0 10px 26px rgba(6,122,85,.22),inset 0 1px 0 rgba(255,255,255,.5)}
+.b2{background:#fff;border-color:#cfdae2;color:#0f1c26}
+.btn-g{color:var(--tx);background:#fff;border-color:#cfdae2}
+.sf{background:linear-gradient(#50f5a8,#52e8ff);box-shadow:0 0 12px 1px rgba(6,122,85,.35)}
+.sf:after{background:#fff;box-shadow:0 0 14px 5px rgba(6,122,85,.45)}
+.steps:before{background:rgba(6,122,85,.16)}
+.steps li.lit{border-color:rgba(6,122,85,.45);box-shadow:0 0 24px rgba(6,122,85,.1)}
+/* cards */
+.cd,.pk,.pay,.fd,.team,.win,.steps li,.faq details,.fl,.cm,.sg,.lm,.st-row>div,.kb-c,.kb-k,.rt div,.bq-l li,.team-g div,.pt-b,.lb,.hx-card,.hx-chip,.sx-chips span{background:#fff;border-color:#dde7ec}
+.cd,.pk,.pay,.fd,.team,.win,.hx-card{box-shadow:0 1px 2px rgba(15,28,38,.05),0 14px 34px rgba(15,28,38,.07)}
+.cd:hover{border-color:rgba(6,122,85,.4);box-shadow:0 1px 2px rgba(15,28,38,.05),0 18px 40px rgba(15,28,38,.1)}
+.win{border-color:#d4e0e6}
+.win-bar i{background:#cfdae2}
+.kb-k,.team-g div,.rt div,.sg,.lm,.st-row>div,.fl{background:#f6faf9}
+.kb-c{background:#f1f6f7}
+.pk.f{background:linear-gradient(145deg,#f0fbf6,#f0f9fc);border-color:rgba(6,122,85,.3);box-shadow:0 14px 36px rgba(6,122,85,.1)}
+.pk.ent{background:linear-gradient(145deg,#fff7e6,#fff);border-color:rgba(176,112,0,.35)}
+.pk.ent .pr,.pk.ent .ls li strong{color:#8a5a00}
+.pk.ent .chips span{color:#8a5a00;background:rgba(176,112,0,.08);border-color:rgba(176,112,0,.3)}
+.chips span,.pill,.hx-pill,.m.sys,.pco,.fe{background:rgba(6,122,85,.07);border-color:rgba(6,122,85,.28)}
+.pco{color:#2f4a40}
+.team{background:#fff;border-color:#dde7ec}
+.cta{background:radial-gradient(circle at 50% 0,rgba(80,245,168,.2),transparent 60%),#fff;border-color:#d4e4e0;box-shadow:0 18px 44px rgba(15,28,38,.07)}
+.fd q{color:var(--mu)}
+.sx-chips span{color:var(--mu)}
+.sb-wa{background:rgba(6,122,85,.1)}.sb-ig{color:#b02a78;background:rgba(225,48,108,.1)}.sb-vo{color:#6a43d6;background:rgba(106,67,214,.1)}.sb-vip{color:#8a5a00;background:rgba(176,112,0,.12)}.sb-off{background:rgba(15,28,38,.07)}
+.d-ig{background:#e1306c}.d-vo{background:#7a55e0}
+.pl-paid{background:rgba(6,122,85,.12)}.pl-proc{background:rgba(10,108,134,.12)}.pl-pend{color:#8a5a00;background:rgba(176,112,0,.12)}.pl-done{color:#6a43d6;background:rgba(106,67,214,.12)}
+.dr{background:rgba(106,67,214,.06);border-color:rgba(106,67,214,.35)}.dr small{color:#6a43d6}
+.cm.re{background:rgba(225,48,108,.05);border-color:rgba(225,48,108,.25)}
+.m.in,.gc-log .bot{background:#eef3f6}
+.m.sys{color:var(--gr)}
+.ch{background:radial-gradient(300px 200px at 90% 0,rgba(80,245,168,.1),transparent 70%)}
+.qm span{background:#fff;color:#0a6c86;border-color:rgba(10,108,134,.35)}
+.inp{background:#fff;border-color:rgba(10,108,134,.45)}
+.lm-stop{border-color:rgba(180,35,58,.3)}
+.tg{background:#cfdae2}.tg:after{box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.btn-s{border-color:rgba(6,122,85,.4)}
+.kb-k.hot{border-color:rgba(10,108,134,.5)}.kb-k.won{border-color:rgba(6,122,85,.5)}
+.st-row .hl{background:linear-gradient(135deg,rgba(80,245,168,.2),rgba(82,232,255,.14));border-color:rgba(6,122,85,.3)}
+.dp,.av,.av-ico{background:#e6f1ef;border-color:rgba(6,122,85,.35);box-shadow:none}
+.av-ico{background:radial-gradient(circle at 30% 25%,#d4f7e7,#e6f1ef 72%)}
+.dot{box-shadow:0 0 8px rgba(6,122,85,.5)}
+.ag-more{background:rgba(10,108,134,.06);border-color:rgba(10,108,134,.3)}.ag-more:hover{background:rgba(10,108,134,.12);border-color:rgba(10,108,134,.6)}
+.s:not(:first-child):before{background:linear-gradient(90deg,transparent,rgba(6,122,85,.22),transparent)}
+/* terminal stays dark as a code window */
+.term{background:#0b1620;border-color:#0b1620;box-shadow:0 14px 34px rgba(15,28,38,.2)}
+.term pre{color:#9cabb9}.term b{color:#52e8ff}.term em{color:#50f5a8}.term p{color:#6f818c}
+/* hero */
+.hero:before{background:radial-gradient(520px 300px at 50% 0,rgba(80,245,168,.2),transparent 70%),radial-gradient(620px 440px at 78% 38%,rgba(82,232,255,.16),transparent 70%)}
+.hero:after{background:linear-gradient(90deg,transparent,rgba(6,122,85,.35),transparent);box-shadow:none}
+.hx-ic{box-shadow:0 12px 26px rgba(15,28,38,.2)}
+.hx-ct{color:#0a6c86;background:rgba(255,255,255,.85);border-color:#d4e0e6}
+.hx-chip{background:rgba(255,255,255,.9);border-color:rgba(6,122,85,.3);box-shadow:0 12px 28px rgba(15,28,38,.14)}
+.hx-card{background:rgba(255,255,255,.92);border-color:rgba(106,67,214,.28)}
+.hx-card svg{color:#0a6c86}
+.hx-wave{opacity:.4}
+.hx-strip{border-top-color:#d4e0e6}
+/* trust + listing rows */
+.tr,.lbs{background:#e8f0f1;border-top-color:#d4e0e6}
+.tr-b{background:#fff;border:1px solid #dde7ec;box-shadow:0 6px 18px rgba(15,28,38,.06)}
+.lb{background:#fff;border-color:#d4e0e6;color:var(--tx)}.lb:hover{border-color:rgba(6,122,85,.5)}
+.lb-img{background:none;border:0}
+.pt{border-top-color:#d4e0e6}
+.pt-b b{color:var(--tx)}
+.bq-p{background:#dfe9eb;border-color:#d4e0e6;box-shadow:0 16px 40px rgba(15,28,38,.14)}
+.bq-p:after{background:linear-gradient(transparent,rgba(5,11,16,.7))}
+.bq-tag{color:#f4fbfd}
+/* pack tabs */
+#packages .pk-tabs,#packages .pk-bill{background:#fff;border-color:#d4e0e6}
+/* chat widget */
+.gc-win{background:#fff;border-color:#d4e0e6;box-shadow:0 20px 50px rgba(15,28,38,.22)}
+.gc-btn{border-color:#fff}
+.gc-f input{background:#f6faf9}
+/* shared nav */
+.glime-global-header{background:rgba(255,255,255,.93)!important;border-bottom:1px solid #dde7ec!important}
+.glime-desktop-nav a{color:#4f6170}
+.glime-desktop-nav a:hover,.glime-desktop-nav a.active{color:#0f1c26;background:rgba(15,28,38,.05)}
+.glime-menu-button{color:#0f1c26;background:#fff;border-color:#cfdae2}
+.glime-mobile-nav{background:#fff;border-color:#dde7ec;box-shadow:0 20px 50px rgba(15,28,38,.16)}
+.glime-mobile-nav a{color:#4f6170;background:#f3f7f8}
+.glime-mobile-nav a:hover,.glime-mobile-nav a:active,.glime-mobile-nav a.active{color:#0f1c26;background:rgba(6,122,85,.1)}
+/* shared footer */
+#glime-footer .gf{--gf-bg:#e8f0f1;--gf-line:#d4e0e6;--gf-cy:#0a6c86;--gf-mu:#4f6170;--gf-dm:#6b7b89}
+#glime-footer .gf .gf-i .gf-so a{background:#fff;border-color:#cfdae2}
 </style>
 </head>
 <body>
@@ -554,10 +654,18 @@ body{padding-top:82px}
 <p class="lead">Try GLIME free for 7 days, no card needed. Then continue with GLIME Growth from ₹299 a month, or go bigger with GLIME Omni.</p>
 <div class="pco"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.5-4.6A8 8 0 1 1 21 12z"/><path d="M9.4 9c.1 2.4 2.6 4.9 5.1 5.3l1-1.1-1.7-.9-.7.6c-.8-.4-1.5-1.1-1.9-1.9l.6-.7-.9-1.7z" fill="currentColor" stroke="none"/></svg><p><b>WhatsApp Coexistence, in every package.</b> Connect your WhatsApp Business number and the WhatsApp app keeps working on your phone as usual, while GLIME connects the same number to the official API. Both run together.</p></div>
 <div class="pk-ctl">
-<div class="pk-tabs" role="tablist" aria-label="Choose a plan"><button type="button" role="tab" data-pk="growth" aria-selected="false">Growth</button><button type="button" role="tab" data-pk="omni" class="on" aria-selected="true">Omni</button><button type="button" role="tab" data-pk="ent" aria-selected="false">Enterprise</button><button type="button" role="tab" data-pk="launch" aria-selected="false">Setup</button></div>
+<div class="pk-tabs" role="tablist" aria-label="Choose a plan"><button type="button" role="tab" data-pk="free" aria-selected="false">Free</button><button type="button" role="tab" data-pk="growth" aria-selected="false">Growth</button><button type="button" role="tab" data-pk="omni" class="on" aria-selected="true">Omni</button><button type="button" role="tab" data-pk="ent" aria-selected="false">Enterprise</button><button type="button" role="tab" data-pk="launch" aria-selected="false">Setup</button></div>
 <div class="pk-bill" role="group" aria-label="Billing period"><button type="button" data-bill="m" class="on" aria-pressed="true">Monthly</button><button type="button" data-bill="y" aria-pressed="false">Yearly</button></div>
 </div>
 <div class="gd g2 pk-grid" style="margin-top:20px">
+<article class="pk f pk-card pk-free" data-pk="free">
+<div class="chips" style="margin:0 0 12px"><span>7 days · No card</span></div>
+<h3>GLIME Free</h3><p>Try GLIME on your own business for 7 days, completely free.</p>
+<p class="pr">₹0 <small>for 7 days</small></p>
+<p class="pa">No card needed. Choose a plan only if you want to continue.</p>
+<ul class="ls"><li>Connect your WhatsApp and Instagram</li><li>See your AI team reply to real customers</li><li>Try Chat Menus, follow-ups and invoices</li><li>Upgrade to Growth, Omni or Launch any time</li></ul>
+<a href="signup.html" class="b b1">Start 7-Day Free Trial →</a>
+</article>
 <article class="pk pk-card" data-pk="growth">
 <h3>GLIME Growth</h3><p>The plan to run your business on GLIME after the trial.</p>
 <p class="pr"><span class="pm">₹299 <small>/ month</small></span><span class="py">₹2,999 <small>/ year</small></span></p><p class="pa"><span class="py"><em>Save ₹589 a year</em></span><span class="pm">or ₹2,999 / year</span></p>
