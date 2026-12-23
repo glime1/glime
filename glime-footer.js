@@ -53,6 +53,13 @@
         ['Portfolio', 'portfolio.html'],
         ['Case Studies', 'case-studies.html']
       ]},
+      { title: 'Compare', links: [
+        ['AiSensy Alternative', 'aisensy-alternative.html'],
+        ['Wati Alternative', 'wati-alternative.html'],
+        ['Interakt Alternative', 'interakt-alternative.html'],
+        ['ManyChat Alternative', 'manychat-alternative.html'],
+        ['DoubleTick Alternative', 'doubletick-alternative.html']
+      ]},
       { title: 'Company', links: [
         ['About', 'about.html'],
         ['Industries', 'industries.html'],
@@ -80,6 +87,11 @@
       { label: 'GLIME on LinkedIn', href: 'https://www.linkedin.com/company/glimeai/', icon: 'linkedin' },
       { label: 'GLIME on X', href: 'https://x.com/glime_web', icon: 'x' },
       { label: 'GLIME on YouTube', href: 'https://youtube.com/@glimeonline?si=BTvqCiyaXaOJC8IB', icon: 'youtube' }
+    ],
+    founderName: 'Vishal Gouttam',
+    founder: [
+      { label: 'Vishal Gouttam on Instagram', href: 'https://www.instagram.com/vishal.gouttam_/', icon: 'instagram' },
+      { label: 'Vishal Gouttam on LinkedIn', href: 'https://www.linkedin.com/in/vishal-gouttam-b7834742a', icon: 'linkedin' }
     ]
   };
 
@@ -105,8 +117,9 @@
     '.gf-i .gf-so a{width:44px;height:44px;display:grid;place-items:center;margin:0;color:var(--gf-cy);background:rgba(255,255,255,.025);border:1px solid rgba(82,232,255,.2);border-radius:12px;transition:transform .2s,border-color .2s,box-shadow .2s}' +
     '.gf-i .gf-so a:hover{color:var(--gf-cy);border-color:rgba(82,232,255,.55);transform:translateY(-2px);box-shadow:0 0 22px rgba(82,232,255,.25)}' +
     '.gf-so svg{width:20px;height:20px;display:block}' +
+    '.gf-i .gf-fn{margin-top:18px}.gf-i .gf-fn+.gf-so{margin-top:10px}' +
     '.gf-cp{margin-top:18px;color:var(--gf-dm);font-size:.66rem}' +
-    '@media(min-width:800px){.gf-g{grid-template-columns:.7fr 2.3fr}.gf-cols{grid-template-columns:repeat(6,1fr)}}' +
+    '@media(min-width:800px){.gf-g{grid-template-columns:.7fr 2.3fr}.gf-cols{grid-template-columns:repeat(4,1fr)}}' +
     '@media(prefers-reduced-motion:reduce){.gf *{transition:none!important}}';
 
   function esc(s) {
@@ -123,9 +136,11 @@
         }).join('') + '</div>';
     }).join('');
 
-    var soc = CONFIG.social.map(function (s) {
+    var link = function (s) {
       return '<a href="' + esc(s.href) + '" target="_blank" rel="noopener" aria-label="' + esc(s.label) + '">' + ICON[s.icon] + '</a>';
-    }).join('');
+    };
+    var soc = CONFIG.social.map(link).join('');
+    var founder = CONFIG.founder.map(link).join('');
 
     return '<footer class="gf" role="contentinfo"><div class="gf-c">' +
       '<div class="gf-g">' +
@@ -137,6 +152,8 @@
         '<a href="' + esc(CONFIG.phoneHref) + '">' + esc(CONFIG.phoneText) + '</a>' +
         '<p>' + esc(CONFIG.address) + '<br>Udyam Registration: <strong>' + esc(CONFIG.udyam) + '</strong></p>' +
         '<div class="gf-so">' + soc + '</div>' +
+        '<p class="gf-fn">Founder: <strong>' + esc(CONFIG.founderName) + '</strong></p>' +
+        '<div class="gf-so">' + founder + '</div>' +
       '</div>' +
       '<p class="gf-cp">© ' + new Date().getFullYear() + ' GLIME. All rights reserved.</p>' +
     '</div></footer>';
