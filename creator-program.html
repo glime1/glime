@@ -59,6 +59,18 @@
     .policy-section a.inl{color:var(--brand-bright)}
     @media (max-width:900px){.cp-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.cp-flow{grid-template-columns:repeat(2,minmax(0,1fr))}}
     @media (max-width:680px){.cp-stats,.cp-flow{grid-template-columns:1fr}.cp-danger{flex-direction:column}.cp-actions .cp-btn{width:100%;justify-content:center}.cp-night .step{grid-template-columns:1fr;gap:4px}.cp-cta{flex-direction:column;align-items:flex-start;padding:23px 18px}.cp-cta .cp-btn{width:100%;justify-content:center}}
+    /* Light theme (this page only; privacy.css stays unchanged for other pages) */
+    :root{color-scheme:light;--bg:#f5f8fa;--bg-deep:#f5f8fa;--surface:#fff;--surface-strong:#fff;--surface-soft:rgba(8,118,115,.08);--line:#e2e9ee;--line-strong:#cfdae2;--text:#0f1c26;--muted:#4f6170;--dim:#6b7b89;--brand-bright:#087673;--green:#067a55;--shadow:0 16px 44px rgba(15,28,38,.08)}
+    .page-glow{opacity:.08}
+    .site-header{background:rgba(255,255,255,.93);border-bottom-color:var(--line)}
+    .site-footer{background:#fff}
+    .policy-nav,.meta-card,.cp-stat,.cp-btn.ghost,.policy-section,.data-card,.use-item,.auth-card,.security-card,.retention-step,.deletion-grid>div,.cp-table-wrap,.cp-flow>div,.cp-night .step,.cp-faq details{background:#fff}
+    .policy-section,.cp-cta{box-shadow:var(--shadow)}
+    .highlight-box,.contact-panel,.cp-cta,.cp-night .step.done{background:#eefaf7}
+    .cp-danger{background:#fff3f5}
+    .cp-btn{background:#087673;border-color:#087673;color:#fff}
+    .cp-btn.ghost{color:var(--muted);border-color:var(--line-strong)}
+    .cp-flow .no,.highlight-mark{color:#fff}
   </style>
 </head>
 
@@ -96,7 +108,7 @@
       </p>
 
       <div class="cp-actions">
-        <a class="cp-btn" href="ai-connections.html">Become a GLIME creator <span aria-hidden="true">&rarr;</span></a>
+        <a class="cp-btn" href="signup.html">Become a GLIME creator <span aria-hidden="true">&rarr;</span></a>
         <a class="cp-btn ghost" href="#why">Why creators choose GLIME</a>
         <a class="cp-btn ghost" href="#fees">See the fees</a>
       </div>
@@ -876,7 +888,7 @@
             <h2>Ready to let GLIME sell for you?</h2>
             <p>Apply from your client account, place your passcode, and start building your course business with the GLIME team behind you.</p>
           </div>
-          <a class="cp-btn" href="ai-connections.html">Become a GLIME creator <span aria-hidden="true">&rarr;</span></a>
+          <a class="cp-btn" href="signup.html">Become a GLIME creator <span aria-hidden="true">&rarr;</span></a>
         </section>
 
         <section class="policy-section" id="contact">
