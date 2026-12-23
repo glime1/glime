@@ -32,6 +32,15 @@
 
 window.GLIME_POSTS = [
   {
+    title: "WhatsApp API Pricing in India (2026): Rates and Calculator",
+    url: "blog/whatsapp-api-pricing-in-india.html",
+    date: "2026-12-23",
+    tag: "Guide",
+    summary: "Meta's per-message rates for India, what changed on 1 October 2026, and a calculator for your monthly bill.",
+    image: "",
+    minutes: 4
+  },
+  {
     title: "Selling to Dubai without speaking Arabic: how the GLIME Export Agent works",
     url: "blog/export-agent-sell-across-borders.html",
     date: "2026-11-30",
