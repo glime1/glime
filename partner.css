@@ -130,3 +130,37 @@
   .p-cta{padding:26px 20px}
   .p-cta-btn{min-width:0}
 }
+
+/* ---------- Light theme (same palette as agency.css) ---------- */
+:root{
+  color-scheme:light;
+  --bg:#f5f8fa; --bg2:#eef3f6; --card:#ffffff; --card2:#ffffff;
+  --line:#e2e9ee; --line2:#cfdae2;
+  --text:#0f1c26; --muted:#4f6170; --dim:#6b7b89;
+  --green:#067a55; --cyan:#0a6c86; --amber:#8a5a00; --red:#b4233a;
+}
+.page-glow{opacity:.12}
+.btn-google{box-shadow:0 4px 14px rgba(15,28,38,.1)}
+.ticks li,.calc-in label,.tier ul{color:var(--muted)}
+.join-card{background:#fff;box-shadow:0 16px 44px rgba(15,28,38,.08)}
+.join-msg{color:var(--red)}
+.calc-in select{background:#fff}
+.calc-in input[type=range]{accent-color:#067a55}
+.p-stat strong,.tier .rate{background:linear-gradient(105deg,#067a55,#0a6c86);-webkit-background-clip:text;background-clip:text}
+
+/* shared header and mobile menu, light on this page only */
+body .glime-global-header{background:rgba(255,255,255,.93);border-bottom-color:var(--line)}
+body .glime-desktop-nav a{color:var(--muted)}
+body .glime-desktop-nav a:hover,
+body .glime-desktop-nav a.active{color:var(--text);background:var(--bg2)}
+body .glime-menu-button{color:var(--text);background:#fff;border-color:var(--line2)}
+body .glime-menu-button[aria-expanded="true"]{background:var(--bg2);border-color:var(--green)}
+body #glx-scrim{background:rgba(15,28,38,.28)}
+body #glx-menu{background:#fff;border-color:var(--line2);box-shadow:0 24px 60px rgba(15,28,38,.18)}
+body #glx-menu .glx-label{color:var(--dim)}
+body #glx-menu .glx-item{color:var(--muted)}
+body #glx-menu .glx-item:active,
+body #glx-menu .glx-item.glx-active{color:var(--text);background:var(--bg2)}
+body #glx-menu .glx-account{border-top-color:var(--line)}
+body #glx-menu .glx-account a{color:var(--text);background:var(--bg);border-color:var(--line2)}
+body #glx-menu .glx-account a:last-child:not(:only-child){color:var(--green);background:#eefaf5;border-color:var(--green)}
