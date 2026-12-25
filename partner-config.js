@@ -18,20 +18,11 @@ window.GLIME_PARTNER = {
 
   program: {
     name: "GLIME Partner Program",
-    /* Commission is lifetime: it continues for as long as the referred
-       customer stays on a paid plan. estimateMonths is only the period
-       used for the illustrative earnings estimate and worked example. */
-    lifetime: true,
-    estimateMonths: 12,
+    /* Rewards are GLIME tokens only, never money. Keep equal to
+       first_tokens / monthly_tokens in glime_partner_program_settings. */
+    firstTokens: 10000000,   /* 1 crore: referred customer first pays */
+    monthlyTokens: 1000000,  /* 10 lakh: every month they stay paid */
     cookieDays: 60,
-    holdDays: 30,
-    minPayout: 1000,
-    payoutDay: 10,
-    tiers: [
-      { name: "Starter", minCustomers: 0,  rate: 20 },
-      { name: "Growth",  minCustomers: 10, rate: 25 },
-      { name: "Elite",   minCustomers: 30, rate: 30 }
-    ],
     plans: [
       { key: "growth", name: "GLIME Growth", monthly: 299 },
       { key: "omni",   name: "GLIME Omni",   monthly: 1499 }
@@ -82,19 +73,13 @@ window.GLIME_PARTNER.util = {
       .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   },
-  tierFor: function (customers) {
-    var tiers = window.GLIME_PARTNER.program.tiers, cur = tiers[0];
-    for (var i = 0; i < tiers.length; i++) {
-      if (customers >= tiers[i].minCustomers) cur = tiers[i];
-    }
-    return cur;
-  },
-  nextTier: function (customers) {
-    var tiers = window.GLIME_PARTNER.program.tiers;
-    for (var i = 0; i < tiers.length; i++) {
-      if (customers < tiers[i].minCustomers) return tiers[i];
-    }
-    return null;
+  /* 10000000 -> "1 crore", 1000000 -> "10 lakh" */
+  tokens: function (n) {
+    n = Number(n) || 0;
+    var f = function (v) { return new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 }).format(v); };
+    if (n >= 1e7) return f(n / 1e7) + " crore";
+    if (n >= 1e5) return f(n / 1e5) + " lakh";
+    return f(n);
   }
 };
 

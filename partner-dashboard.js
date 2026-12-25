@@ -2,7 +2,7 @@
    GLIME PARTNER DASHBOARD
    - Google session guard (no session -> partner landing page)
    - loads partner data from the Supabase RPC `partner_get_dashboard`
-   - renders Overview, Referral link, Referrals, Earnings, Payouts,
+   - renders Overview, Referral link, Referrals, Tokens,
      Resources and Profile views
    See PARTNER_PROGRAM.md for the data contract.
 ========================================================= */
@@ -19,19 +19,19 @@
 
   var $ = function (id) { return document.getElementById(id); };
   var state = { user: null, data: null, live: false, refFilter: "all", refQuery: "", tag: "" };
-  var VIEWS = ["overview", "link", "referrals", "earnings", "payouts", "resources", "profile"];
+  var VIEWS = ["overview", "link", "referrals", "tokens", "resources", "profile"];
 
   /* ---------------------------------------------------------
      Data
   --------------------------------------------------------- */
   function emptyData() {
     return {
-      partner: { code: null, status: "active", tier: null, joined_at: null, payout: null },
+      partner: { code: null, status: "active", joined_at: null, has_client_account: false },
       stats: {
         clicks: 0, signups: 0, active_customers: 0,
-        pending_earnings: 0, available_balance: 0, lifetime_earnings: 0, paid_out: 0
+        tokens_total: 0, tokens_credited: 0, tokens_pending: 0
       },
-      referrals: [], earnings: [], payouts: []
+      referrals: [], rewards: []
     };
   }
 
@@ -40,7 +40,7 @@
     if (raw && typeof raw === "object") {
       if (raw.partner && typeof raw.partner === "object") Object.assign(d.partner, raw.partner);
       if (raw.stats && typeof raw.stats === "object") Object.assign(d.stats, raw.stats);
-      ["referrals", "earnings", "payouts"].forEach(function (k) {
+      ["referrals", "rewards"].forEach(function (k) {
         if (Array.isArray(raw[k])) d[k] = raw[k];
       });
     }
@@ -66,7 +66,7 @@
       state.data = normalize(null);
       state.live = false;
       if (isMissingFn(err)) {
-        banner("Welcome aboard! You are signed in as a GLIME partner. Your personal referral code, live clicks, sign-ups and earnings will appear here as soon as partner tracking is switched on for your account.", "");
+        banner("Welcome aboard! You are signed in as a GLIME partner. Your personal referral code, live clicks, sign-ups and tokens will appear here as soon as partner tracking is switched on for your account.", "");
       } else {
         banner("We could not load your latest numbers right now. Please refresh in a moment.", "warn");
       }
@@ -84,24 +84,6 @@
     var u = C.referralBase.replace(/\/?$/, "/") + "?ref=" + encodeURIComponent(code);
     if (tag) u += "&src=" + encodeURIComponent(tag);
     return u;
-  }
-
-  function currentTier() {
-    var s = state.data.stats;
-    var byCount = U.tierFor(Number(s.active_customers) || 0);
-    var named = state.data.partner.tier;
-    if (named) {
-      var m = P.tiers.filter(function (t) { return t.name.toLowerCase() === String(named).toLowerCase(); })[0];
-      if (m) return m;
-    }
-    return byCount;
-  }
-
-  function nextPayoutDate() {
-    var now = new Date();
-    var d = new Date(now.getFullYear(), now.getMonth(), P.payoutDay);
-    if (now.getDate() >= P.payoutDay) d = new Date(now.getFullYear(), now.getMonth() + 1, P.payoutDay);
-    return d;
   }
 
   function flag(k, v) {
@@ -171,10 +153,9 @@
     signed_up: ["Signed up", "info"], trial: ["On trial", "warn"], active: ["Active", "ok"],
     churned: ["Churned", "bad"], refunded: ["Refunded", "bad"]
   };
-  var EARN_STATUS = {
-    pending: ["Pending", "warn"], available: ["Available", "ok"], paid: ["Paid", "info"], reversed: ["Reversed", "bad"]
+  var REWARD_STATUS = {
+    pending: ["Pending", "warn"], credited: ["Added", "ok"], reversed: ["Reversed", "bad"]
   };
-  var PAY_STATUS = { processing: ["Processing", "warn"], paid: ["Paid", "ok"], failed: ["Failed", "bad"] };
 
   function monthLabel(m, long) {
     var s = String(m || "");
@@ -199,58 +180,43 @@
   function vOverview() {
     var d = state.data, s = d.stats;
     var customers = Number(s.active_customers) || 0;
-    var tier = currentTier(), next = U.nextTier(customers);
-    var pct = 100, tierMsg = "You are on the top tier. Thank you for growing with GLIME.";
-    if (next) {
-      var span = next.minCustomers - tier.minCustomers || 1;
-      pct = Math.max(4, Math.min(100, Math.round(((customers - tier.minCustomers) / span) * 100)));
-      var need = next.minCustomers - customers;
-      tierMsg = need + " more active paying customer" + (need === 1 ? "" : "s") + " to reach " + esc(next.name) + " (" + next.rate + "% commission).";
-    }
 
-    var rows = d.earnings.slice().sort(function (a, b) {
-      return String(a.month).localeCompare(String(b.month));
-    }).slice(-6);
+    var rows = d.rewards.slice().sort(function (a, b) { return String(a.month).localeCompare(String(b.month)); }).slice(-6);
     var chart;
     if (!rows.length) {
-      chart = '<div class="empty"><strong>No earnings yet</strong>Your monthly commission chart appears after your first referred customer pays.</div>';
+      chart = '<div class="empty"><strong>No tokens yet</strong><br>Your monthly token chart appears after your first referred customer pays.</div>';
     } else {
-      var max = Math.max.apply(null, rows.map(function (r) { return Number(r.amount) || 0; })) || 1;
+      var max = Math.max.apply(null, rows.map(function (r) { return Number(r.tokens) || 0; })) || 1;
       chart = '<div class="chart">' + rows.map(function (r) {
-        var a = Number(r.amount) || 0;
-        return '<div class="col"><em>' + U.inr(a) + '</em><b style="height:' + Math.max(2, Math.round((a / max) * 110)) + 'px"></b><span>' + monthLabel(r.month) + "</span></div>";
-      }).join("") + "</div>";
+        var a = Number(r.tokens) || 0;
+        return '<div class="col"><em>' + U.tokens(a) + '</em><b style="height:' + Math.max(2, Math.round((a / max) * 110)) + 'px"></b><span>' + monthLabel(r.month) + '</span></div>';
+      }).join('') + '</div>';
     }
 
-    var hasCode = !!safeCode();
     var items = [
-      { done: flag("glime_pd_copied"), html: hasCode ? '<a href="#link">Copy your referral link</a>' : "Your referral link is being prepared" },
-      { done: flag("glime_pd_docs"), html: '<a href="partner-docs.html" data-flag="glime_pd_docs">Read the Partner Guide</a>' },
-      { done: !!(d.partner.payout && d.partner.payout.method), html: '<a href="#payouts">Add your payout details</a>' },
-      { done: (Number(s.signups) || 0) > 0, html: "Get your first sign-up" }
+      { done: flag('glime_pd_copied'), html: safeCode() ? '<a href="#link">Copy your referral link</a>' : 'Your referral link is being prepared' },
+      { done: flag('glime_pd_docs'), html: '<a href="partner-docs.html" data-flag="glime_pd_docs">Read the Partner Guide</a>' },
+      { done: !!d.partner.has_client_account, html: '<a href="signup.html">Create your GLIME account to receive tokens</a>' },
+      { done: (Number(s.signups) || 0) > 0, html: 'Get your first sign-up' }
     ];
     var doneCount = items.filter(function (i) { return i.done; }).length;
 
-    return head("Overview", "A snapshot of your partner performance.",
-        '<a class="btn btn-primary btn-sm" href="#link">Get my referral link</a>') +
+    return head('Overview', 'A snapshot of your partner performance.', '<a class="btn btn-primary btn-sm" href="#link">Get my referral link</a>') +
       '<div class="pd-grid c4">' +
-        stat("Link clicks", U.num(s.clicks), "Last " + P.cookieDays + "-day tracking window") +
-        stat("Sign-ups", U.num(s.signups), "Businesses that created a GLIME account") +
-        stat("Active customers", U.num(customers), "Paying and attributed to you") +
-        stat("Available balance", U.inr(s.available_balance), "Next payout " + U.date(nextPayoutDate()), true) +
-      "</div>" +
+        stat('Link clicks', U.num(s.clicks), 'Last ' + P.cookieDays + '-day tracking window') +
+        stat('Sign-ups', U.num(s.signups), 'Businesses that created a GLIME account') +
+        stat('Active customers', U.num(customers), 'Paying and attributed to you') +
+        stat('Tokens earned', U.tokens(s.tokens_total), 'All time', true) +
+      '</div>' +
       '<div class="pd-grid c32 pd-mt">' +
-        '<div class="pd-card"><h2>Monthly earnings</h2><p class="sub">Commission earned over the last six months.</p>' + chart + "</div>" +
+        '<div class="pd-card"><h2>Monthly tokens</h2><p class="sub">Tokens earned over the last six months.</p>' + chart + '</div>' +
         '<div class="pd-grid">' +
-          '<div class="pd-card"><h2>' + esc(tier.name) + " tier · " + tier.rate + '%</h2><p class="sub">' + tierMsg + "</p>" +
-            '<div class="bar"><i style="width:' + pct + '%"></i></div>' +
-            '<div class="tier-row"><span>' + customers + " active</span><span>" + (next ? next.minCustomers + " for " + esc(next.name) : "Top tier") + "</span></div></div>" +
-          '<div class="pd-card"><h2>Getting started</h2><p class="sub">' + doneCount + " of " + items.length + " done</p><ul class=\"check\">" +
-            items.map(function (i) {
-              return '<li class="' + (i.done ? "done" : "") + '"><span class="dot">' + (i.done ? "✓" : "") + "</span><span>" + i.html + "</span></li>";
-            }).join("") + "</ul></div>" +
-        "</div>" +
-      "</div>";
+          '<div class="pd-card"><h2>Your reward</h2><p class="sub">' + U.tokens(P.firstTokens) + ' tokens when a customer you refer first pays, then ' + U.tokens(P.monthlyTokens) + ' tokens every month they stay paid.</p></div>' +
+          '<div class="pd-card"><h2>Getting started</h2><p class="sub">' + doneCount + ' of ' + items.length + ' done</p><ul class="check">' +
+            items.map(function (i) { return '<li class="' + (i.done ? 'done' : '') + '"><span class="dot">' + (i.done ? '✓' : '') + '</span><span>' + i.html + '</span></li>'; }).join('') +
+          '</ul></div>' +
+        '</div>' +
+      '</div>';
   }
 
   function shareTemplates(link) {
@@ -290,7 +256,7 @@
             '<button type="button" class="btn btn-ghost btn-sm" data-act="copy-tpl" data-i="' + i + '" style="margin-bottom:18px">Copy message</button>';
         }).join("") + "</div>";
     }
-    return head("Referral link", "Share GLIME and earn when your referrals subscribe.") + body;
+    return head("Referral link", "Share GLIME and get tokens when your referrals subscribe.") + body;
   }
 
   function referralRows() {
@@ -306,7 +272,7 @@
     }
     return list.map(function (r) {
       return "<tr><td>" + esc(r.masked_name || "Customer") + "</td><td>" + esc(r.plan || "—") + "</td><td>" + chip(REF_STATUS, r.status) +
-        "</td><td>" + U.date(r.signed_up_at) + '</td><td class="r">' + (r.monthly_commission != null ? U.inr(r.monthly_commission) : "—") + "</td></tr>";
+        "</td><td>" + U.date(r.signed_up_at) + '</td><td class="r">' + (Number(r.tokens) ? U.tokens(r.tokens) : "—") + "</td></tr>";
     }).join("");
   }
 
@@ -317,81 +283,33 @@
       [["all", "All statuses"], ["signed_up", "Signed up"], ["trial", "On trial"], ["active", "Active"], ["churned", "Churned"]].map(function (o) {
         return '<option value="' + o[0] + '"' + (state.refFilter === o[0] ? " selected" : "") + ">" + o[1] + "</option>";
       }).join("") + "</select></div>" +
-      '<div class="tbl-wrap"><table><thead><tr><th>Customer</th><th>Plan</th><th>Status</th><th>Signed up</th><th class="r">Monthly commission</th></tr></thead>' +
+      '<div class="tbl-wrap"><table><thead><tr><th>Customer</th><th>Plan</th><th>Status</th><th>Signed up</th><th class="r">Tokens</th></tr></thead>' +
       '<tbody id="refBody">' + referralRows() + "</tbody></table></div>" +
       '<p class="sub pd-mt" style="color:var(--dim);font-size:.76rem">Customer names are partly hidden to protect their privacy.</p>';
   }
 
-  function vEarnings() {
+  function vTokens() {
     var s = state.data.stats;
-    var rows = state.data.earnings.slice().sort(function (a, b) { return String(b.month).localeCompare(String(a.month)); });
-    return head("Earnings", "Commission is pending for " + P.holdDays + " days, then becomes available for payout.") +
+    var rows = state.data.rewards.slice().sort(function (a, b) { return String(b.month).localeCompare(String(a.month)); });
+    var note = state.data.partner.has_client_account ? '' :
+      '<div class="pd-card pd-mt"><p class="sub">Tokens are added to your GLIME account. <a href="signup.html">Create a GLIME account</a> with this same email and pending tokens are added to it.</p></div>';
+    return head('Tokens', 'Rewards are GLIME tokens, added to your GLIME account. They are not paid out as money.') +
       '<div class="pd-grid c4">' +
-        stat("Pending", U.inr(s.pending_earnings), "In the " + P.holdDays + "-day hold period") +
-        stat("Available", U.inr(s.available_balance), "Ready for the next payout", true) +
-        stat("Paid out", U.inr(s.paid_out), "Already sent to you") +
-        stat("Lifetime", U.inr(s.lifetime_earnings), "Everything you have earned") +
-      "</div>" +
-      '<div class="tbl-wrap pd-mt"><table><thead><tr><th>Month</th><th>Status</th><th class="r">Commission</th></tr></thead><tbody>' +
+        stat('Added', U.tokens(s.tokens_credited), 'In your GLIME account', true) +
+        stat('Pending', U.tokens(s.tokens_pending), 'Waiting for a GLIME account') +
+        stat('Total', U.tokens(s.tokens_total), 'Everything you have earned') +
+      '</div>' + note +
+      '<div class="tbl-wrap pd-mt"><table><thead><tr><th>Month</th><th>Status</th><th class="r">Tokens</th></tr></thead><tbody>' +
       (rows.length ? rows.map(function (r) {
-        return "<tr><td>" + monthLabel(r.month, true) + "</td><td>" + chip(EARN_STATUS, r.status) + '</td><td class="r">' + U.inr(r.amount) + "</td></tr>";
-      }).join("") : '<tr><td colspan="3"><div class="tbl-empty">No earnings yet. Commission shows up here after a referred customer pays.</div></td></tr>') +
-      "</tbody></table></div>";
-  }
-
-  function payoutSummary() {
-    var p = state.data.partner.payout;
-    if (!p || !p.method) return '<p class="sub" style="margin-bottom:14px">No payout method saved yet.</p>';
-    return '<p class="sub" style="margin-bottom:14px">Saved: <strong style="color:var(--text)">' + esc(p.display || (String(p.method).toUpperCase() + " account")) + "</strong></p>";
-  }
-
-  function payoutFields(method) {
-    if (method === "bank") {
-      return '<div class="f"><label for="pfHolder">Account holder name</label><input id="pfHolder" type="text" maxlength="100" autocomplete="off"></div>' +
-        '<div class="f"><label for="pfAcc">Account number</label><input id="pfAcc" type="text" inputmode="numeric" maxlength="18" autocomplete="off"></div>' +
-        '<div class="f"><label for="pfIfsc">IFSC code</label><input id="pfIfsc" type="text" maxlength="11" autocomplete="off" style="text-transform:uppercase"></div>';
-    }
-    return '<div class="f"><label for="pfUpi">UPI ID</label><input id="pfUpi" type="text" maxlength="60" placeholder="name@bank" autocomplete="off">' +
-      "<small>Payouts go to this UPI ID. Please double-check it.</small></div>";
-  }
-
-  function vPayouts() {
-    var s = state.data.stats;
-    var hist = state.data.payouts.slice().sort(function (a, b) {
-      return String(b.requested_at || b.paid_at || "").localeCompare(String(a.requested_at || a.paid_at || ""));
-    });
-    return head("Payouts", "Available earnings are paid automatically every month.") +
-      '<div class="pd-grid c4">' +
-        stat("Available balance", U.inr(s.available_balance), "Eligible for the next payout", true) +
-        stat("Next payout", U.date(nextPayoutDate()), "Paid on the " + P.payoutDay + "th of each month") +
-        stat("Minimum payout", U.inr(P.minPayout), "Smaller balances roll over") +
-        stat("Total paid out", U.inr(s.paid_out), "All time") +
-      "</div>" +
-      '<div class="pd-grid c2 pd-mt">' +
-        '<div class="pd-card"><h2>Payout details</h2>' + payoutSummary() +
-          '<form id="payoutForm" novalidate><div class="f"><label for="pfMethod">Payout method</label><select id="pfMethod"><option value="upi">UPI</option><option value="bank">Bank transfer</option></select></div>' +
-          '<div id="pfFields">' + payoutFields("upi") + '</div><button type="submit" class="btn btn-primary btn-sm" id="pfSave">Save payout details</button>' +
-          '<p class="f-msg" id="pfMsg" role="alert"></p></form></div>' +
-        '<div class="pd-card"><h2>How payouts work</h2><ul class="check" style="margin-top:10px">' +
-          "<li><span class=\"dot\" style=\"border:0\">1</span><span>New commission stays pending for " + P.holdDays + " days to cover refunds.</span></li>" +
-          "<li><span class=\"dot\" style=\"border:0\">2</span><span>After that it becomes available.</span></li>" +
-          "<li><span class=\"dot\" style=\"border:0\">3</span><span>On the " + P.payoutDay + "th, if your available balance is at least " + U.inr(P.minPayout) + ", it is paid to your saved payout method.</span></li>" +
-          "<li><span class=\"dot\" style=\"border:0\">4</span><span>Below the minimum? It rolls over to the next month.</span></li></ul>" +
-          '<p class="sub" style="margin-top:14px">Full details are in the <a href="partner-docs.html#payouts" data-flag="glime_pd_docs">Partner Guide</a>.</p></div>' +
-      "</div>" +
-      '<h2 style="font-size:1rem;margin:26px 0 12px">Payout history</h2>' +
-      '<div class="tbl-wrap"><table><thead><tr><th>Date</th><th>Method</th><th>Status</th><th class="r">Amount</th></tr></thead><tbody>' +
-      (hist.length ? hist.map(function (h) {
-        return "<tr><td>" + U.date(h.paid_at || h.requested_at) + "</td><td>" + esc(h.method || "—") + "</td><td>" + chip(PAY_STATUS, h.status) + '</td><td class="r">' + U.inr(h.amount) + "</td></tr>";
-      }).join("") : '<tr><td colspan="4"><div class="tbl-empty">No payouts yet.</div></td></tr>') +
-      "</tbody></table></div>";
+        return '<tr><td>' + monthLabel(r.month, true) + '</td><td>' + chip(REWARD_STATUS, r.status) + '</td><td class="r">' + U.tokens(r.tokens) + '</td></tr>';
+      }).join('') : '<tr><td colspan="3"><div class="tbl-empty">No tokens yet. They show up here after a referred customer pays.</div></td></tr>') +
+      '</tbody></table></div>';
   }
 
   function vResources() {
     var cards = [
       ["Getting started", "Set up your link and share it the right way.", "partner-docs.html#getting-started"],
-      ["Commission & tiers", "How earnings and tiers are calculated.", "partner-docs.html#commission"],
-      ["Payouts", "Hold period, minimum payout and schedule.", "partner-docs.html#payouts"],
+      ["Token rewards", "When and how many tokens you get.", "partner-docs.html#rewards"],
       ["Brand guidelines", "How to use the GLIME name and logo.", "partner-docs.html#brand"],
       ["Partner policies", "What is and is not allowed.", "partner-docs.html#policies"],
       ["FAQ", "Quick answers to common questions.", "partner-docs.html#faq"]
@@ -425,8 +343,7 @@
   }
 
   var RENDER = {
-    overview: vOverview, link: vLink, referrals: vReferrals, earnings: vEarnings,
-    payouts: vPayouts, resources: vResources, profile: vProfile
+    overview: vOverview, link: vLink, referrals: vReferrals, tokens: vTokens, resources: vResources, profile: vProfile
   };
 
   /* ---------------------------------------------------------
@@ -446,55 +363,12 @@
       if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     });
     document.title = v.charAt(0).toUpperCase() + v.slice(1) + " | Partner Dashboard | GLIME";
-    if (v === "payouts") bindPayoutForm();
   }
 
   function go() {
     render();
     window.scrollTo({ top: 0 });
     $("pdMain").focus({ preventScroll: true });
-  }
-
-  /* ---------------------------------------------------------
-     Payout form
-  --------------------------------------------------------- */
-  function bindPayoutForm() {
-    var form = $("payoutForm");
-    if (!form) return;
-    var method = $("pfMethod");
-    method.addEventListener("change", function () { $("pfFields").innerHTML = payoutFields(method.value); $("pfMsg").textContent = ""; });
-    form.addEventListener("submit", async function (e) {
-      e.preventDefault();
-      var msg = $("pfMsg"), btn = $("pfSave");
-      msg.className = "f-msg";
-      var details = {};
-      try {
-        if (method.value === "upi") {
-          var upi = $("pfUpi").value.trim();
-          if (!/^[A-Za-z0-9._-]{2,}@[A-Za-z0-9]{2,}$/.test(upi)) throw new Error("Please enter a valid UPI ID, for example name@bank.");
-          details = { upi_id: upi };
-        } else {
-          var holder = $("pfHolder").value.trim(), acc = $("pfAcc").value.trim(), ifsc = $("pfIfsc").value.trim().toUpperCase();
-          if (holder.length < 2) throw new Error("Please enter the account holder name.");
-          if (!/^\d{9,18}$/.test(acc)) throw new Error("Account number should be 9 to 18 digits.");
-          if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)) throw new Error("Please enter a valid 11-character IFSC code.");
-          details = { account_holder: holder, account_number: acc, ifsc: ifsc };
-        }
-        btn.disabled = true; btn.textContent = "Saving...";
-        var r = await sb.rpc("partner_save_payout_details", { p_method: method.value, p_details: details });
-        if (r.error) throw r.error;
-        msg.className = "f-msg ok"; msg.textContent = "Payout details saved.";
-        toast("Payout details saved");
-        await loadData();
-        if (currentView() === "payouts") render();
-      } catch (err) {
-        msg.className = "f-msg err";
-        msg.textContent = isMissingFn(err)
-          ? "Saving payout details will be available as soon as partner payouts are switched on for your account."
-          : (err && err.message) || "Could not save payout details. Please try again.";
-        btn.disabled = false; btn.textContent = "Save payout details";
-      }
-    });
   }
 
   /* ---------------------------------------------------------
@@ -583,7 +457,6 @@
     } else {
       av.textContent = name.charAt(0).toUpperCase();
     }
-    $("pdTier").textContent = currentTier().name;
   }
 
   async function boot() {

@@ -7,7 +7,7 @@
       The partner dashboard opens right here inside the client app
       (others.html#partner), using the client's own login. It has the
       same sections as the standalone dashboard: Overview, Referral
-      link, Referrals, Earnings, Payouts, Resources, Profile.
+      link, Referrals, Tokens, Resources, Profile.
       It uses only the partner RPCs below, never the client's business
       data, so it keeps working even when the client's trial is over
       and the rest of the client dashboard is locked.
@@ -19,10 +19,9 @@
 
    RPCs used (same contract as partner-dashboard.js, see PARTNER_PROGRAM.md):
      partner_get_dashboard()
-     partner_save_payout_details(p_method, p_details)
    Both run as the signed-in user (auth.uid()).
 
-   Numbers (tiers, hold days, minimum payout, payout day) come from
+   Token numbers come from
    partner-config.js, loaded here on demand.
 ========================================================= */
 (function () {
@@ -131,7 +130,7 @@
 
   var VIEWS = [
     ['overview', 'Overview'], ['link', 'Referral link'], ['referrals', 'Referrals'],
-    ['earnings', 'Earnings'], ['payouts', 'Payouts'], ['resources', 'Resources'], ['profile', 'Profile']
+    ['tokens', 'Tokens'], ['resources', 'Resources'], ['profile', 'Profile']
   ];
 
   async function renderPartner(ctx) {
@@ -147,9 +146,9 @@
     /* ---------------- data ---------------- */
     function emptyData() {
       return {
-        partner: { code: null, status: 'active', tier: null, joined_at: null, payout: null },
-        stats: { clicks: 0, signups: 0, active_customers: 0, pending_earnings: 0, available_balance: 0, lifetime_earnings: 0, paid_out: 0 },
-        referrals: [], earnings: [], payouts: []
+        partner: { code: null, status: 'active', joined_at: null, has_client_account: false },
+        stats: { clicks: 0, signups: 0, active_customers: 0, tokens_total: 0, tokens_credited: 0, tokens_pending: 0 },
+        referrals: [], rewards: []
       };
     }
 
@@ -158,7 +157,7 @@
       if (raw && typeof raw === 'object') {
         if (raw.partner && typeof raw.partner === 'object') Object.assign(d.partner, raw.partner);
         if (raw.stats && typeof raw.stats === 'object') Object.assign(d.stats, raw.stats);
-        ['referrals', 'earnings', 'payouts'].forEach(function (k) { if (Array.isArray(raw[k])) d[k] = raw[k]; });
+        ['referrals', 'rewards'].forEach(function (k) { if (Array.isArray(raw[k])) d[k] = raw[k]; });
       }
       return d;
     }
@@ -178,7 +177,7 @@
         console.warn('partner_get_dashboard:', err);
         st.data = normalize(null);
         if (isMissingFn(err)) {
-          banner('Your personal referral code, live clicks, sign-ups and earnings will appear here as soon as partner tracking is switched on for your account.', '');
+          banner('Your personal referral code, live clicks, sign-ups and tokens will appear here as soon as partner tracking is switched on for your account.', '');
         } else {
           banner('We could not load your latest numbers right now. Please refresh in a moment.', 'warn');
         }
@@ -196,24 +195,6 @@
       var u = C.referralBase.replace(/\/?$/, '/') + '?ref=' + encodeURIComponent(code);
       if (tag) u += '&src=' + encodeURIComponent(tag);
       return u;
-    }
-
-    function currentTier() {
-      var s = st.data.stats;
-      var byCount = U.tierFor(Number(s.active_customers) || 0);
-      var named = st.data.partner.tier;
-      if (named) {
-        var m = P.tiers.filter(function (t) { return t.name.toLowerCase() === String(named).toLowerCase(); })[0];
-        if (m) return m;
-      }
-      return byCount;
-    }
-
-    function nextPayoutDate() {
-      var now = new Date();
-      var d = new Date(now.getFullYear(), now.getMonth(), P.payoutDay);
-      if (now.getDate() >= P.payoutDay) d = new Date(now.getFullYear(), now.getMonth() + 1, P.payoutDay);
-      return d;
     }
 
     function flag(k, v) {
@@ -243,7 +224,7 @@
     ctx.container.innerHTML =
       '<div class="opd">' +
         '<div class="section-head"><h2>Partner Program</h2>' +
-          '<p>Refer businesses to GLIME and earn commission when they subscribe.</p></div>' +
+          '<p>Refer businesses to GLIME and get GLIME tokens when they subscribe.</p></div>' +
         '<div class="opd-banner" id="opdBanner" hidden></div>' +
         '<div class="opd-tabs" id="opdTabs" role="tablist">' +
           VIEWS.map(function (v) { return '<button type="button" role="tab" data-tab="' + v[0] + '">' + v[1] + '</button>'; }).join('') +
@@ -268,8 +249,7 @@
       return m ? '<span class="opd-chip ' + m[1] + '">' + m[0] + '</span>' : '<span class="opd-chip">' + esc(key || '\u2014') + '</span>';
     }
     var REF_STATUS = { signed_up: ['Signed up', 'info'], trial: ['On trial', 'warn'], active: ['Active', 'ok'], churned: ['Churned', 'bad'], refunded: ['Refunded', 'bad'] };
-    var EARN_STATUS = { pending: ['Pending', 'warn'], available: ['Available', 'ok'], paid: ['Paid', 'info'], reversed: ['Reversed', 'bad'] };
-    var PAY_STATUS = { processing: ['Processing', 'warn'], paid: ['Paid', 'ok'], failed: ['Failed', 'bad'] };
+    var REWARD_STATUS = { pending: ['Pending', 'warn'], credited: ['Added', 'ok'], reversed: ['Reversed', 'bad'] };
 
     function monthLabel(m, long) {
       var s = String(m || '');
@@ -292,59 +272,48 @@
 
     /* ---------------- views ---------------- */
     function vOverview() {
-      var d = st.data, s = d.stats;
-      var customers = Number(s.active_customers) || 0;
-      var tier = currentTier(), next = U.nextTier(customers);
-      var pct = 100, tierMsg = 'You are on the top tier. Thank you for growing with GLIME.';
-      if (next) {
-        var span = next.minCustomers - tier.minCustomers || 1;
-        pct = Math.max(4, Math.min(100, Math.round(((customers - tier.minCustomers) / span) * 100)));
-        var need = next.minCustomers - customers;
-        tierMsg = need + ' more active paying customer' + (need === 1 ? '' : 's') + ' to reach ' + esc(next.name) + ' (' + next.rate + '% commission).';
-      }
+    var d = st.data, s = d.stats;
+    var customers = Number(s.active_customers) || 0;
 
-      var rows = d.earnings.slice().sort(function (a, b) { return String(a.month).localeCompare(String(b.month)); }).slice(-6);
-      var chart;
-      if (!rows.length) {
-        chart = '<div class="opd-empty"><strong>No earnings yet</strong><br>Your monthly commission chart appears after your first referred customer pays.</div>';
-      } else {
-        var max = Math.max.apply(null, rows.map(function (r) { return Number(r.amount) || 0; })) || 1;
-        chart = '<div class="opd-chart">' + rows.map(function (r) {
-          var a = Number(r.amount) || 0;
-          return '<div class="col"><em>' + U.inr(a) + '</em><b style="height:' + Math.max(2, Math.round((a / max) * 110)) + 'px"></b><span>' + monthLabel(r.month) + '</span></div>';
-        }).join('') + '</div>';
-      }
-
-      var hasCode = !!safeCode();
-      var items = [
-        { done: flag('glime_pd_copied'), html: hasCode ? '<button type="button" class="opd-a" data-tab="link">Copy your referral link</button>' : 'Your referral link is being prepared' },
-        { done: flag('glime_pd_docs'), html: docLink('Read the Partner Guide', '', 'glime_pd_docs') },
-        { done: !!(d.partner.payout && d.partner.payout.method), html: '<button type="button" class="opd-a" data-tab="payouts">Add your payout details</button>' },
-        { done: (Number(s.signups) || 0) > 0, html: 'Get your first sign-up' }
-      ];
-      var doneCount = items.filter(function (i) { return i.done; }).length;
-
-      return head('Overview', 'A snapshot of your partner performance.', '<button type="button" class="btn primary" data-tab="link">Get my referral link</button>') +
-        '<div class="opd-grid opd-g4">' +
-          stat('LINK CLICKS', U.num(s.clicks), 'Last ' + P.cookieDays + '-day tracking window') +
-          stat('SIGN-UPS', U.num(s.signups), 'Businesses that created a GLIME account') +
-          stat('ACTIVE CUSTOMERS', U.num(customers), 'Paying and attributed to you') +
-          stat('AVAILABLE BALANCE', U.inr(s.available_balance), 'Next payout ' + U.date(nextPayoutDate()), true) +
-        '</div>' +
-        '<div class="opd-grid opd-g2 opd-mt">' +
-          '<div class="card"><h4>Monthly earnings</h4><p class="sub">Commission earned over the last six months.</p>' + chart + '</div>' +
-          '<div class="opd-grid">' +
-            '<div class="card"><h4>' + esc(tier.name) + ' tier \u00B7 ' + tier.rate + '%</h4><p class="sub">' + tierMsg + '</p>' +
-              '<div class="opd-bar"><i style="width:' + pct + '%"></i></div>' +
-              '<div class="opd-tier"><span>' + customers + ' active</span><span>' + (next ? next.minCustomers + ' for ' + esc(next.name) : 'Top tier') + '</span></div></div>' +
-            '<div class="card"><h4>Getting started</h4><p class="sub">' + doneCount + ' of ' + items.length + ' done</p><ul class="opd-check">' +
-              items.map(function (i) { return '<li class="' + (i.done ? 'done' : '') + '"><span class="dot">' + (i.done ? '\u2713' : '') + '</span><span>' + i.html + '</span></li>'; }).join('') +
-            '</ul></div>' +
-          '</div>' +
-        '</div>';
+    var rows = d.rewards.slice().sort(function (a, b) { return String(a.month).localeCompare(String(b.month)); }).slice(-6);
+    var chart;
+    if (!rows.length) {
+      chart = '<div class="opd-empty"><strong>No tokens yet</strong><br>Your monthly token chart appears after your first referred customer pays.</div>';
+    } else {
+      var max = Math.max.apply(null, rows.map(function (r) { return Number(r.tokens) || 0; })) || 1;
+      chart = '<div class="opd-chart">' + rows.map(function (r) {
+        var a = Number(r.tokens) || 0;
+        return '<div class="col"><em>' + U.tokens(a) + '</em><b style="height:' + Math.max(2, Math.round((a / max) * 110)) + 'px"></b><span>' + monthLabel(r.month) + '</span></div>';
+      }).join('') + '</div>';
     }
 
-    function shareTemplates(link) {
+    var items = [
+      { done: flag('glime_pd_copied'), html: safeCode() ? '<button type="button" class="opd-a" data-tab="link">Copy your referral link</button>' : 'Your referral link is being prepared' },
+      { done: flag('glime_pd_docs'), html: docLink('Read the Partner Guide', '', 'glime_pd_docs') },
+      { done: !!d.partner.has_client_account, html: '<a href="signup.html">Create your GLIME account to receive tokens</a>' },
+      { done: (Number(s.signups) || 0) > 0, html: 'Get your first sign-up' }
+    ];
+    var doneCount = items.filter(function (i) { return i.done; }).length;
+
+    return head('Overview', 'A snapshot of your partner performance.', '<button type="button" class="btn primary" data-tab="link">Get my referral link</button>') +
+      '<div class="opd-grid opd-g4">' +
+        stat('LINK CLICKS', U.num(s.clicks), 'Last ' + P.cookieDays + '-day tracking window') +
+        stat('SIGN-UPS', U.num(s.signups), 'Businesses that created a GLIME account') +
+        stat('ACTIVE CUSTOMERS', U.num(customers), 'Paying and attributed to you') +
+        stat('TOKENS EARNED', U.tokens(s.tokens_total), 'All time', true) +
+      '</div>' +
+      '<div class="opd-grid opd-g2 opd-mt">' +
+        '<div class="card"><h4>Monthly tokens</h4><p class="sub">Tokens earned over the last six months.</p>' + chart + '</div>' +
+        '<div class="opd-grid">' +
+          '<div class="card"><h4>Your reward</h4><p class="sub">' + U.tokens(P.firstTokens) + ' tokens when a customer you refer first pays, then ' + U.tokens(P.monthlyTokens) + ' tokens every month they stay paid.</p></div>' +
+          '<div class="card"><h4>Getting started</h4><p class="sub">' + doneCount + ' of ' + items.length + ' done</p><ul class="opd-check">' +
+            items.map(function (i) { return '<li class="' + (i.done ? 'done' : '') + '"><span class="dot">' + (i.done ? '✓' : '') + '</span><span>' + i.html + '</span></li>'; }).join('') +
+          '</ul></div>' +
+        '</div>' +
+      '</div>';
+  }
+
+  function shareTemplates(link) {
       return [
         { title: 'Short message', text: 'GLIME helps businesses manage WhatsApp and Instagram conversations, leads, orders and follow-ups in one place. Plans start at \u20B9299/month with a 7-day free trial. Try it here: ' + link },
         { title: 'For a client or colleague', text: 'If you get a lot of enquiries on WhatsApp or Instagram, take a look at GLIME. It connects chats, leads, orders, payments and follow-ups so nothing slips through. You can start a 7-day free trial here: ' + link },
@@ -374,7 +343,7 @@
               '<button type="button" class="btn" data-act="copy-tpl" data-i="' + i + '" style="margin-bottom:18px">Copy message</button>';
           }).join('') + '</div>';
       }
-      return head('Referral link', 'Share GLIME and earn when your referrals subscribe.') + body;
+      return head('Referral link', 'Share GLIME and get tokens when your referrals subscribe.') + body;
     }
 
     function referralRows() {
@@ -389,7 +358,7 @@
       }
       return list.map(function (r) {
         return '<tr><td>' + esc(r.masked_name || 'Customer') + '</td><td>' + esc(r.plan || '\u2014') + '</td><td>' + chip(REF_STATUS, r.status) +
-          '</td><td>' + U.date(r.signed_up_at) + '</td><td class="r">' + (r.monthly_commission != null ? U.inr(r.monthly_commission) : '\u2014') + '</td></tr>';
+          '</td><td>' + U.date(r.signed_up_at) + '</td><td class="r">' + (Number(r.tokens) ? U.tokens(r.tokens) : '\u2014') + '</td></tr>';
       }).join('');
     }
 
@@ -400,80 +369,33 @@
         [['all', 'All statuses'], ['signed_up', 'Signed up'], ['trial', 'On trial'], ['active', 'Active'], ['churned', 'Churned']].map(function (o) {
           return '<option value="' + o[0] + '"' + (st.refFilter === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
         }).join('') + '</select></div>' +
-        '<div class="opd-tw"><table><thead><tr><th>CUSTOMER</th><th>PLAN</th><th>STATUS</th><th>SIGNED UP</th><th class="r">MONTHLY COMMISSION</th></tr></thead>' +
+        '<div class="opd-tw"><table><thead><tr><th>CUSTOMER</th><th>PLAN</th><th>STATUS</th><th>SIGNED UP</th><th class="r">TOKENS</th></tr></thead>' +
         '<tbody id="opdRefBody">' + referralRows() + '</tbody></table></div>' +
         '<p class="sub opd-mt">Customer names are partly hidden to protect their privacy.</p>';
     }
 
-    function vEarnings() {
-      var s = st.data.stats;
-      var rows = st.data.earnings.slice().sort(function (a, b) { return String(b.month).localeCompare(String(a.month)); });
-      return head('Earnings', 'Commission is pending for ' + P.holdDays + ' days, then becomes available for payout.') +
-        '<div class="opd-grid opd-g4">' +
-          stat('PENDING', U.inr(s.pending_earnings), 'In the ' + P.holdDays + '-day hold period') +
-          stat('AVAILABLE', U.inr(s.available_balance), 'Ready for the next payout', true) +
-          stat('PAID OUT', U.inr(s.paid_out), 'Already sent to you') +
-          stat('LIFETIME', U.inr(s.lifetime_earnings), 'Everything you have earned') +
-        '</div>' +
-        '<div class="opd-tw opd-mt"><table><thead><tr><th>MONTH</th><th>STATUS</th><th class="r">COMMISSION</th></tr></thead><tbody>' +
-        (rows.length ? rows.map(function (r) {
-          return '<tr><td>' + monthLabel(r.month, true) + '</td><td>' + chip(EARN_STATUS, r.status) + '</td><td class="r">' + U.inr(r.amount) + '</td></tr>';
-        }).join('') : '<tr><td colspan="3"><div class="opd-empty">No earnings yet. Commission shows up here after a referred customer pays.</div></td></tr>') +
-        '</tbody></table></div>';
-    }
+    function vTokens() {
+    var s = st.data.stats;
+    var rows = st.data.rewards.slice().sort(function (a, b) { return String(b.month).localeCompare(String(a.month)); });
+    var note = st.data.partner.has_client_account ? '' :
+      '<div class="card opd-mt"><p class="sub">Tokens are added to your GLIME account. <a href="signup.html">Create a GLIME account</a> with this same email and pending tokens are added to it.</p></div>';
+    return head('Tokens', 'Rewards are GLIME tokens, added to your GLIME account. They are not paid out as money.') +
+      '<div class="opd-grid opd-g4">' +
+        stat('ADDED', U.tokens(s.tokens_credited), 'In your GLIME account', true) +
+        stat('PENDING', U.tokens(s.tokens_pending), 'Waiting for a GLIME account') +
+        stat('TOTAL', U.tokens(s.tokens_total), 'Everything you have earned') +
+      '</div>' + note +
+      '<div class="opd-tw opd-mt"><table><thead><tr><th>MONTH</th><th>STATUS</th><th class="r">TOKENS</th></tr></thead><tbody>' +
+      (rows.length ? rows.map(function (r) {
+        return '<tr><td>' + monthLabel(r.month, true) + '</td><td>' + chip(REWARD_STATUS, r.status) + '</td><td class="r">' + U.tokens(r.tokens) + '</td></tr>';
+      }).join('') : '<tr><td colspan="3"><div class="opd-empty">No tokens yet. They show up here after a referred customer pays.</div></td></tr>') +
+      '</tbody></table></div>';
+  }
 
-    function payoutSummary() {
-      var p = st.data.partner.payout;
-      if (!p || !p.method) return '<p class="sub" style="margin:8px 0 14px">No payout method saved yet.</p>';
-      return '<p class="sub" style="margin:8px 0 14px">Saved: <strong style="color:var(--tx)">' + esc(p.display || (String(p.method).toUpperCase() + ' account')) + '</strong></p>';
-    }
-
-    function payoutFields(method) {
-      if (method === 'bank') {
-        return '<div class="opd-f"><label for="pfHolder">Account holder name</label><input id="pfHolder" type="text" maxlength="100" autocomplete="off"></div>' +
-          '<div class="opd-f"><label for="pfAcc">Account number</label><input id="pfAcc" type="text" inputmode="numeric" maxlength="18" autocomplete="off"></div>' +
-          '<div class="opd-f"><label for="pfIfsc">IFSC code</label><input id="pfIfsc" type="text" maxlength="11" autocomplete="off" style="text-transform:uppercase"></div>';
-      }
-      return '<div class="opd-f"><label for="pfUpi">UPI ID</label><input id="pfUpi" type="text" maxlength="60" placeholder="name@bank" autocomplete="off"><small>Payouts go to this UPI ID. Please double-check it.</small></div>';
-    }
-
-    function vPayouts() {
-      var s = st.data.stats;
-      var hist = st.data.payouts.slice().sort(function (a, b) {
-        return String(b.requested_at || b.paid_at || '').localeCompare(String(a.requested_at || a.paid_at || ''));
-      });
-      return head('Payouts', 'Available earnings are paid automatically every month.') +
-        '<div class="opd-grid opd-g4">' +
-          stat('AVAILABLE BALANCE', U.inr(s.available_balance), 'Eligible for the next payout', true) +
-          stat('NEXT PAYOUT', U.date(nextPayoutDate()), 'Paid on the ' + P.payoutDay + 'th of each month') +
-          stat('MINIMUM PAYOUT', U.inr(P.minPayout), 'Smaller balances roll over') +
-          stat('TOTAL PAID OUT', U.inr(s.paid_out), 'All time') +
-        '</div>' +
-        '<div class="opd-grid opd-g2 opd-mt">' +
-          '<div class="card"><h4>Payout details</h4>' + payoutSummary() +
-            '<form id="opdPayoutForm" novalidate><div class="opd-f"><label for="pfMethod">Payout method</label><select id="pfMethod"><option value="upi">UPI</option><option value="bank">Bank transfer</option></select></div>' +
-            '<div id="pfFields">' + payoutFields('upi') + '</div><button type="submit" class="btn primary" id="pfSave">Save payout details</button>' +
-            '<p class="opd-msg" id="pfMsg" role="alert"></p></form></div>' +
-          '<div class="card"><h4>How payouts work</h4><ul class="opd-check">' +
-            '<li><span class="dot" style="border:0">1</span><span>New commission stays pending for ' + P.holdDays + ' days to cover refunds.</span></li>' +
-            '<li><span class="dot" style="border:0">2</span><span>After that it becomes available.</span></li>' +
-            '<li><span class="dot" style="border:0">3</span><span>On the ' + P.payoutDay + 'th, if your available balance is at least ' + U.inr(P.minPayout) + ', it is paid to your saved payout method.</span></li>' +
-            '<li><span class="dot" style="border:0">4</span><span>Below the minimum? It rolls over to the next month.</span></li></ul>' +
-            '<p class="sub" style="margin-top:12px">Full details are in the ' + docLink('Partner Guide', '#payouts', 'glime_pd_docs') + '.</p></div>' +
-        '</div>' +
-        '<h4 style="font-size:1rem;margin:26px 0 12px">Payout history</h4>' +
-        '<div class="opd-tw"><table><thead><tr><th>DATE</th><th>METHOD</th><th>STATUS</th><th class="r">AMOUNT</th></tr></thead><tbody>' +
-        (hist.length ? hist.map(function (h) {
-          return '<tr><td>' + U.date(h.paid_at || h.requested_at) + '</td><td>' + esc(h.method || '\u2014') + '</td><td>' + chip(PAY_STATUS, h.status) + '</td><td class="r">' + U.inr(h.amount) + '</td></tr>';
-        }).join('') : '<tr><td colspan="4"><div class="opd-empty">No payouts yet.</div></td></tr>') +
-        '</tbody></table></div>';
-    }
-
-    function vResources() {
+  function vResources() {
       var cards = [
         ['Getting started', 'Set up your link and share it the right way.', '#getting-started'],
-        ['Commission & tiers', 'How earnings and tiers are calculated.', '#commission'],
-        ['Payouts', 'Hold period, minimum payout and schedule.', '#payouts'],
+        ['Token rewards', 'When and how many tokens you get.', '#rewards'],
         ['Brand guidelines', 'How to use the GLIME name and logo.', '#brand'],
         ['Partner policies', 'What is and is not allowed.', '#policies'],
         ['FAQ', 'Quick answers to common questions.', '#faq']
@@ -502,7 +424,7 @@
         '<div class="card opd-mt"><h4>Account</h4><p class="sub">You are using the Partner Program with your GLIME login, so there is nothing separate to sign in to. Use Secure Logout in the menu to sign out.</p></div>';
     }
 
-    var RENDER = { overview: vOverview, link: vLink, referrals: vReferrals, earnings: vEarnings, payouts: vPayouts, resources: vResources, profile: vProfile };
+    var RENDER = { overview: vOverview, link: vLink, referrals: vReferrals, tokens: vTokens, resources: vResources, profile: vProfile };
 
     function render() {
       viewBox.innerHTML = RENDER[st.view]();
@@ -511,7 +433,6 @@
         b.classList.toggle('active', on);
         b.setAttribute('aria-selected', String(on));
       });
-      if (st.view === 'payouts') bindPayoutForm();
     }
 
     function go(view) {
@@ -520,54 +441,6 @@
       render();
       var tabs = root.querySelector('#opdTabs');
       if (tabs) tabs.scrollIntoView({ block: 'nearest' });
-    }
-
-    /* ---------------- payout form ---------------- */
-    function bindPayoutForm() {
-      var form = root.querySelector('#opdPayoutForm');
-      if (!form) return;
-      var method = root.querySelector('#pfMethod');
-      method.addEventListener('change', function () {
-        root.querySelector('#pfFields').innerHTML = payoutFields(method.value);
-        root.querySelector('#pfMsg').textContent = '';
-      });
-      form.addEventListener('submit', async function (e) {
-        e.preventDefault();
-        var msg = root.querySelector('#pfMsg'), btn = root.querySelector('#pfSave');
-        msg.className = 'opd-msg';
-        var details = {};
-        try {
-          if (method.value === 'upi') {
-            var upi = root.querySelector('#pfUpi').value.trim();
-            if (!/^[A-Za-z0-9._-]{2,}@[A-Za-z0-9]{2,}$/.test(upi)) throw new Error('Please enter a valid UPI ID, for example name@bank.');
-            details = { upi_id: upi };
-          } else {
-            var holder = root.querySelector('#pfHolder').value.trim();
-            var acc = root.querySelector('#pfAcc').value.trim();
-            var ifsc = root.querySelector('#pfIfsc').value.trim().toUpperCase();
-            if (holder.length < 2) throw new Error('Please enter the account holder name.');
-            if (!/^\d{9,18}$/.test(acc)) throw new Error('Account number should be 9 to 18 digits.');
-            if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)) throw new Error('Please enter a valid 11-character IFSC code.');
-            details = { account_holder: holder, account_number: acc, ifsc: ifsc };
-          }
-          btn.disabled = true; btn.textContent = 'Saving...';
-          var r = await sb.rpc('partner_save_payout_details', { p_method: method.value, p_details: details });
-          if (r.error) throw r.error;
-          ctx.ui.toast('Payout details saved');
-          await loadData();
-          if (st.view === 'payouts') {
-            render();
-            var m2 = root.querySelector('#pfMsg');
-            if (m2) { m2.className = 'opd-msg ok'; m2.textContent = 'Payout details saved.'; }
-          }
-        } catch (err) {
-          msg.className = 'opd-msg err';
-          msg.textContent = isMissingFn(err)
-            ? 'Saving payout details will be available as soon as partner payouts are switched on for your account.'
-            : (err && err.message) || 'Could not save payout details. Please try again.';
-          btn.disabled = false; btn.textContent = 'Save payout details';
-        }
-      });
     }
 
     /* ---------------- events ---------------- */
