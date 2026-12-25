@@ -1,7 +1,7 @@
 /* =========================================================
    GLIME PARTNER LANDING PAGE
    - fills program numbers from partner-config.js
-   - earnings estimator
+   - token estimator
    - "Continue with Google" sign-up / sign-in
 ========================================================= */
 (function () {
@@ -11,64 +11,27 @@
   if (!C) return;
   var P = C.program, U = C.util;
 
-  function ordinal(n) {
-    var s = ["th", "st", "nd", "rd"], v = n % 100;
-    return n + (s[(v - 20) % 10] || s[v] || s[0]);
-  }
-
   /* ---------- fill program numbers ---------- */
-  var maxRate = P.tiers[P.tiers.length - 1].rate;
   var values = {
-    estimateMonths: P.estimateMonths,
     cookieDays: P.cookieDays,
-    holdDays: P.holdDays,
-    minPayout: U.inr(P.minPayout),
-    payoutDayOrd: ordinal(P.payoutDay),
-    maxRate: maxRate
+    firstTokens: U.tokens(P.firstTokens),
+    monthlyTokens: U.tokens(P.monthlyTokens)
   };
   document.querySelectorAll("[data-cfg]").forEach(function (el) {
     var k = el.getAttribute("data-cfg");
     if (values[k] != null) el.textContent = values[k];
   });
 
-  /* ---------- tier cards ---------- */
-  var tierWrap = document.getElementById("tierCards");
-  if (tierWrap) {
-    tierWrap.innerHTML = P.tiers.map(function (t, i) {
-      var req = t.minCustomers === 0
-        ? "From your first customer"
-        : t.minCustomers + "+ active paying customers";
-      var top = i === P.tiers.length - 1 ? " top" : "";
-      return '<article class="tier' + top + '">' +
-        "<h3>" + U.esc(t.name) + "</h3>" +
-        '<p class="rate">' + t.rate + "%</p>" +
-        '<p class="req">' + U.esc(req) + "</p>" +
-        "<ul><li>Lifetime recurring commission</li>" +
-        "<li>Paid monthly</li><li>Dashboard reporting</li></ul></article>";
-    }).join("");
-  }
-
-  /* ---------- earnings estimator ---------- */
-  var planSel = document.getElementById("calcPlan");
+  /* ---------- token estimator ---------- */
   var range = document.getElementById("calcCustomers");
-  if (planSel && range) {
-    planSel.innerHTML = P.plans.map(function (p) {
-      return '<option value="' + U.esc(p.key) + '">' + U.esc(p.name) + " · " + U.inr(p.monthly) + "/month</option>";
-    }).join("");
-
+  if (range) {
     var calc = function () {
       var n = Number(range.value) || 0;
-      var plan = P.plans.filter(function (p) { return p.key === planSel.value; })[0] || P.plans[0];
-      var tier = U.tierFor(n);
-      var monthly = n * plan.monthly * tier.rate / 100;
       document.getElementById("calcCustomersOut").textContent = n;
-      document.getElementById("calcTier").textContent = tier.name;
-      document.getElementById("calcRate").textContent = tier.rate;
-      document.getElementById("calcMonthly").textContent = U.inr(Math.round(monthly));
-      document.getElementById("calcYear").textContent = U.inr(Math.round(monthly * P.estimateMonths));
+      document.getElementById("calcFirst").textContent = U.tokens(n * P.firstTokens);
+      document.getElementById("calcYear").textContent = U.tokens(n * (P.firstTokens + 11 * P.monthlyTokens));
     };
     range.addEventListener("input", calc);
-    planSel.addEventListener("change", calc);
     calc();
   }
 
