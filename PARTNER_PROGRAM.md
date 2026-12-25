@@ -5,7 +5,7 @@ and the plan for the Agency program. White-label is postponed (see the end of th
 
 Program levels:
 
-1. **Referral partner** (built): anyone joins, shares a link, earns commission.
+1. **Referral partner** (built): anyone joins, shares a link, gets GLIME tokens (no money).
 2. **Agency partner** (planned, next): runs many clients from one dashboard, buys plans at a wholesale
    price and sells at its own price.
 3. **White-label** (postponed): agency's own logo, name, colours and domain.
@@ -22,7 +22,7 @@ Program levels:
 | `partner-dashboard.html` / `.css` / `.js` | Partner dashboard (separate from the client dashboard) |
 | `partner-docs.html` / `.css` / `.js` | Partner Guide (documentation and terms) |
 | `partner-base.css` | Shared styles |
-| `partner-config.js` | Single place for commission tiers, cookie days, hold days, minimum payout, payout day, plan prices |
+| `partner-config.js` | Token amounts, cookie days, plan prices |
 | `partner-referral.js` | Referral capture: reads `?ref=CODE&src=tag`, tracks the click, attributes it to the new client |
 | `glime-global-nav.js` | Adds a "Partner Program" link to the public navigation (desktop and mobile) |
 
@@ -52,49 +52,18 @@ To change a program number, edit `partner-config.js`. The landing page, dashboar
 - The full URL of `partner-dashboard.html` added to the Auth redirect URL allow-list
   (for example `https://glime.online/partner-dashboard.html`).
 
-### RPCs the dashboard calls
+### Token rewards (built)
 
-#### `partner_get_dashboard()` → json
+- No money. 1 crore (10,000,000) tokens when a referred customer first pays for a plan, then 10 lakh (1,000,000) every month they stay paid.
+- Amounts: `glime_partner_program_settings.first_tokens` / `monthly_tokens` and `partner-config.js`.
+- Ledger: `glime_partner_token_rewards`. Trigger on `glime_billing_payments` gives the first reward; cron `glime-partner-token-rewards` (daily) gives monthly ones.
+- Tokens go to the partner's GLIME client account (`glime_billing_ai_credit_balances`). Without one they stay pending.
+- Refund of the first payment takes back the unused part.
 
-Called on every dashboard load as the signed-in user (`auth.uid()`).
-It should create the partner record on first call, then return:
+### RPC: `partner_get_dashboard()` → json
 
-```json
-{
-  "partner":  { "code": "AB12CD", "status": "active", "tier": "Starter", "joined_at": "2026-10-18T00:00:00Z",
-                "payout": { "method": "upi", "display": "UPI · ab***@okbank" } },
-  "stats":    { "clicks": 0, "signups": 0, "active_customers": 0,
-                "pending_earnings": 0, "available_balance": 0, "lifetime_earnings": 0, "paid_out": 0 },
-  "referrals": [ { "masked_name": "Ra*** Traders", "plan": "GLIME Growth", "status": "active",
-                   "signed_up_at": "2026-10-01T00:00:00Z", "monthly_commission": 60 } ],
-  "earnings":  [ { "month": "2026-10", "amount": 1200, "status": "pending" } ],
-  "payouts":   [ { "amount": 2500, "status": "paid", "method": "UPI",
-                   "requested_at": "2026-09-10T00:00:00Z", "paid_at": "2026-09-10T00:00:00Z" } ]
-}
-```
-
-- `partner.code`: letters and numbers. The referral link is `https://glime.online/?ref=<code>&src=<tag>`.
-- `referrals[].status`: `signed_up`, `trial`, `active`, `churned`, `refunded`. Names are masked on the server.
-- `earnings[].status`: `pending`, `available`, `paid`, `reversed`.
-- `payouts[].status`: `processing`, `paid`, `failed`.
-- Never return other partners' data. Never return full bank or UPI details.
-
-#### `partner_save_payout_details(p_method text, p_details jsonb)`
-
-Called from the Payouts tab.
-
-- `p_method = "upi"` → `p_details = { "upi_id": "name@bank" }`
-- `p_method = "bank"` → `p_details = { "account_holder": "...", "account_number": "...", "ifsc": "..." }`
-
-Store it only for `auth.uid()` and return the masked `display` string through `partner_get_dashboard()`.
-
-### Status and open checks
-
-- Frontend and referral capture are built. Verify the backend side in Supabase (partner tables, the two RPCs,
-  commission calculation, hold days and payout flow) before the program goes live.
-- Commission numbers, tiers and the Partner Terms text are working defaults. Review them, and have the terms
-  checked by a legal advisor, before the program goes live.
-- The dashboard page is marked `noindex`.
+`partner {code, status, joined_at, has_client_account}`, `stats {clicks, signups, active_customers, tokens_total, tokens_credited, tokens_pending}`,
+`referrals [{masked_name, plan, status, signed_up_at, tokens}]`, `rewards [{month, tokens, status: pending|credited|reversed}]`.
 
 ---
 

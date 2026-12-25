@@ -12,16 +12,16 @@
 
    admin_partner_list(p_status text default null) -> json array
      [{ id, partner_code, display_name, business_name, contact_email,
-        status, created_at, terms_accepted_at, payout_setup_status, tier,
+        status, created_at, terms_accepted_at,
         clicks, signups, active_customers, paying_customers,
-        pending_earnings, lifetime_earnings, paid_out }]
+        tokens_pending, tokens_credited }]
 
    admin_partner_referrals(p_partner_id uuid default null,
                            p_limit int default 500) -> json array
      [{ referral_id, partner_id, partner_name, partner_code,
         client_id, client_name, client_email, business_name, plan,
         status, attributed_at, first_paid_at, eligible_until,
-        commission_total }]
+        tokens_total }]
      p_partner_id = null returns referrals of all partners.
 ========================================================= */
 (() => {
@@ -38,7 +38,7 @@
   const $ = (id) => document.getElementById(id);
   const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
   const num = (v) => Number(v) || 0;
-  const inr = (v) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(num(v));
+  const tok = (v) => new Intl.NumberFormat("en-IN").format(num(v));
   const day = (v) => { const d = new Date(v); return v && !isNaN(d) ? d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "—"; };
   const rows = (d) => (Array.isArray(d) ? d : d && Array.isArray(d.rows) ? d.rows : []);
 
@@ -145,7 +145,7 @@
     const by = {
       signups: (a, b) => num(b.signups) - num(a.signups),
       active: (a, b) => num(b.active_customers) - num(a.active_customers),
-      earnings: (a, b) => num(b.lifetime_earnings) - num(a.lifetime_earnings),
+      tokens: (a, b) => (num(b.tokens_credited) + num(b.tokens_pending)) - (num(a.tokens_credited) + num(a.tokens_pending)),
       newest: (a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0),
       name: (a, b) => String(a.display_name || a.business_name || "").localeCompare(String(b.display_name || b.business_name || ""))
     };
@@ -167,17 +167,17 @@
     const cells = [
       ["Partners", partners.length], ["Active partners", act], ["Link clicks", sum("clicks")],
       ["Referred signups", sum("signups")], ["Active customers", sum("active_customers")],
-      ["Commission earned", inr(sum("lifetime_earnings"))], ["Paid out", inr(sum("paid_out"))]
+      ["Tokens added", tok(sum("tokens_credited"))], ["Tokens pending", tok(sum("tokens_pending"))]
     ];
     $("gpSum").innerHTML = cells.map(([k, v]) => `<div><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join("");
   }
 
   function refTable(list, withPartner) {
     if (!list.length) return `<div class="gp-empty">No referred clients yet.</div>`;
-    return `<table><thead><tr>${withPartner ? "<th>Partner</th>" : ""}<th>Client</th><th>Plan</th><th>Status</th><th>Signed up</th><th>First paid</th><th>Commission</th></tr></thead><tbody>${list.map((r) => `<tr>
+    return `<table><thead><tr>${withPartner ? "<th>Partner</th>" : ""}<th>Client</th><th>Plan</th><th>Status</th><th>Signed up</th><th>First paid</th><th>Tokens</th></tr></thead><tbody>${list.map((r) => `<tr>
       ${withPartner ? `<td>${esc(r.partner_name || "—")}<small>${esc(r.partner_code || "")}</small></td>` : ""}
       <td>${esc(r.client_name || r.business_name || "—")}<small>${esc(r.client_id || "")}${r.client_email ? " · " + esc(r.client_email) : ""}</small></td>
-      <td>${esc(r.plan || "—")}</td><td>${badge(r.status)}</td><td>${day(r.attributed_at)}</td><td>${day(r.first_paid_at)}</td><td>${inr(r.commission_total)}</td></tr>`).join("")}</tbody></table>`;
+      <td>${esc(r.plan || "—")}</td><td>${badge(r.status)}</td><td>${day(r.attributed_at)}</td><td>${day(r.first_paid_at)}</td><td>${tok(r.tokens_total)}</td></tr>`).join("")}</tbody></table>`;
   }
 
   function partnerCard(p) {
@@ -188,14 +188,12 @@
       <div class="gp-head"><div><div class="gp-name">${esc(p.display_name || p.business_name || "Unnamed partner")}</div><div class="gp-code">${esc(p.partner_code || "")} · applied ${day(p.created_at)}</div></div>${badge(p.status)}</div>
       <dl><dt>Email</dt><dd>${esc(p.contact_email || "—")}</dd>
       <dt>Business</dt><dd>${esc(p.business_name || "—")}</dd>
-      <dt>Tier</dt><dd>${esc(p.tier || "—")}</dd>
-      <dt>Terms accepted</dt><dd>${day(p.terms_accepted_at)}</dd>
-      <dt>Payout setup</dt><dd>${esc(p.payout_setup_status || "—")}</dd></dl>
+      <dt>Terms accepted</dt><dd>${day(p.terms_accepted_at)}</dd></dl>
       <div class="gp-stats">
         <div>Link clicks<b>${clicks}</b></div><div>Signups via referral<b>${signups}</b></div>
         <div>Active customers<b>${num(p.active_customers)}</b></div><div>Paying customers<b>${num(p.paying_customers)}</b></div>
-        <div>Click to signup<b>${conv}</b></div><div>Pending earnings<b>${inr(p.pending_earnings)}</b></div>
-        <div>Lifetime earnings<b>${inr(p.lifetime_earnings)}</b></div><div>Paid out<b>${inr(p.paid_out)}</b></div>
+        <div>Click to signup<b>${conv}</b></div><div>Tokens pending<b>${tok(p.tokens_pending)}</b></div>
+        <div>Tokens added<b>${tok(p.tokens_credited)}</b></div>
       </div>
       <div class="gp-row"><button data-do="refs">${isOpen ? "Hide" : "View"} referred clients (${signups})</button><button data-do="copy" data-code="${esc(p.partner_code || "")}">Copy referral link</button></div>
       <div class="gp-refs" ${isOpen ? "" : "hidden"}>${isOpen ? (refCache[p.id] ? refTable(refCache[p.id], false) : '<div class="gp-empty">Loading...</div>') : ""}</div>
@@ -242,11 +240,11 @@
   function exportCsv() {
     let head, body;
     if (mode === "partners") {
-      head = ["Partner", "Business", "Code", "Email", "Status", "Applied", "Tier", "Clicks", "Signups", "Active customers", "Paying customers", "Pending earnings", "Lifetime earnings", "Paid out"];
-      body = filteredPartners().map((p) => [p.display_name, p.business_name, p.partner_code, p.contact_email, p.status, day(p.created_at), p.tier, p.clicks, p.signups, p.active_customers, p.paying_customers, p.pending_earnings, p.lifetime_earnings, p.paid_out]);
+      head = ["Partner", "Business", "Code", "Email", "Status", "Applied", "Clicks", "Signups", "Active customers", "Paying customers", "Tokens pending", "Tokens added"];
+      body = filteredPartners().map((p) => [p.display_name, p.business_name, p.partner_code, p.contact_email, p.status, day(p.created_at), p.clicks, p.signups, p.active_customers, p.paying_customers, p.tokens_pending, p.tokens_credited]);
     } else {
-      head = ["Partner", "Partner code", "Client ID", "Client", "Email", "Plan", "Status", "Signed up", "First paid", "Commission"];
-      body = filteredRefs().map((r) => [r.partner_name, r.partner_code, r.client_id, r.client_name || r.business_name, r.client_email, r.plan, r.status, day(r.attributed_at), day(r.first_paid_at), r.commission_total]);
+      head = ["Partner", "Partner code", "Client ID", "Client", "Email", "Plan", "Status", "Signed up", "First paid", "Tokens"];
+      body = filteredRefs().map((r) => [r.partner_name, r.partner_code, r.client_id, r.client_name || r.business_name, r.client_email, r.plan, r.status, day(r.attributed_at), day(r.first_paid_at), r.tokens_total]);
     }
     if (!body.length) { msg("Nothing to export.", "e"); return; }
     const csv = "﻿" + [head, ...body].map((r) => r.map(csvCell).join(",")).join("\r\n");
@@ -292,7 +290,7 @@
       <div class="gp-sub">See who applied as a partner, their status, and every client that signed up through their referral link.</div>
       <div class="gp-sum" id="gpSum"></div>
       <div class="gp-tabs"><button id="gpTabPartners" class="on" type="button">Partners</button><button id="gpTabRefs" type="button">All referrals</button></div>
-      <div class="gp-bar"><input id="gpSearch" type="search" placeholder="Search name, email, code or client"><select id="gpStatus" aria-label="Status"></select><select id="gpSort" aria-label="Sort"><option value="signups">Most signups</option><option value="active">Most active customers</option><option value="earnings">Highest earnings</option><option value="newest">Newest applied</option><option value="name">Name A-Z</option></select><button id="gpRefresh" type="button">Refresh</button><button id="gpExport" type="button">Export CSV</button></div>
+      <div class="gp-bar"><input id="gpSearch" type="search" placeholder="Search name, email, code or client"><select id="gpStatus" aria-label="Status"></select><select id="gpSort" aria-label="Sort"><option value="signups">Most signups</option><option value="active">Most active customers</option><option value="tokens">Most tokens</option><option value="newest">Newest applied</option><option value="name">Name A-Z</option></select><button id="gpRefresh" type="button">Refresh</button><button id="gpExport" type="button">Export CSV</button></div>
       <div id="gpList"><div class="gp-empty">Open this tab to load partners.</div></div><div id="gpMsg" class="gp-msg"></div>`;
     view.appendChild(s);
     $("gpSearch").addEventListener("input", render);

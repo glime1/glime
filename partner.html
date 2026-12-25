@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Join the GLIME Partner Program. Recommend GLIME to businesses that sell on WhatsApp and Instagram and earn recurring commission every month. Free to join, sign up with Google in one click.">
-<title>Partner Program | Earn Recurring Commission with GLIME</title>
+<meta name="description" content="Join the GLIME Partner Program. Recommend GLIME to businesses that sell on WhatsApp and Instagram and get GLIME tokens for every paying customer you refer. Free to join, sign up with Google in one click.">
+<title>Partner Program | Earn GLIME Tokens</title>
 <link rel="icon" type="image/svg+xml" href="glime_logo_clean.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -49,12 +49,12 @@
 <section class="p-hero container">
   <div class="p-hero-copy">
     <p class="eyebrow">GLIME PARTNER PROGRAM</p>
-    <h1>Earn every month<span> by helping businesses sell on WhatsApp &amp; Instagram.</span></h1>
-    <p class="lead">Recommend GLIME to the businesses you already work with. For every customer who subscribes through your link, you earn a recurring commission for <strong>life</strong>, every month they stay subscribed.</p>
+    <h1>Earn tokens<span> by helping businesses sell on WhatsApp &amp; Instagram.</span></h1>
+    <p class="lead">Recommend GLIME to the businesses you already work with. For every customer who subscribes through your link, you get <strong>1 crore tokens</strong> on their first payment and <strong>10 lakh tokens</strong> every month they stay paid.</p>
     <ul class="ticks">
       <li>Free to join. No fees, no targets, no contracts.</li>
-      <li>Up to <strong><span data-cfg="maxRate">30</span>%</strong> recurring commission as you grow.</li>
-      <li>Your own partner dashboard to track clicks, sign-ups and earnings.</li>
+      <li>Rewards are GLIME tokens, added to your GLIME account.</li>
+      <li>Your own partner dashboard to track clicks, sign-ups and tokens.</li>
     </ul>
   </div>
 
@@ -83,10 +83,10 @@
 <!-- STATS -->
 <section class="container">
   <div class="p-stats">
-    <div class="p-stat"><strong><span data-cfg="maxRate">30</span>%</strong><span>recurring commission</span></div>
-    <div class="p-stat"><strong>Lifetime</strong><span>earnings on every customer you refer</span></div>
+    <div class="p-stat"><strong><span data-cfg="firstTokens">1 crore</span></strong><span>tokens on a customer's first payment</span></div>
+    <div class="p-stat"><strong><span data-cfg="monthlyTokens">10 lakh</span></strong><span>tokens every month they stay paid</span></div>
     <div class="p-stat"><strong><span data-cfg="cookieDays">60</span> days</strong><span>referral tracking window</span></div>
-    <div class="p-stat"><strong>Monthly</strong><span>payouts on the <span data-cfg="payoutDayOrd">10th</span></span></div>
+    <div class="p-stat"><strong>Free</strong><span>to join</span></div>
   </div>
 </section>
 
@@ -94,50 +94,37 @@
 <section class="p-sec container" id="how">
   <div class="sec-head">
     <p class="eyebrow">HOW IT WORKS</p>
-    <h2>From sign-up to your first payout, in four steps.</h2>
+    <h2>From sign-up to your first tokens, in four steps.</h2>
   </div>
   <ol class="steps">
     <li><span class="n">01</span><h3>Join with Google</h3><p>One click. No forms, no approval wait. Your partner dashboard is ready immediately.</p></li>
     <li><span class="n">02</span><h3>Share your link</h3><p>Copy your personal referral link from the dashboard and share it with businesses, clients or your audience.</p></li>
     <li><span class="n">03</span><h3>They subscribe</h3><p>When a business signs up through your link and starts a paid GLIME plan, the customer is attributed to you.</p></li>
-    <li><span class="n">04</span><h3>You get paid</h3><p>Commission is tracked in your dashboard and paid out every month once it clears the hold period.</p></li>
+    <li><span class="n">04</span><h3>You get tokens</h3><p>Tokens are added to your GLIME account and shown in your dashboard.</p></li>
   </ol>
 </section>
 
 <!-- CALCULATOR -->
 <section class="p-sec container" id="earn">
   <div class="sec-head">
-    <p class="eyebrow">ESTIMATE YOUR EARNINGS</p>
+    <p class="eyebrow">ESTIMATE YOUR TOKENS</p>
     <h2>See what a handful of customers can add up to.</h2>
-    <p>Move the slider to a number of paying customers. This is an illustration based on current plan prices and commission tiers, not a promise of earnings.</p>
+    <p>Move the slider to a number of paying customers. This assumes they stay paid for 12 months.</p>
   </div>
   <div class="calc">
     <div class="calc-in">
-      <label for="calcPlan">Plan your customers choose</label>
-      <select id="calcPlan"></select>
       <label for="calcCustomers">Paying customers referred <output id="calcCustomersOut">10</output></label>
       <input type="range" id="calcCustomers" min="1" max="100" value="10">
-      <p class="calc-tier">Tier at this level: <strong id="calcTier">—</strong> · <span id="calcRate">—</span>% commission</p>
     </div>
     <div class="calc-out">
       <p class="eyebrow">YOUR ESTIMATE</p>
-      <p class="big" id="calcMonthly">₹0</p>
-      <p class="cap">per month in commission</p>
-      <p class="big g" id="calcYear">₹0</p>
-      <p class="cap">over <span data-cfg="estimateMonths">12</span> months from these customers, and it keeps going for life</p>
-      <p class="fine">Before taxes, refunds and third-party fees. Commission is paid on subscription fees actually received.</p>
+      <p class="big" id="calcFirst">—</p>
+      <p class="cap">tokens on their first payments</p>
+      <p class="big g" id="calcYear">—</p>
+      <p class="cap">tokens in total over 12 months</p>
+      <p class="fine">Tokens are not money and cannot be withdrawn.</p>
     </div>
   </div>
-</section>
-
-<!-- TIERS -->
-<section class="p-sec container" id="tiers">
-  <div class="sec-head">
-    <p class="eyebrow">COMMISSION TIERS</p>
-    <h2>The more customers you keep active, the more you earn.</h2>
-    <p>Your tier depends on how many referred customers are actively paying. It updates automatically, and the higher rate applies to your commission going forward.</p>
-  </div>
-  <div class="tiers" id="tierCards"></div>
 </section>
 
 <!-- WHO -->
@@ -147,8 +134,8 @@
     <h2>Built for people who already talk to business owners.</h2>
   </div>
   <div class="who">
-    <article><h3>Agencies &amp; freelancers</h3><p>Add recurring income on top of the services you already sell to clients who run WhatsApp and Instagram.</p></article>
-    <article><h3>Consultants &amp; trainers</h3><p>Recommend a tool your clients can start using the same day, and earn when they stay.</p></article>
+    <article><h3>Agencies &amp; freelancers</h3><p>Collect tokens for your own GLIME use by referring clients who run WhatsApp and Instagram.</p></article>
+    <article><h3>Consultants &amp; trainers</h3><p>Recommend a tool your clients can start using the same day, and get tokens while they stay.</p></article>
     <article><h3>Creators &amp; communities</h3><p>Share GLIME with an audience of small business owners, sellers and entrepreneurs.</p></article>
     <article><h3>Resellers &amp; tech partners</h3><p>Bundle GLIME with your own offering and keep the relationship with your customer.</p></article>
   </div>
@@ -161,10 +148,10 @@
     <h2>Everything you need to start recommending GLIME.</h2>
   </div>
   <div class="feat">
-    <article><h3>Partner dashboard</h3><p>Clicks, sign-ups, active customers, earnings and payouts in one place, separate from the client dashboard.</p></article>
+    <article><h3>Partner dashboard</h3><p>Clicks, sign-ups, active customers and tokens in one place, separate from the client dashboard.</p></article>
     <article><h3>Personal referral link</h3><p>A unique link that tracks every visitor you send for <span data-cfg="cookieDays">60</span> days.</p></article>
-    <article><h3>Clear documentation</h3><p>Commission rules, payout schedule, brand guidelines and FAQs, written in plain language. <a href="partner-docs.html">Read the Partner Guide</a>.</p></article>
-    <article><h3>Transparent reporting</h3><p>See each referral's status and the commission it earned, so there are no surprises at payout time.</p></article>
+    <article><h3>Clear documentation</h3><p>Token reward rules, brand guidelines and FAQs, written in plain language. <a href="partner-docs.html">Read the Partner Guide</a>.</p></article>
+    <article><h3>Transparent reporting</h3><p>See each referral's status and the tokens it earned.</p></article>
   </div>
 </section>
 
@@ -173,9 +160,9 @@
   <div class="sec-head"><p class="eyebrow">FAQ</p><h2>Questions partners ask first.</h2></div>
   <div class="faq">
     <details><summary>Does it cost anything to join?</summary><p>No. The Partner Program is free to join, and there are no minimum sales targets.</p></details>
-    <details><summary>Do I need a GLIME client account?</summary><p>No. Partner accounts are separate from client accounts. You sign in with Google and go straight to the partner dashboard.</p></details>
-    <details><summary>How is commission calculated?</summary><p>You earn a percentage of the subscription fee GLIME actually receives from each customer you refer, for life: every month the customer stays on a paid plan, starting from their first paid payment. The percentage depends on your tier.</p></details>
-    <details><summary>When do I get paid?</summary><p>Commission becomes available after a <span data-cfg="holdDays">30</span>-day hold period. Available earnings are paid monthly on the <span data-cfg="payoutDayOrd">10th</span> once your balance reaches the minimum payout of <span data-cfg="minPayout">₹1,000</span>.</p></details>
+    <details><summary>Do I need a GLIME client account?</summary><p>You can join and share your link with just Google sign-in. Tokens are added to a GLIME account, so create one with the same email to receive them. Until then they stay pending.</p></details>
+    <details><summary>How many tokens do I get?</summary><p><span data-cfg="firstTokens">1 crore</span> tokens when a customer you refer first pays for a plan, then <span data-cfg="monthlyTokens">10 lakh</span> tokens every month while that customer stays on a paid plan.</p></details>
+    <details><summary>Do I get money?</summary><p>No. The Partner Program gives GLIME tokens only. Tokens cannot be withdrawn or exchanged for money.</p></details>
     <details><summary>Can I refer myself?</summary><p>No. Self-referrals and accounts you control are not eligible. See the program policies in the Partner Guide.</p></details>
     <details><summary>Where can I read the full rules?</summary><p>In the <a href="partner-docs.html">Partner Guide</a>, including the <a href="partner-docs.html#terms">Partner Terms</a>.</p></details>
   </div>
@@ -186,7 +173,7 @@
   <div class="p-cta">
     <div>
       <p class="eyebrow">READY WHEN YOU ARE</p>
-      <h2>Start earning with GLIME today.</h2>
+      <h2>Start earning GLIME tokens today.</h2>
       <p>Free to join. Sign up with Google and your dashboard opens in seconds.</p>
     </div>
     <div class="p-cta-btn">
