@@ -19,7 +19,7 @@
        "icon": "https://...png", "badge": "https://...png", "tag": "..." }
    ========================================================= */
 
-var CACHE = 'glime-shell-v5';
+var CACHE = 'glime-shell-v6';
 var PRECACHE = ['/offline.html', '/icons/icon.svg', '/business-tools.html'];
 
 /* Pages that keep working with no internet. The key is the page path without
