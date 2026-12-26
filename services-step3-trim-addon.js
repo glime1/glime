@@ -25,6 +25,11 @@
 (function () {
   'use strict';
 
+  /* Stock count panel (services-stock-addon.js). */
+  var stockScript = document.createElement('script');
+  stockScript.src = 'services-stock-addon.js?v=20261226';
+  document.body.appendChild(stockScript);
+
   var D = window.GLIME_SERVICE_DETAILS;
 
   if (typeof state === 'undefined' || typeof supabaseClient === 'undefined' || !D || !D.profiles || !D.blocks) {
