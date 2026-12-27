@@ -359,6 +359,7 @@ async function boot() {
     S.cid = c.client_id; pushId(c.business_name || c.name || c.full_name, c.client_id);
     if (!navigator.onLine) $('off').classList.remove('hide');
     await load(); live2(); $('boot').remove();
+    if (new URLSearchParams(location.search).get('view') === 'posts') document.querySelector('#seg button[data-v="posts"]').click();
   } catch (e) {
     $('boot').innerHTML = `<span>${esc(e.message || 'Unable to load.')}</span><button class='btn' style='flex:0;min-width:140px' onclick='location.reload()'>Retry</button>`;
   }
