@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Checkout | GLIME</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#f4f6f8;color:#0f1720;line-height:1.5}
+main{max-width:480px;margin:0 auto;padding:16px 14px 40px}
+.card{background:#fff;border:1px solid #e3e8ee;border-radius:16px;padding:16px;margin-bottom:14px}
+.item{display:flex;gap:14px;align-items:center}
+.item img{width:84px;height:84px;object-fit:cover;border-radius:12px;flex:none}
+h1{font-size:1.1rem;line-height:1.35;word-break:break-word}
+.price{font-size:1.25rem;font-weight:800;color:#0e7490}
+.muted{color:#5b6775;font-size:.86rem}
+h2{font-size:1rem;margin-bottom:6px}
+label{display:block;font-size:.85rem;font-weight:700;margin:12px 0 4px}
+input,textarea{width:100%;font:inherit;font-size:16px;padding:12px;border:1px solid #cbd3dc;border-radius:10px;background:#fff;color:inherit}
+textarea{resize:vertical;min-height:72px}
+.pay{display:flex;gap:10px;align-items:center;border:1px solid #cbd3dc;border-radius:10px;padding:12px;margin-top:8px;font-weight:700}
+.pay input{width:18px;height:18px}
+.total{display:flex;justify-content:space-between;font-weight:800;font-size:1.05rem;margin:16px 0 10px}
+button{width:100%;font:inherit;font-weight:800;border:0;border-radius:12px;padding:15px;background:#0e7490;color:#fff;cursor:pointer}
+button:disabled{opacity:.6}
+.err{color:#b42318;font-weight:700;font-size:.9rem;margin-bottom:10px}
+.center{text-align:center;padding:40px 16px}
+.foot{text-align:center;margin-top:10px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <div id="state" class="card center" role="status">Loading...</div>
+
+  <section id="item" class="card" hidden>
+    <div class="item">
+      <img id="img" alt="" hidden>
+      <div>
+        <h1 id="name"></h1>
+        <div class="price" id="price"></div>
+      </div>
+    </div>
+    <p class="muted" id="desc"></p>
+    <p class="muted" id="note"></p>
+  </section>
+
+  <form id="form" class="card" hidden novalidate>
+    <h2>Your details</h2>
+    <div id="fields"></div>
+    <div id="methods"></div>
+    <div class="total"><span>Total</span><span id="total"></span></div>
+    <div class="err" id="err" role="alert" hidden></div>
+    <button type="submit" id="go">Place order</button>
+  </form>
+  <p class="muted foot">Secure checkout by GLIME</p>
+</main>
+<script>
+(function () {
+  'use strict';
+  var API = 'https://ufoulgbiqgjriwapuopc.supabase.co/functions/v1/order-payment-link?checkout=1';
+  var offer = new URLSearchParams(location.search).get('o') || '';
+  var info = null, busy = false, mem = null;
+  var $ = function (id) { return document.getElementById(id); };
+  var money = function (n) { return '\u20B9' + Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 }); };
+
+  /* key, label, input type, autocomplete, max length */
+  var BASE = [['name', 'Full name', 'text', 'name', 120], ['mobile', 'Mobile number', 'tel', 'tel', 18]];
+  var EXTRA = [
+    ['address', 'Address (house, street, area)', 'area', 'street-address', 300],
+    ['landmark', 'Landmark', 'text', 'off', 120],
+    ['city', 'City / District', 'text', 'address-level2', 120],
+    ['state', 'State', 'text', 'address-level1', 120],
+    ['pincode', 'PIN code', 'num', 'postal-code', 6],
+    ['email', 'Email', 'email', 'email', 120],
+    ['quantity', 'Quantity', 'qty', 'off', 3],
+    ['note', 'Note for the seller', 'area', 'off', 300]
+  ];
+
+  function show(msg) {
+    $('state').textContent = msg;
+    $('state').hidden = false;
+    $('item').hidden = $('form').hidden = true;
+  }
+
+  function addField(f, required) {
+    var label = document.createElement('label');
+    label.htmlFor = 'f_' + f[0];
+    label.textContent = f[1] + (required ? ' *' : ' (optional)');
+    var el = document.createElement(f[2] === 'area' ? 'textarea' : 'input');
+    el.id = 'f_' + f[0];
+    el.name = f[0];
+    el.required = required;
+    el.maxLength = f[4];
+    el.autocomplete = f[3];
+    if (f[2] === 'tel' || f[2] === 'email') el.type = f[2];
+    if (f[2] === 'num') el.inputMode = 'numeric';
+    if (f[2] === 'qty') { el.type = 'number'; el.min = 1; el.max = 100; el.value = 1; el.addEventListener('input', total); }
+    $('fields').append(label, el);
+  }
+
+  function qty() {
+    var el = $('f_quantity');
+    var n = el ? Math.floor(Number(el.value)) : 1;
+    return n >= 1 && n <= 100 ? n : 1;
+  }
+  function method() {
+    var el = document.querySelector('input[name=method]:checked');
+    return el ? el.value : 'online';
+  }
+  function total() {
+    $('total').textContent = money(info.price * qty());
+    $('go').textContent = method() === 'cod' ? 'Place order' : 'Continue to payment';
+  }
+
+  function addMethod(value, text, checked) {
+    var label = document.createElement('label');
+    label.className = 'pay';
+    var r = document.createElement('input');
+    r.type = 'radio'; r.name = 'method'; r.value = value; r.checked = checked;
+    r.addEventListener('change', total);
+    label.append(r, document.createTextNode(text));
+    $('methods').append(label);
+  }
+
+  function render() {
+    $('name').textContent = info.name;
+    $('price').textContent = money(info.price);
+    $('desc').textContent = info.description || '';
+    $('note').textContent = info.note || '';
+    if (info.image) { $('img').src = info.image; $('img').hidden = false; }
+    BASE.forEach(function (f) { addField(f, true); });
+    var cfg = info.fields || {};
+    EXTRA.forEach(function (f) {
+      var mode = cfg[f[0]] || 'off';
+      if (mode !== 'off') addField(f, mode === 'required');
+    });
+    if (info.online) addMethod('online', 'Pay online (UPI / card)', true);
+    if (info.cod) addMethod('cod', 'Cash on delivery', !info.online);
+    total();
+    $('state').hidden = true;
+    $('item').hidden = $('form').hidden = false;
+  }
+
+  /* The same details sent again (double tap, back button) reuse one request id, so only one order is made. */
+  function requestId(sig) {
+    var key = 'glime_checkout_' + offer, saved = mem;
+    try { saved = JSON.parse(sessionStorage.getItem(key)) || mem; } catch (e) {}
+    if (!saved || saved.sig !== sig) {
+      var id = crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, function () {
+        return (crypto.getRandomValues(new Uint8Array(1))[0] & 15).toString(16);
+      });
+      saved = { sig: sig, id: id };
+      mem = saved;
+      try { sessionStorage.setItem(key, JSON.stringify(saved)); } catch (e) {}
+    }
+    return saved.id;
+  }
+
+  function fail(msg) {
+    $('err').textContent = msg;
+    $('err').hidden = false;
+    busy = false;
+    $('go').disabled = false;
+    total();
+  }
+
+  $('form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (busy) return;
+    $('err').hidden = true;
+    var data = { offer_id: offer, method: method() };
+    var missing = '';
+    $('fields').querySelectorAll('input,textarea').forEach(function (el) {
+      data[el.name] = el.value.trim();
+      if (!missing && el.required && !data[el.name]) { missing = el.labels[0].textContent.replace(' *', ''); el.focus(); }
+    });
+    if (missing) return fail('Please fill: ' + missing);
+    var mobile = data.mobile.replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '');
+    if (!/^[6-9]\d{9}$/.test(mobile)) return fail('Please enter a valid 10 digit mobile number.');
+    if (data.pincode && !/^[1-9]\d{5}$/.test(data.pincode)) return fail('Please enter a valid 6 digit PIN code.');
+    data.request_id = requestId(JSON.stringify(data));
+    busy = true;
+    $('go').disabled = true;
+    $('go').textContent = 'Please wait...';
+    fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+      .then(function (r) { return r.json(); })
+      .then(function (r) {
+        if (!r.ok) return fail(r.message || 'Something went wrong. Please try again.');
+        if (r.cod) return show('Order ' + r.order_number + ' is placed. The seller will contact you. Thank you!');
+        if (!/^https:\/\//.test(r.payment_url || '')) return fail('Payment could not be started. Please contact the seller.');
+        location.href = r.payment_url;
+      })
+      .catch(function () { fail('No connection. Please check your internet and try again.'); });
+  });
+
+  /* coming back from the payment page with the back button */
+  window.addEventListener('pageshow', function (e) {
+    if (e.persisted && info) { busy = false; $('go').disabled = false; total(); }
+  });
+
+  if (!offer) return show('This checkout link is not complete.');
+  fetch(API + '&o=' + encodeURIComponent(offer))
+    .then(function (r) { return r.json(); })
+    .then(function (r) {
+      if (!r.ok) return show(r.message || 'This checkout is not available.');
+      info = r;
+      render();
+    })
+    .catch(function () { show('Could not load the checkout. Please check your internet and reload.'); });
+})();
+</script>
+</body>
+</html>
