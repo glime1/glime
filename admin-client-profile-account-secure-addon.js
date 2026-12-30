@@ -88,16 +88,21 @@
         </p>
         <div class="kv">
           <div><small>Client ID</small><b>${esc(c.client_id)}</b></div>
-          <div><small>Email</small><b>${esc(c.email || '—')}</b></div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+            <span style="min-width:0;overflow-wrap:anywhere"><small>Email</small><b>${esc(c.email || '—')}</b></span>
+            ${c.email ? `<a class="btn" style="flex:none;text-decoration:none" href="mailto:${esc(c.email)}">✉️ Email</a>` : ''}
+          </div>
         </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px">
-          <div>
+        <div style="margin-top:12px">
             <label>Name</label>
             <input id="glimeProfileName" value="${esc(c.full_name || c.client_name || c.name || '')}" autocomplete="off">
-          </div>
-          <div>
-            <label>Mobile</label>
-            <input id="glimeProfileMobile" value="${esc(c.phone || c.mobile || '')}" autocomplete="off">
+        </div>
+        <div style="margin-top:10px">
+          <label>Mobile</label>
+          <div style="display:flex;align-items:center;gap:6px">
+            <input id="glimeProfileMobile" type="tel" style="flex:1;min-width:0" value="${esc(c.phone || c.mobile || '')}" autocomplete="off">
+            <a class="btn" id="glimeCallClient" style="flex:none;padding:10px;text-decoration:none">📞 Call</a>
+            <a class="btn green" id="glimeWhatsAppClient" style="flex:none;padding:10px;text-decoration:none" target="_blank" rel="noopener noreferrer">WhatsApp</a>
           </div>
         </div>
         <div style="margin-top:10px">
@@ -113,7 +118,28 @@
     `;
 
     $('glimeSaveProfile').onclick = saveProfile;
+    $('glimeProfileMobile').addEventListener('input', updateContactLinks);
+    updateContactLinks();
     $('glimeReloadProfile').onclick = () => renderProfile(c);
+  }
+
+  // Call / WhatsApp links follow whatever number is in the Mobile box.
+  function updateContactLinks() {
+    const raw = $('glimeProfileMobile')?.value.trim() || '';
+    let digits = raw.replace(/\D/g, '');
+    if (!raw.startsWith('+')) {
+      digits = digits.replace(/^0+/, '');
+      if (digits.length === 10) digits = '91' + digits; // Indian number without country code
+    }
+    const valid = digits.length >= 10;
+    [['glimeCallClient', `tel:+${digits}`], ['glimeWhatsAppClient', `https://wa.me/${digits}`]]
+      .forEach(([id, href]) => {
+        const link = $(id);
+        if (!link) return;
+        if (valid) link.href = href;
+        else link.removeAttribute('href');
+        link.style.opacity = valid ? '1' : '.45';
+      });
   }
 
   async function saveProfile() {
