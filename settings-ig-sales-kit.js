@@ -128,7 +128,7 @@
 
   function mount() {
     const root = document.getElementById('qbRoot');
-    if (!root || !root.parentNode || root.parentNode.querySelector(':scope > .gsk')) return;
+    if (!root || !root.parentNode || root.dataset.channel !== 'instagram' || root.parentNode.querySelector(':scope > .gsk')) return;
     if (!document.getElementById('gskCss')) {
       const st = document.createElement('style');
       st.id = 'gskCss';
@@ -142,7 +142,7 @@
     box.addEventListener('click', e => {
       const b = e.target.closest('button');
       if (!b) return;
-      if (b.hasAttribute('data-reload')) { location.hash = 'quick-buttons'; location.reload(); }
+      if (b.hasAttribute('data-reload')) { location.hash = 'instagram-buttons'; location.reload(); }
       else build(box, b);
     });
     root.parentNode.insertBefore(box, root);
