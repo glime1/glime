@@ -170,7 +170,7 @@ button:disabled{opacity:.6}
     e.preventDefault();
     if (busy) return;
     $('err').hidden = true;
-    var data = { offer_id: offer, method: method() };
+    var data = { offer_id: offer, method: method(), c: new URLSearchParams(location.search).get('c') || '' };
     var missing = '';
     $('fields').querySelectorAll('input,textarea').forEach(function (el) {
       data[el.name] = el.value.trim();
