@@ -27,12 +27,23 @@ button:disabled{opacity:.6}
 .err{color:#b42318;font-weight:700;font-size:.9rem;margin-bottom:10px}
 .center{text-align:center;padding:40px 16px}
 .foot{text-align:center;margin-top:10px}
+.brand{display:flex;gap:12px;align-items:center}
+.brand img{width:56px;height:56px;object-fit:cover;border-radius:50%;border:1px solid #e3e8ee;flex:none}
+.brand b{display:block;font-size:1.1rem;line-height:1.3;word-break:break-word}
+.hint{color:#5b6775;font-size:.8rem;margin-top:4px}
+.bad{border-color:#b42318}
+.hint.bad{color:#b42318;font-weight:700}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
 <main>
   <div id="state" class="card center" role="status">Loading...</div>
+
+  <header id="brand" class="card brand" hidden>
+    <img id="logo" alt="" hidden>
+    <div><b id="shop"></b><span class="muted">You are ordering from this business</span></div>
+  </header>
 
   <section id="item" class="card" hidden>
     <div class="item">
@@ -60,6 +71,7 @@ button:disabled{opacity:.6}
 (function () {
   'use strict';
   var API = 'https://ufoulgbiqgjriwapuopc.supabase.co/functions/v1/order-payment-link?checkout=1';
+  var BRAND = 'https://ufoulgbiqgjriwapuopc.supabase.co/functions/v1/media-r2-mover';
   var offer = new URLSearchParams(location.search).get('o') || '';
   var info = null, busy = false, mem = null;
   var $ = function (id) { return document.getElementById(id); };
@@ -77,6 +89,38 @@ button:disabled{opacity:.6}
     ['quantity', 'Quantity', 'qty', 'off', 3],
     ['note', 'Note for the seller', 'area', 'off', 300]
   ];
+
+  /* how each address field should look: [placeholder, help line] */
+  var HELP = {
+    address: ['e.g. House 12, Near Shiv Mandir, Karmoda village', 'Write: house no. / name, street or mohalla, village or area. Only numbers are not accepted.'],
+    landmark: ['e.g. Opposite government school', 'A well known place near your home.'],
+    city: ['e.g. Sawai Madhopur', 'City or district name.'],
+    state: ['e.g. Rajasthan', ''],
+    pincode: ['e.g. 322001', '6 digit PIN code of your area.']
+  };
+
+  function words(v) {
+    return v.split(/[\s,\/\-.]+/).filter(function (w) { return /^[\p{L}\p{M}]{2,}$/u.test(w); }).length;
+  }
+  /* '' when the value is fine, otherwise what to fix */
+  function problem(key, v) {
+    if (!v) return '';
+    if (key === 'name' && !/\p{L}.*\p{L}/u.test(v)) return 'Please write your name in letters.';
+    if (key === 'address' && (v.length < 10 || words(v) < 2)) return 'Please write the full address, e.g. House 12, Near Shiv Mandir, Karmoda village.';
+    if ((key === 'city' || key === 'state') && (!/\p{L}.*\p{L}/u.test(v) || /\d/.test(v))) return 'Please write the ' + key + ' name in letters, without numbers.';
+    if (key === 'pincode' && !/^[1-9]\d{5}$/.test(v)) return 'Please enter a valid 6 digit PIN code.';
+    return '';
+  }
+  function check(el) {
+    var msg = problem(el.name, el.value.trim());
+    var hint = $('h_' + el.name);
+    el.classList.toggle('bad', !!msg);
+    if (hint) {
+      hint.classList.toggle('bad', !!msg);
+      hint.textContent = msg || (HELP[el.name] ? HELP[el.name][1] : '');
+    }
+    return msg;
+  }
 
   function show(msg) {
     $('state').textContent = msg;
@@ -97,7 +141,13 @@ button:disabled{opacity:.6}
     if (f[2] === 'tel' || f[2] === 'email') el.type = f[2];
     if (f[2] === 'num') el.inputMode = 'numeric';
     if (f[2] === 'qty') { el.type = 'number'; el.min = 1; el.max = 100; el.value = 1; el.addEventListener('input', total); }
-    $('fields').append(label, el);
+    var hint = document.createElement('div');
+    hint.className = 'hint';
+    hint.id = 'h_' + f[0];
+    if (HELP[f[0]]) { el.placeholder = HELP[f[0]][0]; hint.textContent = HELP[f[0]][1]; }
+    el.addEventListener('blur', function () { check(el); });
+    el.addEventListener('input', function () { if (el.classList.contains('bad')) check(el); });
+    $('fields').append(label, el, hint);
   }
 
   function qty() {
@@ -179,7 +229,12 @@ button:disabled{opacity:.6}
     if (missing) return fail('Please fill: ' + missing);
     var mobile = data.mobile.replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '');
     if (!/^[6-9]\d{9}$/.test(mobile)) return fail('Please enter a valid 10 digit mobile number.');
-    if (data.pincode && !/^[1-9]\d{5}$/.test(data.pincode)) return fail('Please enter a valid 6 digit PIN code.');
+    var wrong = null, why = '';
+    $('fields').querySelectorAll('input,textarea').forEach(function (el) {
+      var msg = check(el);
+      if (msg && !wrong) { wrong = el; why = msg; }
+    });
+    if (wrong) { wrong.focus(); return fail(why); }
     data.request_id = requestId(JSON.stringify(data));
     busy = true;
     $('go').disabled = true;
@@ -201,6 +256,20 @@ button:disabled{opacity:.6}
   });
 
   if (!offer) return show('This checkout link is not complete.');
+  /* the seller's name and logo from their GLIME profile; the checkout works without them */
+  fetch(BRAND, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'checkout_brand', offer_id: offer }) })
+    .then(function (r) { return r.json(); })
+    .then(function (b) {
+      if (!b.name) return;
+      $('shop').textContent = b.name;
+      if (b.logo) {
+        $('logo').onload = function () { $('logo').hidden = false; };
+        $('logo').src = b.logo;
+      }
+      $('brand').hidden = false;
+    })
+    .catch(function () {});
+
   fetch(API + '&o=' + encodeURIComponent(offer))
     .then(function (r) { return r.json(); })
     .then(function (r) {
