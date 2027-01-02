@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Your invoice</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{font-family:system-ui,-apple-system,Roboto,Arial,sans-serif;background:#f4f6f8;color:#111827;padding:14px}
+main{max-width:620px;margin:0 auto}
+h1{font-size:1.15rem;margin:4px 0 12px}
+.btn{display:block;text-align:center;background:#0e7490;color:#fff;text-decoration:none;font-weight:700;padding:14px;border-radius:12px;margin-bottom:12px}
+#msg{padding:22px 4px;text-align:center;color:#64748b}
+canvas{display:block;width:100%;background:#fff;border:1px solid #e5e7eb;border-radius:12px;margin-bottom:12px}
+[hidden]{display:none}
+</style>
+</head>
+<body>
+<main>
+  <h1>Your invoice</h1>
+  <a class="btn" id="dl" hidden>Download invoice</a>
+  <div id="pages"></div>
+  <div id="msg">Loading your invoice...</div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+(function () {
+  var BASE = 'https://ufoulgbiqgjriwapuopc.supabase.co/storage/v1/';
+  var msg = document.getElementById('msg');
+  var path = new URLSearchParams(location.search).get('u') || '';
+  /* only signed invoice files from our own storage are opened */
+  var ok = /^object\/sign\/client-assets\/GLM-[A-Z0-9]+\/invoices\/[0-9a-f-]{36}\/(Invoice-[A-Za-z0-9_-]+\.pdf)\?token=[A-Za-z0-9._-]+$/.exec(path);
+  if (!ok) { msg.textContent = 'This invoice link is not complete. Please ask the seller in the chat.'; return; }
+  var url = BASE + path;
+  var dl = document.getElementById('dl');
+  dl.href = url + '&download=' + ok[1];
+  dl.hidden = false;
+  function fail() { msg.textContent = 'The invoice could not be shown here. Tap "Download invoice", or ask the seller if the link is old.'; }
+  if (!window.pdfjsLib) return fail();
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  pdfjsLib.getDocument({ url: url, isEvalSupported: false }).promise.then(async function (pdf) {
+    for (var n = 1; n <= pdf.numPages; n++) {
+      var page = await pdf.getPage(n);
+      var view = page.getViewport({ scale: 2 });
+      var c = document.createElement('canvas');
+      c.width = view.width; c.height = view.height;
+      document.getElementById('pages').appendChild(c);
+      await page.render({ canvasContext: c.getContext('2d'), viewport: view }).promise;
+    }
+    msg.hidden = true;
+  }).catch(fail);
+})();
+</script>
+</body>
+</html>
